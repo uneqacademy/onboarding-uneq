@@ -21,7 +21,8 @@ document.querySelectorAll('[data-brand-mark]').forEach(el => {
 
 const NOMBRES_ROL = {
   director: 'Director/a Académico', coach: 'Copiloto', mentor: 'Mentor/a', alumno: 'Alumno/a',
-  directorComercial: 'Director/a Comercial', closer: 'Closer', subdirectora: 'Sub-directora'
+  directorComercial: 'Director/a Comercial', closer: 'Closer', subdirectora: 'Sub-directora',
+  gestoraContenidos: 'Gestora de Contenidos'
 };
 
 // Vistas que viven en el módulo de agendamiento (otra página, misma sesión).
@@ -117,6 +118,11 @@ export function applyRole(role, nombre, rolesDisponibles) {
 
   const tabPago = document.querySelector('.tab[data-tab="pago"]');
   if (tabPago) tabPago.classList.toggle('hidden', role !== 'director');
+
+  // Gestora de Contenidos: solo ve el Laboratorio UNEQ (laboratorio-uneq.js lo muestra si tiene acceso y la lleva allí).
+  if (role === 'gestoraContenidos') {
+    document.querySelectorAll('.nav-item[data-nav]').forEach(item => { if (item.dataset.nav !== 'laboratorio-uneq') item.classList.add('hidden'); });
+  }
 
   document.getElementById('sidebar-user-info').innerHTML =
     `Sesión: <strong style="color:#fff;">${escaparHtml(nombre)}</strong><br>Rol: ${(role === 'director' && esSubdirectora()) ? 'Sub-directora' : (NOMBRES_ROL[role] || role)}`;

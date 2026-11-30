@@ -26,15 +26,17 @@ window.addEventListener('uneq:rol-aplicado', async (e) => {
   const nav = document.querySelector('.nav-item[data-nav="laboratorio-uneq"]');
   acceso = false; puedeAsignar = false;
   if (role === 'director') { acceso = true; puedeAsignar = true; }
-  else if ((role === 'coach' || role === 'mentor') && auth.currentUser) {
+  else if ((role === 'coach' || role === 'mentor' || role === 'gestoraContenidos') && auth.currentUser) {
     try { acceso = (await get(ref(db, `laboratorioUneq/acceso/${auth.currentUser.uid}`))).val() === true; } catch (err) { acceso = false; }
   }
   if (nav) nav.classList.toggle('hidden', !acceso);
+  // La Gestora de Contenidos solo tiene esta sección: entra directo.
+  if (role === 'gestoraContenidos' && acceso && nav) nav.click();
 });
 
 /* ---------------- Equipo con acceso (solo Directora Académica y Sub-directora) ---------------- */
 
-const ETIQUETA_ROL = { coach: 'Copiloto', mentor: 'Mentor/a' };
+const ETIQUETA_ROL = { coach: 'Copiloto', mentor: 'Mentor/a', gestoraContenidos: 'Gestora de Contenidos' };
 
 async function pintarEquipo() {
   const cont = document.getElementById('luneq-contenido');
@@ -56,9 +58,9 @@ async function pintarEquipo() {
     caja.innerHTML = '<p class="text-soft">No se pudo cargar el equipo.</p>';
     return;
   }
-  // Solo personas que usan la app como Copiloto o Mentor/a (son quienes pueden entrar a esta sección).
+  // Solo personas que usan la app como Copiloto, Mentor/a o Gestora de Contenidos (son quienes pueden entrar a esta sección).
   const gente = Object.entries(usuarios)
-    .filter(([, u]) => u && u.activo !== false && ['coach', 'mentor'].some(r => (u.roles && u.roles[r] === true) || u.rol === r))
+    .filter(([, u]) => u && u.activo !== false && ['coach', 'mentor', 'gestoraContenidos'].some(r => (u.roles && u.roles[r] === true) || u.rol === r))
     .sort((a, b) => String(a[1].nombre || a[1].email || '').localeCompare(String(b[1].nombre || b[1].email || ''), 'es'));
   caja.innerHTML = `
     <p class="text-soft lab-bloque__sub">La Directora Académica y la Sub-directora siempre tienen acceso. Marca a las personas que también podrán crear y publicar el contenido de UNEQ.</p>
