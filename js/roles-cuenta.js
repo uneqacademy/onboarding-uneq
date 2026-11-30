@@ -20,10 +20,11 @@ export const NOMBRES_ROL = {
   gestoraContenidos: 'Gestora de Contenidos'
 };
 
-// Vistas que viven en el módulo de agendamiento (otra página, misma sesión). Rutas desde la raíz del sitio.
+// Vistas que viven en el módulo de agendamiento (otra página, misma sesión). Direcciones limpias de app.somosuneq.com
+// (firebase.json las apunta a agendamiento/*.html); también siguen funcionando las direcciones largas.
 export const RUTAS_AGENDAMIENTO = {
-  directorComercial: 'agendamiento/director-comercial.html',
-  closer: 'agendamiento/closer.html'
+  directorComercial: '/director-comercial',
+  closer: '/closer'
 };
 
 export const ROLES_APP = ['director', 'subdirectora', 'coach', 'mentor', 'gestoraContenidos'];
@@ -65,6 +66,5 @@ export function rolesElegibles(rolesApp, staff) {
 // Siempre queda guardado el rol elegido para que la otra página lo respete.
 export function irAVistaDeRol(rol) {
   guardarRolElegido(rol);
-  const raiz = window.location.pathname.includes('/agendamiento/') ? '../' : '';
-  window.location.href = raiz + (RUTAS_AGENDAMIENTO[rol] || 'index.html');
+  window.location.href = RUTAS_AGENDAMIENTO[rol] || '/';
 }

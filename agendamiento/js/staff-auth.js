@@ -15,7 +15,7 @@ import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/
 import { ref, get } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { NOMBRES_ROL, rolesDePerfil, leerStaffAgendamiento, rolesElegibles, guardarRolElegido, irAVistaDeRol } from '../../js/roles-cuenta.js';
 
-const IR_AL_LOGIN = '../index.html';
+const IR_AL_LOGIN = '/';
 
 export function iniciarSesionStaff(rolEsperado, onListo) {
   const shell = document.getElementById('adm-shell');
