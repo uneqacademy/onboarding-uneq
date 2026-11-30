@@ -7,7 +7,7 @@
 
 import { db, app } from './firebase-config.js';
 import { solicitarRecuperacion } from '../../js/recuperar-clave.js';
-import { ref, get, set, update, push, onValue } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
+import { ref, get, set, update, push, remove, onValue } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { getAuth, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, updateEmail, updatePassword } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
 import { getStorage, ref as sref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-storage.js";
 import { iniciarSesionStaff } from './staff-auth.js';
@@ -700,6 +700,97 @@ function renderSemanaTipo() {
 document.getElementById('sem-actualizar').addEventListener('click', cargarSemanaTipo);
 /* --- fin disponibilidad de closers --- */
 
+/* --- Calendarios de Google: qué calendarios cuentan como "ocupado" para cada closer --- */
+let calendariosGoogle = null; // { actualizadoEn, items: [{ id, nombre }] }
+
+async function cargarCalendariosGoogle() {
+  try {
+    const snap = await get(ref(db, 'agendamiento/calendariosGoogle'));
+    calendariosGoogle = snap.exists() ? snap.val() : null;
+  } catch (err) {
+    console.error('No se pudo leer la lista de calendarios:', err);
+    calendariosGoogle = null;
+  }
+  renderCalendariosGoogle();
+}
+
+function renderCalendariosGoogle() {
+  const cont = document.getElementById('cal-lista');
+  const estado = document.getElementById('cal-estado');
+  const items = calendariosGoogle && Array.isArray(calendariosGoogle.items) ? calendariosGoogle.items : [];
+  if (!items.length) {
+    estado.textContent = '';
+    cont.innerHTML = '<p style="color:var(--color-ink-soft);">Aún no hay una lista de calendarios. Presiona "Actualizar lista de calendarios".</p>';
+    return;
+  }
+  estado.textContent = 'Lista actualizada el ' + new Date(calendariosGoogle.actualizadoEn).toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' });
+  const activos = closers.filter(c => c.activo !== false);
+  cont.innerHTML = activos.map(c => {
+    const elegidos = Object.values(c.calendariosOcupado || {});
+    const idsLista = new Set(items.map(i => i.id));
+    // Si alguno elegido ya no aparece en la lista, se muestra igual para no perderlo sin querer.
+    const extra = elegidos.filter(id => !idsLista.has(id)).map(id => ({ id, nombre: id }));
+    const filas = [...items, ...extra].map(i => `
+      <label style="display:flex; align-items:center; gap:10px; padding:6px 0; font-size:14px; cursor:pointer;">
+        <input type="checkbox" data-cal-id="${esc(i.id)}" ${elegidos.includes(i.id) ? 'checked' : ''}>
+        <span>${esc(i.nombre)}</span>
+      </label>`).join('');
+    return `
+    <div class="ag-panel" style="margin-bottom:16px;" data-closer="${esc(c.id)}">
+      <h2 style="font-size:15px;">${esc(c.nombre)} ${esc(c.apellido || '')}</h2>
+      <p class="ag-sub" style="margin-bottom:8px;">Marca los calendarios que, cuando estén ocupados, deben bloquear los horarios de ${esc(c.nombre)}.</p>
+      ${filas}
+      <button type="button" class="ag-btn ag-btn--primario" style="width:auto; margin-top:10px;" data-accion="guardar-calendarios">Guardar</button>
+    </div>`;
+  }).join('');
+  cont.querySelectorAll('[data-accion="guardar-calendarios"]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const panel = btn.closest('[data-closer]');
+      const id = panel.dataset.closer;
+      const marcados = [...panel.querySelectorAll('input[data-cal-id]:checked')].map(i => i.dataset.calId);
+      btn.disabled = true;
+      try {
+        await set(ref(db, `agendamiento/staff/${id}/calendariosOcupado`), marcados.length ? marcados : null);
+        const c = closers.find(x => x.id === id);
+        if (c) c.calendariosOcupado = marcados.length ? marcados : null;
+        mostrarToast(marcados.length ? '✅ Guardado. En unos minutos se bloquearán los horarios ocupados.' : '✅ Guardado. Ya no se bloquea nada desde Google Calendar.');
+      } catch (err) {
+        mostrarToast('⚠️ No se pudo guardar: ' + err.message);
+      } finally { btn.disabled = false; }
+    });
+  });
+}
+
+async function pedirListaCalendarios() {
+  const btn = document.getElementById('cal-actualizar');
+  const estado = document.getElementById('cal-estado');
+  btn.disabled = true;
+  estado.textContent = 'Leyendo tus calendarios de Google…';
+  try {
+    const solicitudRef = push(ref(db, 'agendamiento/solicitudesCalendarios'));
+    await set(solicitudRef, { createdAt: Date.now() });
+    await new Promise((resolve, reject) => {
+      let apagar = () => {};
+      const timeoutId = setTimeout(() => { apagar(); reject(new Error('Tardó demasiado. Intenta de nuevo en un momento.')); }, 30000);
+      apagar = onValue(solicitudRef, (snap) => {
+        const val = snap.val();
+        if (!val || !val.resultado) return;
+        clearTimeout(timeoutId);
+        apagar();
+        if (val.resultado.estado === 'ok') resolve(); else reject(new Error(val.resultado.mensaje || 'No se pudo leer la lista.'));
+      });
+    });
+    try { await remove(solicitudRef); } catch (e) { /* no es crítico */ }
+    await cargarCalendariosGoogle();
+    mostrarToast('✅ Lista de calendarios actualizada');
+  } catch (err) {
+    estado.textContent = '';
+    mostrarToast('⚠️ ' + err.message);
+  } finally { btn.disabled = false; }
+}
+document.getElementById('cal-actualizar').addEventListener('click', pedirListaCalendarios);
+/* --- fin calendarios de Google --- */
+
 /* --- Arranque --- */
 iniciarSesionStaff('directorComercial', async (uid) => {
   miUid = uid;
@@ -726,6 +817,7 @@ iniciarSesionStaff('directorComercial', async (uid) => {
   actualizarSelectFiltroCloser();
   renderAgendaGeneral();
   renderCierres();
+  cargarCalendariosGoogle();
   renderMisDatos();
   if (misDatos.nombre) document.getElementById('adm-sesion-nombre').textContent = misDatos.nombre;
 });

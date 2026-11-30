@@ -150,3 +150,17 @@ para el calendario; los closers ven su agenda, marcan resultados y
 llevan la bitácora; el Director Comercial configura todo y ve la
 agenda general. Lo único “de mentira” por ahora es que no se crea el
 evento en Google Calendar ni se envía el WhatsApp — el resto es real.
+
+## Calendarios de Google: lo ocupado bloquea horarios
+- En el panel del Director Comercial, sección **Calendarios de Google**, se
+  elige por closer qué calendarios cuentan como "ocupado"
+  (`staff/{uid}/calendariosOcupado`). La lista sale de los calendarios de la
+  cuenta admin (`calendariosGoogle`), que se actualiza a pedido con una
+  solicitud en `solicitudesCalendarios` (sin funciones públicas).
+- Cada 10 minutos, y al guardar la selección, una función consulta solo
+  libre/ocupado (nunca el detalle de los eventos) y lo guarda en
+  `ocupadoGoogle/{uid}`. Esos tramos se tratan como bloqueos al calcular
+  los cupos. Si Google falla para algún calendario, se conserva lo último
+  sabido (no se desbloquea nada por error).
+- Los calendarios donde el sistema crea las llamadas ("Closer 1", etc.) no
+  se ofrecen en la lista: esas citas ya se descuentan solas.

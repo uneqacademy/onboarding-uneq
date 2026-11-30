@@ -42,6 +42,7 @@
       <button type="button" class="adm-nav-item" data-seccion="disponibilidad">🕒 Disponibilidad</button>
       <button type="button" class="adm-nav-item" data-seccion="agenda">📅 Agenda General</button>
       <button type="button" class="adm-nav-item" data-seccion="cierres">🏆 Cierres por Programa</button>
+      <button type="button" class="adm-nav-item" data-seccion="calendarios">🔗 Calendarios de Google</button>
       <button type="button" class="adm-nav-item" data-seccion="mis-datos">🧾 Mis Datos</button>
     </nav>
     <div class="adm-sidebar-footer">
@@ -247,6 +248,17 @@
         <tbody></tbody>
       </table>
       <p class="ag-tz-nota" style="text-align:left; margin-top:10px;" id="cierres-resumen"></p>
+    </section>
+
+    <!-- CALENDARIOS DE GOOGLE -->
+    <section class="adm-seccion" id="sec-calendarios">
+      <h1>Calendarios de Google</h1>
+      <p class="ag-sub">Elige, para cada closer, qué calendarios de tu Google Calendar cuentan como "ocupado". Cuando haya algo en ellos, ese horario deja de ofrecerse a los leads. Solo se mira si el horario está libre u ocupado, nunca el detalle de tus eventos. Se actualiza solo cada 10 minutos.</p>
+      <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px;">
+        <button type="button" class="ag-btn ag-btn--ghost" style="width:auto;" id="cal-actualizar">🔄 Actualizar lista de calendarios</button>
+        <span class="ag-tz-nota" style="text-align:left; margin:0;" id="cal-estado"></span>
+      </div>
+      <div id="cal-lista"></div>
     </section>
 
     <!-- MIS DATOS -->
