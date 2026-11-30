@@ -216,7 +216,7 @@ async function abrirVistaAgendamiento(rol) {
     const href = l.getAttribute('href') || '';
     if (!href.includes('fonts.googleapis.com')) l.disabled = true;
   });
-  ['/agendamiento/css/agendamiento.css?v=7', '/css/telefono-pais.css?v=1'].forEach(href => {
+  ['/agendamiento/css/agendamiento.css?v=8', '/css/telefono-pais.css?v=1'].forEach(href => {
     const l = document.createElement('link');
     l.rel = 'stylesheet';
     l.href = href;
