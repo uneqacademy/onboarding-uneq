@@ -236,20 +236,26 @@ async function volverACalendario() {
   mostrarVista('ag-vista-calendario');
 }
 
+// Texto escrito por el Director Comercial (preguntas y opciones): se escapa antes de pintarlo.
+function escHtml(t) {
+  return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+// Preguntas con opciones: lista hacia abajo; casilla redonda si se elige una sola, cuadrada si se pueden elegir varias.
+function renderOpciones(p, opciones, multiple, req) {
+  const tipo = multiple ? 'checkbox' : 'radio';
+  const items = opciones.map(o => `<label class="ag-opcion"><input type="${tipo}" name="op_${escHtml(p.id)}" value="${escHtml(o)}"><span class="ag-opcion-marca ag-opcion-marca--${tipo}"></span><span class="ag-opcion-texto">${escHtml(o)}</span></label>`).join('');
+  return `<fieldset class="ag-field ag-pregunta" data-pregunta-id="${escHtml(p.id)}" data-multiple="${multiple ? '1' : '0'}"><legend>${escHtml(p.texto)} ${req}</legend><div class="ag-opciones-lista">${items}</div>${multiple ? '<small class="ag-hint">Puedes marcar más de una.</small>' : ''}</fieldset>`;
+}
 function renderPregunta(p) {
   const req = p.obligatoria ? '<span class="ag-req">*</span>' : '<span style="color:var(--color-ink-soft); font-weight:400;">(opcional)</span>';
+  const texto = escHtml(p.texto);
   if (p.tipo === 'texto_corto' || p.tipo === 'numero' || p.tipo === 'telefono' || p.tipo === 'correo') {
     const tipoInput = { numero: 'number', telefono: 'tel', correo: 'email' }[p.tipo] || 'text';
-    return `<div class="ag-field"><label>${p.texto} ${req}</label><input type="${tipoInput}" name="${p.id}" ${p.obligatoria ? 'required' : ''}></div>`;
+    return `<div class="ag-field"><label>${texto} ${req}</label><input type="${tipoInput}" name="${escHtml(p.id)}" ${p.obligatoria ? 'required' : ''}></div>`;
   }
-  if (p.tipo === 'texto_largo') return `<div class="ag-field"><label>${p.texto} ${req}</label><textarea name="${p.id}" ${p.obligatoria ? 'required' : ''}></textarea></div>`;
-  if (p.tipo === 'si_no') {
-    return `<div class="ag-field" data-pregunta-id="${p.id}" data-multiple="0"><label>${p.texto} ${req}</label><div class="ag-opciones">${['Sí', 'No'].map(o => `<button type="button" class="ag-opcion-btn">${o}</button>`).join('')}</div></div>`;
-  }
-  if (p.tipo === 'seleccion_unica' || p.tipo === 'seleccion_multiple') {
-    const multiple = p.tipo === 'seleccion_multiple';
-    return `<div class="ag-field" data-pregunta-id="${p.id}" data-multiple="${multiple ? '1' : '0'}"><label>${p.texto} ${req}</label><div class="ag-opciones">${(p.opciones || []).map(o => `<button type="button" class="ag-opcion-btn">${o}</button>`).join('')}</div></div>`;
-  }
+  if (p.tipo === 'texto_largo') return `<div class="ag-field"><label>${texto} ${req}</label><textarea name="${escHtml(p.id)}" ${p.obligatoria ? 'required' : ''}></textarea></div>`;
+  if (p.tipo === 'si_no') return renderOpciones(p, ['Sí', 'No'], false, req);
+  if (p.tipo === 'seleccion_unica' || p.tipo === 'seleccion_multiple') return renderOpciones(p, p.opciones || [], p.tipo === 'seleccion_multiple', req);
   return '';
 }
 function renderPreguntas() {
@@ -281,13 +287,6 @@ function renderPreguntas() {
     });
   }
 
-  els['ag-form-preguntas'].querySelectorAll('.ag-opcion-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const cont = btn.closest('[data-pregunta-id]');
-      if (cont.dataset.multiple !== '1') cont.querySelectorAll('.ag-opcion-btn').forEach(b => b.classList.remove('is-elegida'));
-      btn.classList.toggle('is-elegida');
-    });
-  });
 }
 els['ag-btn-volver-horarios'].addEventListener('click', volverACalendario);
 els['ag-form-preguntas'].addEventListener('submit', async (ev) => {
@@ -297,7 +296,7 @@ els['ag-form-preguntas'].addEventListener('submit', async (ev) => {
   let faltaAlguna = false;
   els['ag-form-preguntas'].querySelectorAll('[data-pregunta-id]').forEach(cont => {
     const p = listaPreguntas.find(x => x.id === cont.dataset.preguntaId);
-    const elegidas = [...cont.querySelectorAll('.ag-opcion-btn.is-elegida')].map(b => b.textContent);
+    const elegidas = [...cont.querySelectorAll('input:checked')].map(i => i.value);
     if (p.obligatoria && !elegidas.length) { cont.style.outline = '1.5px solid var(--color-danger)'; faltaAlguna = true; }
     else { cont.style.outline = 'none'; if (elegidas.length) respuestas[p.texto] = elegidas.join(', '); }
   });
