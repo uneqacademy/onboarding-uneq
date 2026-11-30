@@ -42,6 +42,7 @@ const ETIQUETAS_ESTADO = {
   cerrado: { texto: 'Cerrado', clase: 'cerrado' }, no_show: { texto: 'No-Show', clase: 'no-show' }, baja: { texto: 'Dado de baja', clase: 'baja' }
 };
 const PROGRAMAS = [{ v: 'open', t: 'Open' }, { v: 'begin', t: 'Begin' }, { v: 'next', t: 'Next' }, { v: 'exit', t: 'eXIT' }];
+function nombrePrograma(v) { const p = PROGRAMAS.find(x => x.v === v); return p ? p.t : (v || ''); }
 
 let miUid = null;
 let citasAgenda = [], leads = [], disponibilidad = {}, bloqueos = [], miPerfil = {};
@@ -112,9 +113,9 @@ function renderAgenda() {
   if (!citasAgenda.length) { cont.innerHTML = '<p style="color:var(--color-ink-soft);">No tienes llamadas próximas por marcar.</p>'; return; }
   cont.innerHTML = citasAgenda.map(c => `
     <div class="adm-cita-card" data-id="${c.id}">
-      <div class="adm-cita-card__top"><span class="adm-cita-card__fecha">${formatearFechaHora(c.inicioMs)}</span><span class="adm-cita-card__nombre">${c.leadNombre}</span></div>
-      <p class="adm-cita-card__meta">${c.leadCorreo} · ${c.leadTelefono}</p>
-      <dl class="adm-cita-card__respuestas">${Object.entries(c.respuestas || {}).map(([p, r]) => `<dt>${p}</dt><dd>${r}</dd>`).join('') || '<dd>Sin respuestas previas.</dd>'}</dl>
+      <div class="adm-cita-card__top"><span class="adm-cita-card__fecha">${formatearFechaHora(c.inicioMs)}</span><span class="adm-cita-card__nombre">${escHtml(c.leadNombre)}</span></div>
+      <p class="adm-cita-card__meta">${escHtml(c.leadCorreo)} · ${escHtml(c.leadTelefono)}</p>
+      <dl class="adm-cita-card__respuestas">${Object.entries(c.respuestas || {}).map(([p, r]) => `<dt>${escHtml(p)}</dt><dd>${escHtml(r)}</dd>`).join('') || '<dd>Sin respuestas previas.</dd>'}</dl>
       <div class="adm-cita-card__acciones">
         <button type="button" class="adm-btn-chico adm-btn-chico--accent" data-accion="se-presento">✅ Se presentó</button>
         <button type="button" class="adm-btn-chico adm-btn-chico--danger" data-accion="no-show">❌ No-Show</button>
@@ -219,7 +220,7 @@ function renderLeads() {
 
   cont.innerHTML = filtrados.map(l => {
     const et = ETIQUETAS_ESTADO[l.estado];
-    const etiquetaTxt = l.estado === 'cerrado' && l.programa ? `Cerrado (${PROGRAMAS.find(p => p.v === l.programa).t})` : et.texto;
+    const etiquetaTxt = l.estado === 'cerrado' && l.programa ? `Cerrado (${nombrePrograma(l.programa)})` : et.texto;
     const bitacoraOrdenada = [...l.bitacora].sort((a, b) => b.fecha - a.fecha);
     return `
     <div class="adm-cita-card" data-id="${l.id}">
@@ -264,10 +265,28 @@ function renderLeads() {
     card.querySelectorAll('[data-programa]').forEach(btn => {
       btn.addEventListener('click', async () => {
         const programa = btn.dataset.programa;
-        await update(refLead, { estado: 'cerrado', archivada: true, programa });
-        await set(push(ref(db, `agendamiento/leadsPorCloser/${miUid}/${lead.id}/bitacora`)), { texto: `¡Cerró ${PROGRAMAS.find(p => p.v === programa).t}! Pasa a Recién Cerrados.`, fecha: Date.now() });
-        await set(push(ref(db, 'agendamiento/recienCerrados')), { nombre: lead.nombre, correo: lead.correo, telefono: lead.telefono, programa, closerId: miUid, createdAt: Date.now() });
-        await cargarLeads(); renderLeads(); mostrarToast('✅ Cierre registrado — pasa a Recién Cerrados');
+        const botones = card.querySelectorAll('[data-programa]');
+        botones.forEach(b => { b.disabled = true; }); // evita el doble clic (duplicaba el cierre)
+        try {
+          // Primero Recién Cerrados y después el lead: si algo falla, el lead sigue activo y se puede reintentar.
+          // El id del registro es el del lead, así un mismo lead no puede quedar dos veces en la lista.
+          // Firebase no acepta campos undefined (leads manuales sin correo/teléfono); la regla pide el campo teléfono.
+          const cierre = { nombre: lead.nombre, telefono: lead.telefono || '', programa, closerId: miUid, createdAt: Date.now() };
+          if (lead.correo) cierre.correo = lead.correo;
+          try {
+            await set(ref(db, `agendamiento/recienCerrados/${lead.id}`), cierre);
+          } catch (err) {
+            if (err && err.code !== 'PERMISSION_DENIED' && !String(err.message).includes('PERMISSION_DENIED')) throw err;
+            // Ya estaba en Recién Cerrados (cierre anterior sin tomar): no se duplica.
+          }
+          await update(refLead, { estado: 'cerrado', archivada: true, programa, cerradoEn: Date.now() });
+          await set(push(ref(db, `agendamiento/leadsPorCloser/${miUid}/${lead.id}/bitacora`)), { texto: `¡Cerró ${nombrePrograma(programa)}! Pasa a Recién Cerrados.`, fecha: Date.now() });
+          await cargarLeads(); renderLeads(); mostrarToast('✅ Cierre registrado — pasa a Recién Cerrados');
+        } catch (err) {
+          console.error('No se pudo registrar el cierre:', err);
+          botones.forEach(b => { b.disabled = false; });
+          mostrarToast('⚠️ No se pudo registrar el cierre. Intenta de nuevo.');
+        }
       });
     });
     card.querySelector('[data-accion="reabrir"]')?.addEventListener('click', async () => {

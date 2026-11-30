@@ -41,6 +41,7 @@
       <button type="button" class="adm-nav-item" data-seccion="closers">🧑‍💼 Closers</button>
       <button type="button" class="adm-nav-item" data-seccion="disponibilidad">🕒 Disponibilidad</button>
       <button type="button" class="adm-nav-item" data-seccion="agenda">📅 Agenda General</button>
+      <button type="button" class="adm-nav-item" data-seccion="cierres">🏆 Cierres por Programa</button>
       <button type="button" class="adm-nav-item" data-seccion="mis-datos">🧾 Mis Datos</button>
     </nav>
     <div class="adm-sidebar-footer">
@@ -224,6 +225,7 @@
               <option value="agendada">Agendada</option>
               <option value="cancelada">Cancelada</option>
               <option value="reagendada">Reagendada</option>
+              <option value="no_show">No-Show</option>
               <option value="realizada">Realizada</option>
               <option value="cerrada">Cerrada</option>
             </select>
@@ -234,6 +236,17 @@
         <thead><tr><th>Fecha</th><th>Hora</th><th>Closer</th><th>Lead</th><th>Estado</th></tr></thead>
         <tbody></tbody>
       </table>
+    </section>
+
+    <!-- CIERRES POR PROGRAMA -->
+    <section class="adm-seccion" id="sec-cierres">
+      <h1>Cierres por Programa</h1>
+      <p class="ag-sub">Ventas que cada closer ha cerrado, separadas por programa (Open, Begin, Next y eXIT).</p>
+      <table class="adm-tabla" id="tabla-cierres">
+        <thead><tr><th>Closer</th><th>Open</th><th>Begin</th><th>Next</th><th>eXIT</th><th>Total</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="ag-tz-nota" style="text-align:left; margin-top:10px;" id="cierres-resumen"></p>
     </section>
 
     <!-- MIS DATOS -->

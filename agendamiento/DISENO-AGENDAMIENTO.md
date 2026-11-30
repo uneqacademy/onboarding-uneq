@@ -63,10 +63,15 @@ Se presenta a llamada (activa)
 - Bitácora: entradas de texto con fecha, visibles para el closer dueño
   y el Director Comercial. Archivadas y activas se ven separadas;
   una archivada se puede reabrir y seguir editando.
-- Al "Cierra…", el closer elige programa (Begin/Next/eXIT) → el lead
-  aparece en **Recién Cerrados** (Director, en la app principal) con
-  nombre + teléfono + programa. Al tomarlo, abre el alta de alumno de
-  siempre, prellenada. Sale de la lista al guardar la ficha.
+- Al "Cierra…", el closer elige programa (Open/Begin/Next/eXIT) → el lead
+  aparece en **Pre-Onboarding** (Director, en la app principal; antes
+  "Recién Cerrados") con nombre + teléfono + programa. Al tomarlo, abre
+  el alta de alumno de siempre, prellenada. Sale de la lista al guardar
+  la ficha. El registro usa como id el del lead, así no se duplica.
+- El Director Comercial ve las ventas por closer y programa (incluido
+  Open) en **Cierres por Programa**. "Llamadas realizadas" y "Ventas
+  cerradas" salen de los leads del closer, no de `citas` (que solo
+  guardan agendada/cancelada/reagendada).
 
 ## Estructura de datos (Realtime Database, todo bajo `agendamiento/`)
 ```
@@ -117,19 +122,26 @@ agendamiento/
    rotación con empate, confirmar/reagendar/cancelar por token, alta
    de closer (crea su cuenta y le envía el acceso por correo),
    recordatorios (correo real; WhatsApp queda pendiente del punto 7).
-6. ⏳ Integración Google Calendar + Meet — pendiente saber si la
-   cuenta de cada closer es Gmail personal o `@uneqacademy.com`
-   (Workspace). Mientras tanto, cada cita queda con
-   `calendarPendiente: true`.
-7. ⏳ Integración FunnelChat (WhatsApp) — pendiente su documentación
-   de API/Webhooks. Mientras tanto, cada cita queda con
-   `whatsappPendiente: true` y el correo de confirmación sale igual,
-   con el `.ics` adjunto.
-8. ⏳ Pestaña "Recién Cerrados" dentro de la app principal
-   (onboarding-uneq), visible solo para el Director — único punto de
-   contacto con esa app. El closer ya escribe en
-   `agendamiento/recienCerrados` (fase 5); falta la pestaña que lo
-   muestra y el botón "Crear ficha de alumno" prellenada.
+6. ✅ Google Calendar + Meet: `crearEventoConMeet` / `borrarEventoCalendar`
+   (functions/index.js) crean y borran el evento si el closer tiene
+   `calendarId`; si no, la cita queda con `calendarPendiente: true`.
+7. 🟡 FunnelChat (WhatsApp): la confirmación ya se envía por el trigger
+   de FunnelChat (`whatsappPendiente: false` al responder OK). Los
+   RECORDATORIOS por WhatsApp siguen pendientes (TODO en
+   `agendamientoEnviarRecordatorios`); hoy solo salen por correo.
+8. ✅ Pestaña "Pre-Onboarding" en la app principal (`js/pre-onboarding.js`),
+   solo Director/Sub-directora: lista `agendamiento/recienCerrados` y
+   abre el alta de alumno prellenada.
+9. ✅ Cierres por Programa en el panel del Director Comercial (Open,
+   Begin, Next, eXIT).
+
+## Pendientes conocidos
+- Recordatorios por WhatsApp.
+- Reagendar al mismo closer: la cita vieja sigue "agendada" mientras se
+  evalúa el cupo nuevo, así que no se puede mover a un horario que se
+  solape con la propia cita.
+- Reglas: `agendamiento/leadsPorCloser` no tiene lectura a nivel raíz;
+  el Director Comercial lee closer por closer.
 
 ## Cómo probar hoy, sin las fases 6 y 7
 Todo lo demás ya funciona de punta a punta: un lead puede agendar,
