@@ -18,7 +18,8 @@ import {
   updatePassword
 } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
 import { ref, get, set } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
-import { applyRole, showLogin, restaurarEstadoGuardado, terminarRestauracion, RUTAS_AGENDAMIENTO, marcarSubdirectora, mostrarPausaAlumno } from './main.js';
+import { applyRole, showLogin, restaurarEstadoGuardado, terminarRestauracion, marcarSubdirectora, mostrarPausaAlumno } from './main.js';
+import { NOMBRES_ROL, RUTAS_AGENDAMIENTO, ROLES_APP, PRIORIDAD_ROLES, leerRolElegido, guardarRolElegido, rolesDePerfil, leerStaffAgendamiento, rolesElegibles } from './roles-cuenta.js';
 
 // Un enlace a un hito (WhatsApp) manda sobre la sección recordada.
 async function abrirDestinoInicial() {
@@ -203,23 +204,28 @@ function configurarCambiarPassword(sufijo) {
 configurarCambiarPassword('');
 configurarCambiarPassword('-alumno');
 
-const ROLES_APP = ['director', 'subdirectora', 'coach', 'mentor', 'gestoraContenidos'];
-const ROLES_AGENDAMIENTO = Object.keys(RUTAS_AGENDAMIENTO);
-// Orden en que se elige la vista inicial cuando la cuenta tiene varios roles.
-const PRIORIDAD_ROLES = ['director', 'subdirectora', 'coach', 'mentor', 'gestoraContenidos', 'directorComercial', 'closer'];
-
-// Closer y Director Comercial viven en agendamiento/staff/{uid}; si no hay
-// registro, está inactivo o falla la lectura, la cuenta simplemente no los tiene.
-async function leerRolAgendamiento(uid) {
-  try {
-    const snap = await get(ref(db, `agendamiento/staff/${uid}`));
-    const datos = snap.exists() ? snap.val() : null;
-    return (datos && datos.activo !== false && ROLES_AGENDAMIENTO.includes(datos.rol)) ? datos : null;
-  } catch (err) {
-    console.error('No se pudo leer el rol de agendamiento:', err);
-    return null;
-  }
+// Pantalla "¿Cómo quieres entrar?": solo aparece si la cuenta tiene más de un rol y todavía no eligió
+// en esta pestaña. La elección se recuerda hasta cerrar sesión (js/roles-cuenta.js).
+function mostrarElegirRol(roles, nombre) {
+  document.getElementById('view-splash').classList.add('hidden');
+  document.getElementById('view-login').classList.add('hidden');
+  document.getElementById('app-shell').classList.add('hidden');
+  const vista = document.getElementById('view-elegir-rol');
+  document.getElementById('elegir-rol-saludo').textContent = nombre ? 'Hola, ' + nombre : 'Hola';
+  const lista = document.getElementById('elegir-rol-lista');
+  lista.innerHTML = '';
+  roles.forEach(r => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn btn--primary';
+    b.textContent = NOMBRES_ROL[r] || r;
+    b.addEventListener('click', () => { guardarRolElegido(r); window.location.reload(); });
+    lista.appendChild(b);
+  });
+  vista.classList.remove('hidden');
 }
+const btnSalirElegir = document.getElementById('btn-salir-elegir-rol');
+if (btnSalirElegir) btnSalirElegir.addEventListener('click', () => signOut(auth));
 
 // Etiquetas de rol (equipo / alumno / direccion) que pone el servidor en la sesión (functions/claims-perfil.js).
 // Las reglas de Storage las exigen. Si la sesión todavía no las trae (cuenta recién etiquetada), se renueva el acceso una vez.
@@ -242,7 +248,7 @@ onAuthStateChanged(auth, async (user) => {
   try {
     const [snap, staff] = await Promise.all([
       get(ref(db, `usuarios/${user.uid}`)),
-      leerRolAgendamiento(user.uid)
+      leerStaffAgendamiento(db, user.uid)
     ]);
 
     if (!snap.exists() && !staff) {
@@ -310,9 +316,7 @@ onAuthStateChanged(auth, async (user) => {
       return;
     }
 
-    const rolesApp = !perfil ? [] : (perfil.roles && typeof perfil.roles === 'object')
-      ? Object.keys(perfil.roles).filter(r => perfil.roles[r])
-      : (perfil.rol ? [perfil.rol] : []);
+    const rolesApp = rolesDePerfil(perfil);
 
     if (!rolesApp.every(r => ROLES_APP.includes(r)) || (perfil && !rolesApp.length && !staff)) {
       mostrarError('Esta cuenta no tiene un rol válido asignado.');
@@ -326,7 +330,17 @@ onAuthStateChanged(auth, async (user) => {
     marcarSubdirectora(esSub);
     // El Director siempre puede "Ver como" Sub-directora (selector "Viendo como") para revisar qué ve ella.
     const roles = [...rolesApp, ...(rolesApp.includes('director') && !rolesApp.includes('subdirectora') ? ['subdirectora'] : []), ...(staff ? [staff.rol] : [])];
-    const rolElegido = PRIORIDAD_ROLES.find(r => roles.includes(r));
+    // Más de un rol: se elige con cuál entrar (una vez por pestaña); con uno solo, entra directo.
+    const elegibles = rolesElegibles(rolesApp, staff);
+    let rolElegido = leerRolElegido();
+    if (rolElegido === 'subdirectora' && !elegibles.includes('subdirectora')) rolElegido = 'director';
+    if (!rolElegido || !elegibles.includes(rolElegido)) {
+      if (elegibles.length > 1) {
+        mostrarElegirRol(elegibles, (perfil && perfil.nombre) || (staff && staff.nombre) || '');
+        return;
+      }
+      rolElegido = PRIORIDAD_ROLES.find(r => roles.includes(r));
+    }
     const rolActivo = rolElegido === 'subdirectora' ? 'director' : rolElegido; // en pantalla la Sub-directora es "director" con restricciones
     const nombre = (perfil && perfil.nombre) || (staff && staff.nombre) || user.email;
 

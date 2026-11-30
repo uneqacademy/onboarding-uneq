@@ -7,6 +7,9 @@
 
 import { escaparHtml } from './util-html.js';
 import { iniciarConfigPlegable } from './config-plegable.js';
+import { NOMBRES_ROL, RUTAS_AGENDAMIENTO, guardarRolElegido, olvidarRolElegido } from './roles-cuenta.js';
+
+export { RUTAS_AGENDAMIENTO };
 
 let currentRole = null;
 let currentNombre = '';
@@ -18,18 +21,6 @@ document.querySelectorAll('[data-brand-mark]').forEach(el => {
   const tpl = document.getElementById('tpl-brand-mark');
   el.appendChild(tpl.content.cloneNode(true));
 });
-
-const NOMBRES_ROL = {
-  director: 'Director/a Académico', coach: 'Copiloto', mentor: 'Mentor/a', alumno: 'Alumno/a',
-  directorComercial: 'Director/a Comercial', closer: 'Closer', subdirectora: 'Sub-directora',
-  gestoraContenidos: 'Gestora de Contenidos'
-};
-
-// Vistas que viven en el módulo de agendamiento (otra página, misma sesión).
-export const RUTAS_AGENDAMIENTO = {
-  directorComercial: 'agendamiento/director-comercial.html',
-  closer: 'agendamiento/closer.html'
-};
 
 export function applyRole(role, nombre, rolesDisponibles) {
   currentRole = role;
@@ -180,6 +171,7 @@ function renderSelectorRol() {
     </select>`;
 
   document.getElementById('selector-rol-activo').addEventListener('change', (ev) => {
+    guardarRolElegido(ev.target.value === 'subdirectora' ? 'director' : ev.target.value);
     if (RUTAS_AGENDAMIENTO[ev.target.value]) {
       window.location.href = RUTAS_AGENDAMIENTO[ev.target.value];
       return;
@@ -193,6 +185,9 @@ function renderSelectorRol() {
 }
 
 export function showLogin() {
+  olvidarRolElegido();
+  const elegir = document.getElementById('view-elegir-rol');
+  if (elegir) elegir.classList.add('hidden');
   try { sessionStorage.removeItem(CLAVE_SECCION); } catch (err) { /* no pasa nada */ }
   Object.keys(CLAVES_SUB).forEach(borrarSub);
   terminarRestauracion();
