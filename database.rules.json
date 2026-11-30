@@ -50,6 +50,23 @@
         ".write": false
       },
 
+      "calendariosGoogle": {
+        ".read": "auth != null && root.child('agendamiento/staff').child(auth.uid).child('rol').val() === 'directorComercial'",
+        ".write": false
+      },
+
+      "ocupadoGoogle": {
+        ".read": false,
+        ".write": false
+      },
+
+      "solicitudesCalendarios": {
+        "$solicitudId": {
+          ".read": "auth != null && root.child('agendamiento/staff').child(auth.uid).child('rol').val() === 'directorComercial'",
+          ".write": "auth != null && root.child('agendamiento/staff').child(auth.uid).child('rol').val() === 'directorComercial' && (!data.exists() || !newData.exists())"
+        }
+      },
+
       "solicitudesHold": {
         "$solicitudId": {
           ".read": true,
