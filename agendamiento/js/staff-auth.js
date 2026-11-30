@@ -44,7 +44,55 @@ export function iniciarSesionStaff(rolEsperado, onListo) {
   });
 }
 
-// Pie del menú: selector de rol (si la cuenta tiene más de uno) y cerrar sesión.
+// Pestaña "Cambiar de rol" en el menú (solo si la cuenta tiene más de un rol). Se arma acá y no en el HTML
+// porque los módulos de cada vista ya registraron sus propios clics de menú; por eso esta pestaña lleva el suyo.
+function agregarPestanaCambiarRol(roles, rolActual) {
+  const nav = document.querySelector('.adm-nav');
+  const contenido = document.querySelector('.adm-content');
+  if (!nav || !contenido || document.getElementById('sec-cambiar-rol')) return;
+
+  const boton = document.createElement('button');
+  boton.type = 'button';
+  boton.className = 'adm-nav-item';
+  boton.dataset.seccion = 'cambiar-rol';
+  boton.textContent = '🔀 Cambiar de rol';
+  nav.appendChild(boton);
+
+  const seccion = document.createElement('section');
+  seccion.className = 'adm-seccion';
+  seccion.id = 'sec-cambiar-rol';
+  const titulo = document.createElement('h1');
+  titulo.textContent = 'Cambiar de rol';
+  const sub = document.createElement('p');
+  sub.className = 'ag-sub';
+  sub.textContent = 'Tu cuenta tiene más de un rol. Elige con cuál quieres trabajar; no hace falta volver a ingresar.';
+  const lista = document.createElement('div');
+  lista.style.cssText = 'display:flex; flex-direction:column; gap:10px; max-width:320px; margin-top:16px;';
+  roles.forEach(r => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = r === rolActual ? 'ag-btn ag-btn--ghost' : 'ag-btn ag-btn--primario';
+    b.textContent = (NOMBRES_ROL[r] || r) + (r === rolActual ? ' (estás aquí)' : '');
+    b.disabled = r === rolActual;
+    if (r !== rolActual) b.addEventListener('click', () => irAVistaDeRol(r));
+    lista.appendChild(b);
+  });
+  seccion.append(titulo, sub, lista);
+  contenido.appendChild(seccion);
+
+  boton.addEventListener('click', () => {
+    document.querySelectorAll('.adm-nav-item').forEach(b => b.classList.remove('is-active'));
+    boton.classList.add('is-active');
+    document.querySelectorAll('.adm-seccion').forEach(s => s.classList.remove('is-activa'));
+    seccion.classList.add('is-activa');
+    const lateral = document.getElementById('adm-sidebar');
+    const fondo = document.getElementById('sidebar-backdrop');
+    if (lateral) lateral.classList.remove('is-abierta');
+    if (fondo) fondo.classList.remove('is-visible');
+  });
+}
+
+// Pie del menú: cerrar sesión.
 function agregarAccionesSesion(roles, rolActual) {
   const pie = document.querySelector('.adm-sidebar-footer');
   if (!pie || pie.querySelector('.adm-acciones-sesion')) return;
@@ -52,24 +100,7 @@ function agregarAccionesSesion(roles, rolActual) {
   acciones.className = 'adm-acciones-sesion';
   acciones.style.cssText = 'margin-top:10px; display:flex; flex-direction:column; gap:6px;';
 
-  if (roles.length > 1) {
-    const etiqueta = document.createElement('label');
-    etiqueta.textContent = 'Viendo como';
-    etiqueta.style.cssText = 'font-size:11px; color:rgba(255,255,255,0.45);';
-    const selector = document.createElement('select');
-    selector.style.cssText = 'width:100%; background:transparent; color:#fff; border:1px solid rgba(255,255,255,0.25); border-radius:6px; padding:6px;';
-    roles.forEach(r => {
-      const op = document.createElement('option');
-      op.value = r;
-      op.textContent = NOMBRES_ROL[r] || r;
-      op.style.cssText = 'color:#1B2A4A; background:#fff;';
-      if (r === rolActual) op.selected = true;
-      selector.appendChild(op);
-    });
-    selector.addEventListener('change', () => { if (selector.value !== rolActual) irAVistaDeRol(selector.value); });
-    acciones.appendChild(etiqueta);
-    acciones.appendChild(selector);
-  }
+  if (roles.length > 1) agregarPestanaCambiarRol(roles, rolActual);
 
   const salir = document.createElement('a');
   salir.href = '#';
