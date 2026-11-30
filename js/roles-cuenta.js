@@ -20,12 +20,10 @@ export const NOMBRES_ROL = {
   gestoraContenidos: 'Gestora de Contenidos'
 };
 
-// Vistas que viven en el módulo de agendamiento (otra página, misma sesión). Direcciones limpias de app.somosuneq.com
-// (firebase.json las apunta a agendamiento/*.html); también siguen funcionando las direcciones largas.
-export const RUTAS_AGENDAMIENTO = {
-  directorComercial: '/director-comercial',
-  closer: '/closer'
-};
+// Vistas del módulo de agendamiento: viven dentro de la misma app (app.somosuneq.com), con el mismo login.
+// js/auth.js carga su pantalla desde agendamiento/vista-*.html.
+export const ROLES_AGENDAMIENTO = ['directorComercial', 'closer'];
+export const esRolAgendamiento = (rol) => ROLES_AGENDAMIENTO.includes(rol);
 
 export const ROLES_APP = ['director', 'subdirectora', 'coach', 'mentor', 'gestoraContenidos'];
 // Orden en que se ofrece/elige el rol cuando la cuenta tiene varios.
@@ -48,7 +46,7 @@ export async function leerStaffAgendamiento(db, uid) {
   try {
     const snap = await get(ref(db, `agendamiento/staff/${uid}`));
     const datos = snap.exists() ? snap.val() : null;
-    return (datos && datos.activo !== false && RUTAS_AGENDAMIENTO[datos.rol]) ? datos : null;
+    return (datos && datos.activo !== false && esRolAgendamiento(datos.rol)) ? datos : null;
   } catch (err) {
     console.error('No se pudo leer el rol de agendamiento:', err);
     return null;
@@ -62,9 +60,8 @@ export function rolesElegibles(rolesApp, staff) {
   return PRIORIDAD_ROLES.filter(r => todos.includes(r));
 }
 
-// Lleva a la vista de un rol: las de agendamiento son otra página; el resto, la app principal.
-// Siempre queda guardado el rol elegido para que la otra página lo respete.
+// Cambia de rol: queda guardado el elegido y se recarga la app, que entra con ese rol.
 export function irAVistaDeRol(rol) {
   guardarRolElegido(rol);
-  window.location.href = RUTAS_AGENDAMIENTO[rol] || '/';
+  if (window.location.pathname === '/') window.location.reload(); else window.location.href = '/';
 }

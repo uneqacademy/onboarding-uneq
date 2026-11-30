@@ -16,11 +16,13 @@
     ],
     "rewrites": [
       { "source": "/agenda", "destination": "/agendamiento/agendamiento.html" },
-      { "source": "/agenda/", "destination": "/agendamiento/agendamiento.html" },
-      { "source": "/closer", "destination": "/agendamiento/closer.html" },
-      { "source": "/closer/", "destination": "/agendamiento/closer.html" },
-      { "source": "/director-comercial", "destination": "/agendamiento/director-comercial.html" },
-      { "source": "/director-comercial/", "destination": "/agendamiento/director-comercial.html" }
+      { "source": "/agenda/", "destination": "/agendamiento/agendamiento.html" }
+    ],
+    "redirects": [
+      { "source": "/closer", "destination": "/", "type": 302 },
+      { "source": "/director-comercial", "destination": "/", "type": 302 },
+      { "source": "/agendamiento/closer.html", "destination": "/", "type": 302 },
+      { "source": "/agendamiento/director-comercial.html", "destination": "/", "type": 302 }
     ],
     "headers": [
       { "source": "/version.json", "headers": [{ "key": "Cache-Control", "value": "no-store" }] },

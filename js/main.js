@@ -7,9 +7,7 @@
 
 import { escaparHtml } from './util-html.js';
 import { iniciarConfigPlegable } from './config-plegable.js';
-import { NOMBRES_ROL, RUTAS_AGENDAMIENTO, guardarRolElegido, olvidarRolElegido } from './roles-cuenta.js';
-
-export { RUTAS_AGENDAMIENTO };
+import { NOMBRES_ROL, esRolAgendamiento, guardarRolElegido, olvidarRolElegido, irAVistaDeRol } from './roles-cuenta.js';
 
 let currentRole = null;
 let currentNombre = '';
@@ -172,8 +170,8 @@ function renderSelectorRol() {
 
   document.getElementById('selector-rol-activo').addEventListener('change', (ev) => {
     guardarRolElegido(ev.target.value === 'subdirectora' ? 'director' : ev.target.value);
-    if (RUTAS_AGENDAMIENTO[ev.target.value]) {
-      window.location.href = RUTAS_AGENDAMIENTO[ev.target.value];
+    if (esRolAgendamiento(ev.target.value)) {
+      irAVistaDeRol(ev.target.value);
       return;
     }
     // "Sub-directora" es el rol director con restricciones (ver esSubdirectora).
@@ -188,6 +186,8 @@ export function showLogin() {
   olvidarRolElegido();
   const elegir = document.getElementById('view-elegir-rol');
   if (elegir) elegir.classList.add('hidden');
+  const vistaAgenda = document.getElementById('view-agendamiento');
+  if (vistaAgenda) vistaAgenda.classList.add('hidden');
   try { sessionStorage.removeItem(CLAVE_SECCION); } catch (err) { /* no pasa nada */ }
   Object.keys(CLAVES_SUB).forEach(borrarSub);
   terminarRestauracion();
