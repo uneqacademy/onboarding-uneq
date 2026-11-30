@@ -24,6 +24,7 @@ export const ACCIONES_PUNTOS = [
   { clave: 'entrada', etiqueta: 'Entrar a la app (una vez al día)', puntos: 1, tope: 1, topeEditable: false },
   { clave: 'compartir', etiqueta: 'Compartir una publicación por WhatsApp', puntos: 2, tope: 3, topeEditable: true },
   { clave: 'asistenciaVivo', etiqueta: 'Asistir a una mentoría o sesión en vivo (la registra el mentor)', puntos: 20, tope: 0, topeEditable: true },
+  { clave: 'preguntaVivo', etiqueta: 'Dejar una pregunta antes de una mentoría o sesión en vivo (solo suma si asistes: asistir 20 + pregunta 10 = 30)', puntos: 10, tope: 0, topeEditable: false },
   { clave: 'fase', etiqueta: 'Pasar de fase', puntos: 50, tope: 0, topeEditable: false },
   // Contenidos (clases). Entre estas cuatro hay un tope diario conjunto de 30 puntos (lo aplica el servidor).
   { clave: 'claseConcluida', etiqueta: 'Concluir una lección (cada una cuenta una vez; hay que haber visto al menos el 70% del video)', puntos: 5, tope: 5, topeEditable: true, deContenidos: true },
