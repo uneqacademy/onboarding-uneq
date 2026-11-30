@@ -72,17 +72,25 @@ function mostrarError(texto) { els['ag-vista-error'].textContent = texto; mostra
 
 /* --- Escribe una solicitud y espera su "resultado" (mismo patrón que arreglar-correo.html) --- */
 function pedirYEsperar(nodo, datos, timeoutMs = 20000) {
-  return new Promise(async (resolve, reject) => {
+  return new Promise((resolve, reject) => {
     const solicitudRef = push(ref(db, nodo));
-    await set(solicitudRef, { ...datos, createdAt: Date.now() });
-    const timeoutId = setTimeout(() => { off(solicitudRef); reject(new Error('Se demoró demasiado. Intenta de nuevo.')); }, timeoutMs);
-    onValue(solicitudRef, (snap) => {
-      const val = snap.val();
-      if (!val || !val.resultado) return;
-      clearTimeout(timeoutId); off(solicitudRef);
-      resolve(val.resultado);
-    });
+    // Si la escritura falla (reglas, clave inválida, sin conexión) se avisa al tiro; antes la pantalla se quedaba en "Confirmando…" para siempre.
+    set(solicitudRef, { ...datos, createdAt: Date.now() }).then(() => {
+      const timeoutId = setTimeout(() => { off(solicitudRef); reject(new Error('Se demoró demasiado. Intenta de nuevo.')); }, timeoutMs);
+      onValue(solicitudRef, (snap) => {
+        const val = snap.val();
+        if (!val || !val.resultado) return;
+        clearTimeout(timeoutId); off(solicitudRef);
+        resolve(val.resultado);
+      });
+    }).catch((err) => { console.error('No se pudo enviar la solicitud:', err); reject(err); });
   });
+}
+
+// Las respuestas se guardan con el texto de la pregunta como clave, y la base no acepta . $ # [ ] / en una clave
+// (por ejemplo el "Ej.:" de una pregunta hacía fallar todo el envío). Se limpian y se acortan.
+function claveRespuesta(texto) {
+  return String(texto || '').replace(/[.$#\[\]\/]/g, '').replace(/\s+/g, ' ').trim().slice(0, 250);
 }
 
 let configGlobal = { general: {}, preguntas: {} };
@@ -301,7 +309,7 @@ els['ag-form-preguntas'].addEventListener('submit', async (ev) => {
     if (!p) return;
     const elegidas = [...cont.querySelectorAll('input:checked')].map(i => i.value);
     if (p.obligatoria && !elegidas.length) { cont.style.outline = '1.5px solid var(--color-danger)'; faltaAlguna = true; }
-    else { cont.style.outline = 'none'; if (elegidas.length) respuestas[p.texto] = elegidas.join(', '); }
+    else { cont.style.outline = 'none'; if (elegidas.length) respuestas[claveRespuesta(p.texto)] = elegidas.join(', '); }
   });
   if (faltaAlguna) { alert('Falta responder alguna pregunta obligatoria.'); return; }
 
@@ -317,7 +325,7 @@ els['ag-form-preguntas'].addEventListener('submit', async (ev) => {
   const telefono = itiInstance ? itiInstance.getNumber() : datos.get('telefono');
   listaPreguntas.forEach(p => {
     if (['texto_corto', 'texto_largo', 'numero', 'telefono', 'correo'].includes(p.tipo)) {
-      const v = datos.get(p.id); if (v) respuestas[p.texto] = v;
+      const v = datos.get(p.id); if (v) respuestas[claveRespuesta(p.texto)] = v;
     }
   });
 
