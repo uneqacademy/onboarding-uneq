@@ -266,7 +266,9 @@ function renderPreguntas() {
     <div class="ag-field"><label>Nombre completo <span class="ag-req">*</span></label><input type="text" name="nombre" required></div>
     <div class="ag-field"><label>Correo <span class="ag-req">*</span></label><input type="email" name="correo" required></div>
     <div class="ag-field"><label>Teléfono (con WhatsApp) <span class="ag-req">*</span></label><input type="tel" name="telefono" required></div>`;
-  const listaPreguntas = configGlobal.preguntas.map(([, p]) => p).sort((a, b) => (a.orden || 0) - (b.orden || 0));
+  // El id de cada pregunta es la clave en la base (las preguntas guardadas no repiten el id adentro): sin él,
+  // las opciones no se podían leer al confirmar y el botón "Confirmar agenda" no hacía nada.
+  const listaPreguntas = configGlobal.preguntas.map(([id, p]) => ({ ...p, id })).sort((a, b) => (a.orden || 0) - (b.orden || 0));
   els['ag-form-preguntas'].innerHTML = camposFijos + listaPreguntas.map(renderPregunta).join('');
 
   /* --- Teléfono con bandera de país y detección automática --- */
@@ -296,6 +298,7 @@ els['ag-form-preguntas'].addEventListener('submit', async (ev) => {
   let faltaAlguna = false;
   els['ag-form-preguntas'].querySelectorAll('[data-pregunta-id]').forEach(cont => {
     const p = listaPreguntas.find(x => x.id === cont.dataset.preguntaId);
+    if (!p) return;
     const elegidas = [...cont.querySelectorAll('input:checked')].map(i => i.value);
     if (p.obligatoria && !elegidas.length) { cont.style.outline = '1.5px solid var(--color-danger)'; faltaAlguna = true; }
     else { cont.style.outline = 'none'; if (elegidas.length) respuestas[p.texto] = elegidas.join(', '); }
