@@ -2,6 +2,11 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<script>
+/* agenda.somosuneq.com es solo la página pública donde el lead agenda su llamada (ver js/dominios.js):
+   la raíz de ese dominio lleva directo a /agenda, conservando UTM y demás parámetros. */
+if (location.hostname === 'agenda.somosuneq.com' && (location.pathname === '/' || location.pathname === '/index.html')) { location.replace('/agenda' + location.search + location.hash); }
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#1B2A4A">
 <meta name="mobile-web-app-capable" content="yes">

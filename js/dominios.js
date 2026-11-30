@@ -2,12 +2,14 @@
    dominios.js — dos entradas a la misma app:
    · app.somosuneq.com        → equipo (director, sub-directora, copiloto, mentor, agendamiento)
    · alumnos.somosuneq.com    → alumnos
+   · agenda.somosuneq.com     → página pública donde el lead agenda su llamada (/agenda)
    · app.uneqacademy.com      → dirección antigua: manda a app.somosuneq.com conservando ruta y enlace
    Cada entrada solo deja pasar a su público; la otra gente recibe un aviso con el enlace correcto.
    ============================================================ */
 
 export const DOMINIO_STAFF = 'app.somosuneq.com';
 export const DOMINIO_ALUMNOS = 'alumnos.somosuneq.com';
+export const DOMINIO_AGENDA = 'agenda.somosuneq.com'; // página pública de agendamiento (la redirección de la raíz está al inicio de index.html)
 export const DOMINIO_ANTIGUO = 'app.uneqacademy.com';
 export const URL_STAFF = `https://${DOMINIO_STAFF}/`;
 export const URL_ALUMNOS = `https://${DOMINIO_ALUMNOS}/`;
