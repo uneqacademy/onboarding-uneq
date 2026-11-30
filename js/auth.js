@@ -19,7 +19,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
 import { ref, get, set } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { applyRole, showLogin, restaurarEstadoGuardado, terminarRestauracion, marcarSubdirectora, mostrarPausaAlumno } from './main.js';
-import { NOMBRES_ROL, RUTAS_AGENDAMIENTO, ROLES_APP, PRIORIDAD_ROLES, leerRolElegido, guardarRolElegido, rolesDePerfil, leerStaffAgendamiento, rolesElegibles } from './roles-cuenta.js';
+import { NOMBRES_ROL, esRolAgendamiento, ROLES_APP, PRIORIDAD_ROLES, leerRolElegido, guardarRolElegido, rolesDePerfil, leerStaffAgendamiento, rolesElegibles } from './roles-cuenta.js';
 
 // Un enlace a un hito (WhatsApp) manda sobre la sección recordada.
 async function abrirDestinoInicial() {
@@ -204,6 +204,33 @@ function configurarCambiarPassword(sufijo) {
 configurarCambiarPassword('');
 configurarCambiarPassword('-alumno');
 
+// Closer y Director Comercial: sus pantallas (agendamiento/vista-*.html) se cargan dentro de esta misma página.
+// Usan su propia hoja de estilos, igual que cuando eran páginas aparte, así que se apagan las de la app principal
+// (cambiar de rol recarga la app, por eso no hace falta volver a encenderlas).
+async function abrirVistaAgendamiento(rol) {
+  const nombre = rol === 'closer' ? 'closer' : 'director-comercial';
+  const resp = await fetch('/agendamiento/vista-' + nombre + '.html', { cache: 'no-cache' });
+  if (!resp.ok) throw new Error('No se pudo cargar la vista de ' + nombre);
+  const html = await resp.text();
+  document.querySelectorAll('link[rel="stylesheet"]').forEach(l => {
+    const href = l.getAttribute('href') || '';
+    if (!href.includes('fonts.googleapis.com')) l.disabled = true;
+  });
+  ['/agendamiento/css/agendamiento.css?v=7', '/css/telefono-pais.css?v=1'].forEach(href => {
+    const l = document.createElement('link');
+    l.rel = 'stylesheet';
+    l.href = href;
+    document.head.appendChild(l);
+  });
+  document.getElementById('view-splash').classList.add('hidden');
+  document.getElementById('view-login').classList.add('hidden');
+  document.getElementById('app-shell').classList.add('hidden');
+  const cont = document.getElementById('view-agendamiento');
+  cont.innerHTML = html;
+  cont.classList.remove('hidden');
+  await import('../agendamiento/js/' + nombre + '.js');
+}
+
 // Pantalla "¿Cómo quieres entrar?": solo aparece si la cuenta tiene más de un rol y todavía no eligió
 // en esta pestaña. La elección se recuerda hasta cerrar sesión (js/roles-cuenta.js).
 function mostrarElegirRol(roles, nombre) {
@@ -346,11 +373,11 @@ onAuthStateChanged(auth, async (user) => {
 
     // Cuenta cuya vista inicial es de agendamiento: esa vista vive en agendamiento/
     // (la sesión de Firebase es la misma, no vuelve a pedir contraseña).
-    if (RUTAS_AGENDAMIENTO[rolActivo]) {
+    if (esRolAgendamiento(rolActivo)) {
       limpiarError();
       inputEmail.value = '';
       inputPass.value = '';
-      window.location.href = RUTAS_AGENDAMIENTO[rolActivo];
+      await abrirVistaAgendamiento(rolActivo);
       return;
     }
 

@@ -1,7 +1,8 @@
 /* ============================================================
-   staff-auth.js — acceso de closer.html y director-comercial.html.
-   Ya NO tienen pantalla de ingreso propia: el login es uno solo para
-   todo el equipo (index.html, app.somosuneq.com). Si no hay sesión,
+   staff-auth.js — acceso de las vistas Closer y Director Comercial, que
+   viven dentro de la app (app.somosuneq.com; js/auth.js las carga desde
+   agendamiento/vista-*.html). No tienen pantalla de ingreso propia: el
+   login es uno solo para todo el equipo (index.html). Si no hay sesión,
    o la cuenta no tiene este rol, se manda a esa pantalla, que lleva
    a cada persona a su vista (y deja elegir cuando tiene varios roles).
    El rol vive en agendamiento/staff/{uid}; si la cuenta además tiene
