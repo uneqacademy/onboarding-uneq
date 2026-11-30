@@ -21,6 +21,10 @@
         "preguntas": {
           ".read": true,
           ".write": "auth != null && root.child('agendamiento/staff').child(auth.uid).child('rol').val() === 'directorComercial'"
+        },
+        "recordatorios": {
+          ".read": "auth != null && root.child('agendamiento/staff').child(auth.uid).child('rol').val() === 'directorComercial'",
+          ".write": "auth != null && root.child('agendamiento/staff').child(auth.uid).child('rol').val() === 'directorComercial'"
         }
       },
 
