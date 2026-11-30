@@ -107,7 +107,7 @@ function textoNotificacion(n) {
   let texto;
   if (n.tipo === 'pago') texto = 'Tienes un pago pendiente. Contacta a <strong>Soporte Alumnos</strong> para resolverlo.';
   else if (n.tipo === 'box') texto = 'Tienes una respuesta nueva en el <strong>BOX Inteligente</strong>';
-  else if (n.tipo === 'ranking') texto = `🏆 Quedaste en el <strong>${Number(n.lugar) || ''}° lugar</strong> del ranking de ${escaparHtml(nombreDeMes(String(n.mes || '')))}${n.premio ? `. Premio: ${escaparHtml(n.premio)}` : ''}`;
+  else if (n.tipo === 'ranking') texto = `🏆 Quedaste en el <strong>${Number(n.lugar) || ''}° lugar</strong> del ranking de ${escaparHtml(nombreDeMes(String(n.mes || '')))}${Number(n.lugar) === 1 ? (n.premio ? `. Premio: ${escaparHtml(n.premio)}` : '') : (Number(n.lugar) === 2 || Number(n.lugar) === 3) ? '. ¡Te ganaste un premio sorpresa! 🎉' : ''}`;
   else {
     texto = (TEXTOS_TIPO[n.tipo] ? TEXTOS_TIPO[n.tipo](escaparHtml(n.autorNombre || 'Alguien')) : 'Novedad en tu hito')
       + (n.tituloHito ? `: "${escaparHtml(n.tituloHito)}"` : '')
