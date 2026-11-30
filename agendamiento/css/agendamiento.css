@@ -110,6 +110,25 @@ body {
   .ag-horarios-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: min-content; overflow-x: auto; }
   .ag-horario-btn { white-space: nowrap; }
 }
+/* --- PC: los horarios se abren al costado del calendario (en celular y tablet siguen abajo) --- */
+.ag-horarios-vacio { display: none; }
+@media (min-width: 900px) {
+  .ag-shell:has(#ag-vista-calendario:not(.hidden)) { max-width: 960px; }
+  #ag-vista-calendario:not(.hidden) { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: 1fr auto; }
+  #ag-vista-calendario > .ag-panel { grid-column: 1; grid-row: 1; }
+  #ag-horarios-bloque, .ag-horarios-vacio { grid-column: 2; grid-row: 1; }
+  #ag-vista-calendario > .ag-tz-nota { grid-column: 1 / -1; grid-row: 2; margin: 0; padding: 12px 20px 16px; }
+  .ag-horarios-franja { display: block; padding: 28px 22px; }
+  .ag-horarios-franja h3 { margin: 0 0 16px; white-space: normal; font-size: 16px; }
+  .ag-horarios-franja h3::first-letter { text-transform: uppercase; }
+  .ag-horarios-grid { grid-template-columns: 1fr 1fr; grid-auto-flow: row; grid-auto-columns: auto; overflow-x: hidden; overflow-y: auto; max-height: 520px; padding-right: 4px; }
+  .ag-horarios-vacio {
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    padding: 28px 22px; background: var(--color-surface-alt); border-left: 1px solid var(--color-border);
+    color: var(--color-ink-soft); font-size: 14.5px;
+  }
+  #ag-horarios-bloque:not(.hidden) ~ .ag-horarios-vacio { display: none; }
+}
 
 /* --- Aviso de reserva temporal --- */
 .ag-reserva-aviso {
