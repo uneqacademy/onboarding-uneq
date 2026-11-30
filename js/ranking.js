@@ -99,9 +99,10 @@ function htmlPremio(premio) {
   return `<div class="panel ranking-premio mb-16"><div class="panel__body">
     ${premio.fotoUrl ? `<img class="ranking-premio__foto" src="${escaparHtml(premio.fotoUrl)}" alt="Premio del mes">` : ''}
     <div>
-      <p class="ranking-mi-lugar__titulo">🎁 Premio del mes</p>
+      <p class="ranking-mi-lugar__titulo">🎁 Premio del mes · 1.er lugar</p>
       <p style="margin:4px 0 0; white-space:pre-wrap;">${escaparHtml(premio.texto || '')}</p>
-      <p class="text-soft" style="font-size:12px; margin:6px 0 0;">Se premian los 3 primeros lugares (si hay empate, se premian todos los empatados).</p>
+      <p style="margin:10px 0 0; font-weight:600;">🎉 2.º y 3.er lugar: ¡premio sorpresa!</p>
+      <p class="text-soft" style="font-size:12px; margin:6px 0 0;">El premio del mes es para el 1.er lugar; el 2.º y el 3.º reciben un premio sorpresa (si hay empate, reciben el mismo premio los empatados en ese lugar).</p>
     </div>
   </div></div>`;
 }
