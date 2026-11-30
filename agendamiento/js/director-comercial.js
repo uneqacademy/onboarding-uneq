@@ -193,7 +193,7 @@ function renderRecordatorios() {
         <label><input type="checkbox" data-campo="canalWhatsapp" ${r.canalWhatsapp ? 'checked' : ''}> WhatsApp</label>
       </div>
       <div class="ag-field" style="margin-bottom:0;"><label>Plantilla del mensaje</label><textarea data-campo="plantilla">${r.plantilla || ''}</textarea>
-        <small class="ag-hint">Variables disponibles: {{nombre}}, {{fecha}}, {{hora}}, {{minutos}}, {{linkMeet}}</small></div>
+        <small class="ag-hint">Variables disponibles: {{nombre}}, {{fecha}}, {{hora}}, {{minutos}}, {{linkMeet}}. Este texto es el del correo; el de WhatsApp es la plantilla aprobada en FunnelChat (se edita allá).</small></div>
     </div>`).join('');
 
   cont.querySelectorAll('.adm-recordatorio-card').forEach(card => {
@@ -215,8 +215,13 @@ document.querySelector('[data-guardar="recordatorios"]').addEventListener('click
   if ((!recordatorios.r1.canalCorreo && !recordatorios.r1.canalWhatsapp) || (!recordatorios.r2.canalCorreo && !recordatorios.r2.canalWhatsapp)) {
     mostrarToast('⚠️ Elige al menos un canal para cada recordatorio'); return;
   }
-  await set(ref(db, 'agendamiento/config/recordatorios'), recordatorios);
-  mostrarToast('✅ Recordatorios guardados');
+  try {
+    await set(ref(db, 'agendamiento/config/recordatorios'), recordatorios);
+    mostrarToast('✅ Recordatorios guardados');
+  } catch (err) {
+    console.error('No se pudieron guardar los recordatorios:', err);
+    mostrarToast('⚠️ No se pudieron guardar los recordatorios: ' + err.message);
+  }
 });
 
 /* --- CLOSERS --- */
