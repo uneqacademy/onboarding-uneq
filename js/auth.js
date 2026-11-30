@@ -203,10 +203,10 @@ function configurarCambiarPassword(sufijo) {
 configurarCambiarPassword('');
 configurarCambiarPassword('-alumno');
 
-const ROLES_APP = ['director', 'subdirectora', 'coach', 'mentor'];
+const ROLES_APP = ['director', 'subdirectora', 'coach', 'mentor', 'gestoraContenidos'];
 const ROLES_AGENDAMIENTO = Object.keys(RUTAS_AGENDAMIENTO);
 // Orden en que se elige la vista inicial cuando la cuenta tiene varios roles.
-const PRIORIDAD_ROLES = ['director', 'subdirectora', 'coach', 'mentor', 'directorComercial', 'closer'];
+const PRIORIDAD_ROLES = ['director', 'subdirectora', 'coach', 'mentor', 'gestoraContenidos', 'directorComercial', 'closer'];
 
 // Closer y Director Comercial viven en agendamiento/staff/{uid}; si no hay
 // registro, está inactivo o falla la lectura, la cuenta simplemente no los tiene.
