@@ -14,6 +14,14 @@
       "database.rules.json",
       "storage.rules"
     ],
+    "rewrites": [
+      { "source": "/agenda", "destination": "/agendamiento/agendamiento.html" },
+      { "source": "/agenda/", "destination": "/agendamiento/agendamiento.html" },
+      { "source": "/closer", "destination": "/agendamiento/closer.html" },
+      { "source": "/closer/", "destination": "/agendamiento/closer.html" },
+      { "source": "/director-comercial", "destination": "/agendamiento/director-comercial.html" },
+      { "source": "/director-comercial/", "destination": "/agendamiento/director-comercial.html" }
+    ],
     "headers": [
       { "source": "/version.json", "headers": [{ "key": "Cache-Control", "value": "no-store" }] },
       { "source": "/index.html", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },

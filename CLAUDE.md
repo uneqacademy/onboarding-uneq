@@ -21,6 +21,7 @@ Web estática publicada en dos dominios: el equipo entra por `app.somosuneq.com`
 llamando `coach` (base de datos, reglas, `coachId`, ids y clases): no se renombra. La ocupación "Coach" del alumno
 (profesión) tampoco cambia.
 Agendamiento: `agendamiento/staff/{uid}` (closer, director comercial).
+**Direcciones limpias** (rewrites en `firebase.json`; las páginas siguen en `agendamiento/` y las direcciones largas siguen funcionando; esas tres páginas llevan `<base href="/agendamiento/">` para que sus rutas relativas sirvan igual): `app.somosuneq.com/agenda` (página pública donde el lead agenda), `/closer` y `/director-comercial`. Un cambio de dirección requiere revisar el seguimiento (GTM/Meta) que use la ruta.
 **Login único del equipo**: todo el equipo (incluidos Closer y Director Comercial) ingresa por la misma pantalla de `index.html` (app.somosuneq.com); `agendamiento/closer.html` y `director-comercial.html` ya no tienen login propio (si no hay sesión o rol, mandan a `index.html`). Los roles de una cuenta salen de `usuarios/{uid}` + `agendamiento/staff/{uid}` (`js/roles-cuenta.js`); si hay más de uno, `auth.js` muestra «¿Cómo quieres entrar?» (una vez por pestaña, se recuerda en `sessionStorage`) y después el selector «Viendo como» permite cambiar sin volver a escribir la contraseña, también dentro de las páginas de agendamiento.
 
 ## Reglas de trabajo
