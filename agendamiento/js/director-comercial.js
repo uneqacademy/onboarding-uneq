@@ -40,8 +40,17 @@ const TIPOS_PREGUNTA = [
   { valor: 'telefono', etiqueta: 'Teléfono' }, { valor: 'correo', etiqueta: 'Correo' }
 ];
 
-let general = {}, preguntas = [], recordatorios = {}, closers = [], citasTodas = [];
+let general = {}, preguntas = [], recordatorios = {}, closers = [], citasTodas = [], leadsTodos = [];
 let miUid = null, misDatos = {};
+
+/* Programas que un closer puede cerrar (mismo orden que en su panel). */
+const PROGRAMAS = [{ v: 'open', t: 'Open' }, { v: 'begin', t: 'Begin' }, { v: 'next', t: 'Next' }, { v: 'exit', t: 'eXIT' }];
+const ESTADOS_LLAMADA_REALIZADA = ['se_presento', 'en_seguimiento', 'cerrado', 'baja'];
+
+// Escapa texto antes de pintarlo con innerHTML (los nombres de leads los escribe cualquier persona en la página pública).
+function esc(t) {
+  return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
 
 /* --- Navegación (igual que antes) --- */
 document.querySelectorAll('.adm-nav-item').forEach(btn => {
@@ -211,28 +220,40 @@ document.querySelector('[data-guardar="recordatorios"]').addEventListener('click
 });
 
 /* --- CLOSERS --- */
+/* Las citas solo guardan agendada/cancelada/reagendada (las escriben las funciones); lo que pasó en la llamada
+   (se presentó, No-Show, cierre) lo marca el closer en sus leads. Por eso "realizadas" y "cerradas" salen de los leads.
+   Una cita reagendada no cuenta como recibida: la reemplaza la cita nueva. */
 function contarParaCloser(closerId) {
-  const deEsteCloser = citasTodas.filter(c => c.closerUid === closerId);
+  const leadsCloser = leadsTodos.filter(l => l.closerId === closerId);
   return {
-    recibidas: deEsteCloser.length,
-    realizadas: deEsteCloser.filter(c => c.estado === 'realizada' || c.estado === 'cerrada').length,
-    cerradas: deEsteCloser.filter(c => c.estado === 'cerrada').length
+    recibidas: citasTodas.filter(c => c.closerUid === closerId && c.estado !== 'reagendada').length,
+    realizadas: leadsCloser.filter(l => ESTADOS_LLAMADA_REALIZADA.includes(l.estado)).length,
+    cerradas: leadsCloser.filter(l => l.estado === 'cerrado').length
   };
+}
+// Estado que se muestra en la Agenda General: el de la cita, afinado con lo que marcó el closer.
+function estadoVisibleCita(c, leadPorCita) {
+  if (c.estado !== 'agendada') return c.estado;
+  const lead = leadPorCita[c.id];
+  if (!lead) return 'agendada';
+  if (lead.estado === 'no_show') return 'no_show';
+  if (lead.estado === 'cerrado') return 'cerrada';
+  return 'realizada';
 }
 function renderClosers() {
   const tbody = document.querySelector('#tabla-closers tbody');
   tbody.innerHTML = closers.map(c => {
     const cont = contarParaCloser(c.id);
     const foto = c.fotoUrl
-      ? `<img src="${c.fotoUrl}" alt="" style="width:36px; height:36px; border-radius:50%; object-fit:cover;">`
-      : `<span style="display:inline-flex; width:36px; height:36px; border-radius:50%; background:var(--color-borde); align-items:center; justify-content:center; font-size:13px; color:var(--color-ink-soft);">${(c.nombre || '?').charAt(0).toUpperCase()}</span>`;
+      ? `<img src="${esc(c.fotoUrl)}" alt="" style="width:36px; height:36px; border-radius:50%; object-fit:cover;">`
+      : `<span style="display:inline-flex; width:36px; height:36px; border-radius:50%; background:var(--color-borde); align-items:center; justify-content:center; font-size:13px; color:var(--color-ink-soft);">${esc((c.nombre || '?').charAt(0).toUpperCase())}</span>`;
     return `
     <tr data-id="${c.id}">
       <td class="adm-td-libre">${foto}</td>
-      <td data-th="Nombre">${c.nombre} ${c.apellido || ''}</td>
-      <td data-th="Correo">${c.correo}</td>
-      <td data-th="WhatsApp">${c.whatsapp || '—'}</td>
-      <td data-th="País">${c.pais || '—'}</td>
+      <td data-th="Nombre">${esc(c.nombre)} ${esc(c.apellido || '')}</td>
+      <td data-th="Correo">${esc(c.correo)}</td>
+      <td data-th="WhatsApp">${esc(c.whatsapp || '—')}</td>
+      <td data-th="País">${esc(c.pais || '—')}</td>
       <td data-th="Agendas Recibidas">${cont.recibidas}</td>
       <td data-th="Llamadas Realizadas">${cont.realizadas}</td>
       <td data-th="Ventas Cerradas">${cont.cerradas}</td>
@@ -388,7 +409,7 @@ document.getElementById('btn-agregar-closer').addEventListener('click', async ()
 function actualizarSelectFiltroCloser() {
   const sel = document.getElementById('filtro-closer');
   const actual = sel.value;
-  sel.innerHTML = '<option value="">Todos</option>' + closers.map(c => `<option value="${c.id}">${c.nombre} ${c.apellido || ''}</option>`).join('');
+  sel.innerHTML = '<option value="">Todos</option>' + closers.map(c => `<option value="${c.id}">${esc(c.nombre)} ${esc(c.apellido || '')}</option>`).join('');
   sel.value = actual;
 }
 
@@ -418,27 +439,46 @@ function rangoFechasElegido() {
   const dias = Number(rango);
   return { desde: ahora - dias * 24 * 60 * 60 * 1000, hasta: Infinity };
 }
-const ETIQUETAS_ESTADO = { agendada: 'Agendada', cancelada: 'Cancelada', reagendada: 'Reagendada', realizada: 'Realizada', cerrada: 'Cerrada' };
+const ETIQUETAS_ESTADO = { agendada: 'Agendada', cancelada: 'Cancelada', reagendada: 'Reagendada', no_show: 'No-Show', realizada: 'Realizada', cerrada: 'Cerrada' };
 function renderAgendaGeneral() {
   const staffPorId = Object.fromEntries(closers.map(c => [c.id, c]));
+  const leadPorCita = Object.fromEntries(leadsTodos.filter(l => l.citaId).map(l => [l.citaId, l]));
   const { desde, hasta } = rangoFechasElegido();
   const closerElegido = document.getElementById('filtro-closer').value;
   const estadoElegido = document.getElementById('filtro-estado').value;
 
   const filtradas = citasTodas
+    .map(c => ({ ...c, estadoVisible: estadoVisibleCita(c, leadPorCita) }))
     .filter(c => c.inicioMs >= desde && c.inicioMs <= hasta)
     .filter(c => !closerElegido || c.closerUid === closerElegido)
-    .filter(c => !estadoElegido || c.estado === estadoElegido)
+    .filter(c => !estadoElegido || c.estadoVisible === estadoElegido)
     .sort((a, b) => b.inicioMs - a.inicioMs);
 
   document.querySelector('#tabla-agenda tbody').innerHTML = filtradas.map(c => `
     <tr>
       <td data-th="Fecha">${new Date(c.inicioMs).toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric' })}</td>
       <td data-th="Hora">${new Date(c.inicioMs).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false })}</td>
-      <td data-th="Closer">${(staffPorId[c.closerUid] && staffPorId[c.closerUid].nombre) || '—'}</td>
-      <td data-th="Lead">${c.leadNombre}</td>
-      <td data-th="Estado"><span class="adm-badge-estado ${c.estado === 'agendada' ? 'activo' : 'inactivo'}">${ETIQUETAS_ESTADO[c.estado] || c.estado}</span></td>
+      <td data-th="Closer">${esc((staffPorId[c.closerUid] && staffPorId[c.closerUid].nombre) || '—')}</td>
+      <td data-th="Lead">${esc(c.leadNombre)}</td>
+      <td data-th="Estado"><span class="adm-badge-estado ${c.estadoVisible === 'agendada' || c.estadoVisible === 'cerrada' ? 'activo' : 'inactivo'}">${ETIQUETAS_ESTADO[c.estadoVisible] || esc(c.estadoVisible)}</span></td>
     </tr>`).join('') || '<tr><td colspan="5" style="color:var(--color-ink-soft);">No hay llamadas en este rango.</td></tr>';
+}
+
+/* --- CIERRES POR PROGRAMA (incluye Open) --- */
+function renderCierres() {
+  const cerrados = leadsTodos.filter(l => l.estado === 'cerrado');
+  const fila = (nombre, lista) => {
+    const celdas = PROGRAMAS.map(p => lista.filter(l => l.programa === p.v).length);
+    return `<tr><td data-th="Closer">${esc(nombre)}</td>${celdas.map((n, i) => `<td data-th="${PROGRAMAS[i].t}">${n}</td>`).join('')}<td data-th="Total"><strong>${lista.length}</strong></td></tr>`;
+  };
+  document.querySelector('#tabla-cierres tbody').innerHTML =
+    closers.map(c => fila(`${c.nombre || ''} ${c.apellido || ''}`.trim() || c.correo, cerrados.filter(l => l.closerId === c.id))).join('') +
+    fila('Total', cerrados);
+  const activos = leadsTodos.filter(l => !l.archivada);
+  const cuenta = (e) => activos.filter(l => l.estado === e).length;
+  document.getElementById('cierres-resumen').textContent =
+    `Leads activos hoy: ${activos.length} (${cuenta('se_presento')} recién presentados a la llamada, ${cuenta('en_seguimiento')} en seguimiento). ` +
+    `Incluye los leads agregados a mano por los closers.`;
 }
 
 /* --- MIS DATOS --- */
@@ -671,12 +711,21 @@ iniciarSesionStaff('directorComercial', async (uid) => {
   preguntas = preguntasSnap.exists() ? Object.entries(preguntasSnap.val()).map(([id, p]) => ({ id, ...p })).sort((a, b) => (a.orden || 0) - (b.orden || 0)) : [];
   recordatorios = recordSnap.exists() ? recordSnap.val() : {};
   closers = staffSnap.exists() ? Object.entries(staffSnap.val()).filter(([, s]) => s.rol === 'closer').map(([id, s]) => ({ id, ...s })) : [];
-  citasTodas = citasSnap.exists() ? Object.values(citasSnap.val()) : [];
+  citasTodas = citasSnap.exists() ? Object.entries(citasSnap.val()).map(([id, c]) => ({ id, ...c })) : [];
   misDatos = staffSnap.exists() && staffSnap.val()[miUid] ? staffSnap.val()[miUid] : {};
+  // Los leads se leen closer por closer (las reglas no dan lectura del nodo completo).
+  try {
+    const leadsSnaps = await Promise.all(closers.map(c => get(ref(db, `agendamiento/leadsPorCloser/${c.id}`))));
+    leadsTodos = leadsSnaps.flatMap((s, i) => s.exists() ? Object.entries(s.val()).map(([id, l]) => ({ id, closerId: closers[i].id, ...l })) : []);
+  } catch (err) {
+    console.error('No se pudieron cargar los leads de los closers:', err);
+    leadsTodos = [];
+  }
 
   renderGeneral(); renderPreguntas(); renderRotacion(); renderRecordatorios(); renderClosers();
   actualizarSelectFiltroCloser();
   renderAgendaGeneral();
+  renderCierres();
   renderMisDatos();
   if (misDatos.nombre) document.getElementById('adm-sesion-nombre').textContent = misDatos.nombre;
 });
