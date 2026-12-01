@@ -657,13 +657,17 @@ textarea { width: 100%; max-width: 100%; box-sizing: border-box; resize: vertica
     top: 0;
     left: 0;
     height: 100vh;
+    height: 100dvh; /* alto realmente visible: con 100vh la parte de abajo quedaba tapada por la barra del navegador */
     width: 260px;
     max-width: 82vw;
     z-index: 1000;
     transform: translateX(-100%);
     transition: transform 0.25s ease;
     overflow-y: auto;
+    overscroll-behavior: contain; /* el menú se desplaza solo; no arrastra la página de atrás */
+    -webkit-overflow-scrolling: touch;
     padding-top: calc(22px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px));
   }
   .sidebar.is-open { transform: translateX(0); }
 
@@ -1332,7 +1336,7 @@ body.tema-alumno-oscuro .topbar__avatar-alumno img { width: 100%; height: 100%; 
 body.tema-alumno-oscuro .topbar__avatar-alumno span { font-family: var(--font-display); font-weight: 700; font-size: 17px; letter-spacing: 0.5px; }
 body.tema-alumno-oscuro .notif-badge { top: -3px; right: -3px; border: 2px solid #fff; box-sizing: content-box; }
 
-.sidebar-acciones-alumno { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; }
+.sidebar-acciones-alumno { display: flex; flex-direction: column; gap: 8px; padding: 0; }
 .sidebar-acciones-alumno .btn--ghost { color: #fff; border-color: rgba(255, 255, 255, 0.4); width: 100%; justify-content: center; }
 
 @media (max-width: 600px) {
@@ -1963,3 +1967,6 @@ body.tema-alumno-oscuro #sidebar-foto-alumno:hover { transform: scale(1.04); box
 .vit-infinito { display: inline-flex; align-items: center; justify-content: center; margin-left: 6px; color: #fff; font-weight: 800; font-size: 15px; line-height: 1; }
 .rk-medalla .vit-infinito { font-size: 13px; margin-left: 4px; }
 .vit-infinito--tile { position: absolute; top: 4px; right: 6px; margin: 0; background: #000; border-radius: 999px; padding: 3px 7px; }
+
+/* Botones de sesión al final del menú, pegados a "Sesión / Rol" */
+.sidebar-footer + .sidebar-acciones-alumno { margin-top: -14px; }
