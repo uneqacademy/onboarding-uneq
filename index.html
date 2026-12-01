@@ -225,11 +225,15 @@
 
     <div class="hidden" id="selector-rol-container" style="padding:0 20px 12px;"></div>
 
-    <div class="sidebar-acciones-alumno hidden" id="sidebar-acciones-alumno"></div>
-
     <div class="sidebar-footer" id="sidebar-user-info">
       Sesión: <strong style="color:#fff;">—</strong><br>
       Rol: —
+    </div>
+
+    <!-- Al final del menú, para todos los roles (antes "Buscar actualización" y "Cerrar sesión" estaban arriba). -->
+    <div class="sidebar-acciones-alumno" id="sidebar-acciones-alumno">
+      <button class="btn btn--ghost" id="btn-buscar-actualizacion" title="Si acaban de publicar un cambio y no lo ves, toca acá">🔄 Buscar actualización</button>
+      <button class="btn btn--ghost" id="btn-logout">Cerrar sesión</button>
     </div>
   </aside>
 
@@ -256,8 +260,6 @@
           </div>
         </div>
         <button type="button" class="topbar__avatar-alumno hidden" id="topbar-avatar-alumno" aria-label="Mis datos" title="Mis datos"></button>
-        <button class="btn btn--ghost" id="btn-buscar-actualizacion" title="Si acaban de publicar un cambio y no lo ves, toca acá">🔄 Buscar actualización</button>
-        <button class="btn btn--ghost" id="btn-logout">Cerrar sesión</button>
       </div>
     </header>
 
