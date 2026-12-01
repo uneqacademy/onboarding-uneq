@@ -10,6 +10,7 @@ import { escaparHtml } from './util-html.js';
 import { ref, get } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { getCurrentRole, setNav } from './main.js';
 import { programaLabel } from './ciclos.js';
+import { distintivoVitalicio, esVitalicioDe } from './etiqueta-programa.js';
 import { tablaPuntos, CONTENIDOS_ABIERTO_A_ALUMNOS } from './gamificacion-puntos.js';
 
 const ZONA = 'America/Santiago';
@@ -29,9 +30,10 @@ export function nombreDeMes(mes) {
   return `${nombre.charAt(0).toUpperCase()}${nombre.slice(1)} ${a}`;
 }
 
-function etiquetaPrograma(programa) {
+function etiquetaPrograma(programa, vitalicio) {
   if (!['open', 'begin', 'next', 'exit'].includes(programa)) return '';
-  return `<span class="hito-etiqueta-programa" title="${escaparHtml(programaLabel(programa))}"><img src="assets/logos/wordmark-${programa}.png" alt="${escaparHtml(programaLabel(programa))}"></span>`;
+  const vit = esVitalicioDe(programa, vitalicio === true);
+  return `<span class="hito-etiqueta-programa" title="${escaparHtml(programaLabel(programa))}${vit ? ' · Vitalicio' : ''}"><img src="assets/logos/wordmark-${programa}.png" alt="${escaparHtml(programaLabel(programa))}">${vit ? distintivoVitalicio() : ''}</span>`;
 }
 
 // Lugares 1 a 3: medalla, etiqueta del programa, foto, nombre y puntos. Lugares 4 a 6: fila más delgada.
@@ -44,7 +46,7 @@ function filaLugar(p, esYo) {
     <div class="rk-fila rk-fila--top${clasesYo}">
       <div class="rk-medalla">
         <img src="assets/ranking/puesto-${p.lugar}.png" alt="${p.lugar}° lugar, medalla de ${NOMBRES_MEDALLA[p.lugar]}">
-        ${etiquetaPrograma(p.programa)}
+        ${etiquetaPrograma(p.programa, p.vitalicio)}
       </div>
       ${foto}
       <div class="rk-nombre">${escaparHtml(p.nombre)}</div>
