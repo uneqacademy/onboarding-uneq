@@ -32,11 +32,12 @@
   transition: border-color .15s, box-shadow .15s;
 }
 .dash-composer:focus-within { border-color: var(--color-accent); box-shadow: 0 6px 28px rgba(47, 158, 143, 0.18); }
-.dash-composer input {
+.dash-composer input, .dash-composer textarea {
   flex: 1; min-width: 0; border: none; outline: none; background: transparent;
   font: inherit; font-size: 15px; color: var(--color-ink); padding: 10px 0;
 }
-.dash-composer input::placeholder { color: #8A93A1; }
+.dash-composer input::placeholder, .dash-composer textarea::placeholder { color: #8A93A1; }
+.dash-composer textarea { resize: none; line-height: 1.45; max-height: 120px; overflow-y: auto; align-self: center; }
 .dash-composer__enviar {
   width: 42px; height: 42px; border-radius: 50%; border: none; flex-shrink: 0; cursor: pointer;
   display: flex; align-items: center; justify-content: center; color: #fff;
@@ -113,7 +114,7 @@
 
 /* ---------- Conversación ampliada ---------- */
 .dash-chat { display: flex; flex-direction: column; height: calc(100vh - 128px); min-height: 440px; max-width: 880px; margin: 0 auto; }
-.dash-chat__barra { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; }
+.dash-chat__barra { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; }
 .dash-volver {
   display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--color-border); background: #fff;
   border-radius: 999px; padding: 7px 14px 7px 8px; font: inherit; font-size: 13px; font-weight: 600; color: var(--color-primary);
@@ -131,12 +132,23 @@
 .dash-chat__barra .dash-link { margin: 0; }
 .dash-chat__mensajes {
   flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 16px;
-  padding: 18px 6px 18px 2px; scroll-behavior: smooth;
+  padding: 18px 6px 18px 2px; min-height: 0; overscroll-behavior: contain;
 }
 .dash-chat__mensajes p { font-size: 14.5px !important; line-height: 1.6 !important; }
-.dash-chat__pie { padding-top: 8px; }
+.dash-chat__pie { flex-shrink: 0; padding-top: 8px; }
 .dash-composer--chat { max-width: none; border-radius: 22px; }
 .dash-chat__aviso { margin: 8px 0 0; text-align: center; font-size: 11.5px; color: #8A93A1; }
+
+/* ---------- Celular: el chat ocupa toda la pantalla visible ---------- */
+@media (max-width: 900px) {
+  .dash-chat:not(.hidden) {
+    position: fixed; left: 0; right: 0; top: 0; height: 100dvh; min-height: 0; max-width: none; margin: 0; z-index: 100;
+    background: var(--color-bg); padding: env(safe-area-inset-top, 0px) 14px env(safe-area-inset-bottom, 0px);
+  }
+  .dash-chat__barra { padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+  .dash-chat__pie { padding: 8px 0 10px; }
+  .dash-composer input, .dash-composer textarea { font-size: 16px; } /* evita el zoom automático al escribir */
+}
 
 /* ---------- Pantallas angostas ---------- */
 @media (max-width: 900px) {
@@ -148,5 +160,4 @@
   .dash-kpis { gap: 10px; }
   .dash-kpi__valor { font-size: 28px; }
   .dash-demo { flex-direction: column; align-items: stretch; }
-  .dash-chat { height: calc(100vh - 110px); }
 }

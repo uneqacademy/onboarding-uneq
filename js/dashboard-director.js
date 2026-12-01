@@ -135,16 +135,59 @@ function iniciarChat() {
   if (!inicio || !chat || !heroForm || !chatInput || !chatEnviar) return;
 
   let hayHistorial = false;
+  const esMovil = () => window.matchMedia('(max-width: 900px)').matches;
+
+  // La caja de escribir crece con el texto pero con un tope de alto (después se desplaza por dentro).
+  function ajustarCaja() {
+    const alFinal = !mensajes || (mensajes.scrollHeight - mensajes.scrollTop - mensajes.clientHeight) < 60;
+    chatInput.style.height = 'auto';
+    chatInput.style.height = Math.min(chatInput.scrollHeight, 120) + 'px';
+    if (alFinal && mensajes) mensajes.scrollTop = mensajes.scrollHeight; // lo último sigue a la vista al crecer la caja
+  }
+  chatInput.addEventListener('input', ajustarCaja);
+  chatEnviar.addEventListener('click', () => setTimeout(ajustarCaja, 0));
+
+  // Siempre se ve lo último escrito: al abrir y al llegar mensajes, la lista baja al final.
+  function irAlFinal() {
+    if (!mensajes) return;
+    const bajar = () => { mensajes.scrollTop = mensajes.scrollHeight; };
+    bajar();
+    requestAnimationFrame(() => { bajar(); requestAnimationFrame(bajar); });
+    setTimeout(bajar, 150);
+  }
+
+  // En el celular el chat ocupa toda la pantalla visible (aunque esté el teclado) y la página de fondo no se mueve,
+  // así "Volver al Dashboard" y la caja de escribir quedan siempre a la vista.
+  function ajustarVisor() {
+    const abierto = !chat.classList.contains('hidden');
+    if (abierto && esMovil()) {
+      const vv = window.visualViewport;
+      chat.style.top = (vv ? vv.offsetTop : 0) + 'px';
+      chat.style.height = (vv ? vv.height : window.innerHeight) + 'px';
+      document.body.style.overflow = 'hidden';
+    } else {
+      chat.style.top = '';
+      chat.style.height = '';
+      document.body.style.overflow = '';
+    }
+  }
+  window.visualViewport?.addEventListener('resize', () => { ajustarVisor(); if (!chat.classList.contains('hidden')) irAlFinal(); });
+  window.visualViewport?.addEventListener('scroll', ajustarVisor);
+  window.addEventListener('resize', ajustarVisor);
 
   function mostrarChat() {
     inicio.classList.add('hidden');
     chat.classList.remove('hidden');
-    if (mensajes) mensajes.scrollTop = mensajes.scrollHeight;
-    setTimeout(() => chatInput.focus(), 50);
+    ajustarVisor();
+    ajustarCaja();
+    irAlFinal();
+    if (!esMovil()) setTimeout(() => chatInput.focus(), 50);
   }
   function mostrarInicio() {
     chat.classList.add('hidden');
     inicio.classList.remove('hidden');
+    ajustarVisor();
+    window.scrollTo(0, 0);
     pintarCajas();
   }
   function preguntar(texto) {
@@ -172,6 +215,7 @@ function iniciarChat() {
   window.addEventListener('uneq:asistente-historial', (ev) => {
     if (!ev.detail || ev.detail.sufijo !== 'director') return;
     hayHistorial = ev.detail.cantidad > 0;
+    if (!chat.classList.contains('hidden')) irAlFinal();
     verConv?.classList.toggle('hidden', !hayHistorial || !chat.classList.contains('hidden'));
     // Si borró toda la conversación estando en el chat, vuelve al inicio.
     if (!hayHistorial && !chat.classList.contains('hidden') && !chatEnviar.disabled) mostrarInicio();
