@@ -213,7 +213,12 @@ function inicializarChatAsistente(sufijo) {
   }
 
   btnEnviar.addEventListener('click', enviar);
-  input.addEventListener('keypress', (ev) => { if (ev.key === 'Enter') enviar(); });
+  // Enter envía (en la caja de varias líneas del Dashboard del Director, Shift+Enter hace un salto).
+  input.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Enter' || ev.shiftKey || ev.isComposing) return;
+    ev.preventDefault();
+    enviar();
+  });
 
   btnVerMas?.addEventListener('click', () => {
     const alturaAntes = contMensajes.scrollHeight;
