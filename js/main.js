@@ -26,6 +26,8 @@ export function applyRole(role, nombre, rolesDisponibles) {
   currentRolesDisponibles = (rolesDisponibles && rolesDisponibles.length) ? rolesDisponibles : [role];
 
   document.body.classList.toggle('tema-alumno-oscuro', role === 'alumno');
+  // Identidad de UNEQ (azules de la marca) solo para el equipo; el alumno no cambia.
+  document.body.classList.toggle('tema-staff', role !== 'alumno');
   // La estética por nivel (tema-begin) la pone alumno-portal.js al
   // conocer el programa; cualquier otro rol la quita.
   if (role !== 'alumno') document.body.classList.remove('tema-begin', 'tema-open', 'tema-exit');
@@ -182,7 +184,7 @@ export function showLogin() {
   try { sessionStorage.removeItem(CLAVE_SECCION); } catch (err) { /* no pasa nada */ }
   Object.keys(CLAVES_SUB).forEach(borrarSub);
   terminarRestauracion();
-  document.body.classList.remove('tema-alumno-oscuro', 'tema-begin', 'tema-open', 'tema-exit', 'modo-demo', 'es-subdirectora');
+  document.body.classList.remove('tema-alumno-oscuro', 'tema-staff', 'tema-begin', 'tema-open', 'tema-exit', 'modo-demo', 'es-subdirectora');
   document.getElementById('view-splash').classList.add('hidden');
   document.getElementById('app-shell').classList.add('hidden');
   const vistaPausaLogin = document.getElementById('view-pausa');

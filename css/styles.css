@@ -1970,3 +1970,51 @@ body.tema-alumno-oscuro #sidebar-foto-alumno:hover { transform: scale(1.04); box
 
 /* Botones de sesión al final del menú, pegados a "Sesión / Rol" */
 .sidebar-footer + .sidebar-acciones-alumno { margin-top: -14px; }
+
+/* ============================================
+   IDENTIDAD UNEQ para el equipo (director, subdirectora, copiloto, mentor)
+   Colores de la marca (IDENTIDAD VISUAL UNEQ): principal #1d609c y #009fe3,
+   secundario #184696. Solo aplica con body.tema-staff: el alumno no cambia.
+   ============================================ */
+body.tema-staff {
+  --uneq-azul: #184696;
+  --uneq-azul-medio: #1d609c;
+  --uneq-celeste: #009fe3;
+  --uneq-profundo: #07296b;
+
+  --color-bg: #F1F6FB;
+  --color-surface-alt: #E9F0F8;
+  --color-ink: #0F2145;
+  --color-ink-soft: #55678A;
+  --color-primary: var(--uneq-azul);
+  --color-primary-soft: var(--uneq-azul-medio);
+  --color-accent: var(--uneq-celeste);
+  --color-accent-soft: #DDF2FC;
+  --color-border: #DAE4F0;
+  --shadow-sm: 0 1px 2px rgba(24, 70, 150, 0.08);
+  --shadow-md: 0 6px 20px rgba(24, 70, 150, 0.12);
+}
+body.tema-staff .sidebar {
+  background:
+    radial-gradient(260px 200px at 0% 0%, rgba(0, 159, 227, 0.28), transparent 70%),
+    linear-gradient(180deg, var(--uneq-azul) 0%, var(--uneq-profundo) 100%);
+}
+body.tema-staff .nav-item { transition: background 0.15s ease, box-shadow 0.15s ease; }
+body.tema-staff .nav-item:hover { background: rgba(255, 255, 255, 0.10); }
+body.tema-staff .nav-item.is-active {
+  background: linear-gradient(135deg, var(--uneq-celeste), var(--uneq-azul-medio));
+  box-shadow: 0 4px 14px rgba(0, 159, 227, 0.35);
+}
+body.tema-staff .topbar { position: relative; border-bottom-color: transparent; box-shadow: 0 1px 0 var(--color-border); }
+body.tema-staff .topbar::after {
+  content: '';
+  position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
+  background: linear-gradient(90deg, var(--uneq-azul), var(--uneq-celeste));
+  opacity: 0.9;
+}
+body.tema-staff .btn--primary { background: linear-gradient(135deg, var(--uneq-azul), var(--uneq-azul-medio)); border-color: transparent; }
+body.tema-staff .btn--primary:not(:disabled):hover { filter: brightness(1.1); }
+body.tema-staff .btn--accent { background: var(--uneq-celeste); }
+body.tema-staff .btn--ghost { color: var(--uneq-azul); }
+body.tema-staff .btn--ghost:not(:disabled):hover { background: var(--color-accent-soft); }
+body.tema-staff .panel, body.tema-staff .kpi-card { box-shadow: var(--shadow-sm); }
