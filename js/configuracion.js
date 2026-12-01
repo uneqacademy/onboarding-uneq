@@ -511,7 +511,63 @@ async function cargarGamificacion() {
   document.getElementById('gami-premio-texto').value = premio.texto || '';
   document.getElementById('gami-premio-foto-preview').src = premio.fotoUrl || PLACEHOLDER_FOTO_PREMIO;
   document.getElementById('btn-gami-premio-quitar-foto').classList.toggle('hidden', !premio.fotoUrl);
+
+  document.getElementById('gami-ganadores-mes').textContent = nombreMesAnteriorHoy();
+  pintarGanadores((c.ganadores || {}).fotoUrl);
 }
+
+/* Ganadores del mes anterior: una sola imagen que se reemplaza cada mes (misma carpeta que la foto del premio). */
+const RUTA_FOTO_GANADORES = 'premio-ranking/ganadores';
+function nombreMesAnteriorHoy() {
+  const [a, m] = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7).split('-').map(Number);
+  const n = new Intl.DateTimeFormat('es-CL', { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(a, m - 2, 15)));
+  return `${n.charAt(0).toUpperCase()}${n.slice(1)}`;
+}
+function pintarGanadores(url) {
+  const img = document.getElementById('gami-ganadores-preview');
+  if (img) { img.classList.toggle('hidden', !url); if (url) img.src = url; }
+  document.getElementById('btn-gami-ganadores-quitar')?.classList.toggle('hidden', !url);
+}
+const btnGanadores = document.getElementById('btn-gami-ganadores-foto');
+const inputGanadores = document.getElementById('gami-ganadores-input');
+if (btnGanadores && inputGanadores) {
+  btnGanadores.addEventListener('click', () => inputGanadores.click());
+  inputGanadores.addEventListener('change', async () => {
+    const archivo = inputGanadores.files[0];
+    inputGanadores.value = '';
+    if (!archivo) return;
+    if (archivo.size > 8 * 1024 * 1024) { alert('La imagen pesa más de 8MB. Elige una más liviana.'); return; }
+    btnGanadores.disabled = true;
+    try {
+      const fotoRef = storageRef(storage, RUTA_FOTO_GANADORES);
+      await uploadBytes(fotoRef, archivo);
+      // "&v=" evita que el navegador muestre la imagen del mes anterior desde su memoria.
+      const url = `${await getDownloadURL(fotoRef)}&v=${Date.now()}`;
+      await update(ref(db, 'configuracion/gamificacion/ganadores'), { fotoUrl: url, subidaEn: Date.now() });
+      pintarGanadores(url);
+    } catch (err) {
+      console.error('Error subiendo la imagen de ganadores:', err);
+      alert('No se pudo subir la imagen. Intenta de nuevo.');
+    } finally {
+      btnGanadores.disabled = false;
+    }
+  });
+}
+document.getElementById('btn-gami-ganadores-quitar')?.addEventListener('click', async (ev) => {
+  const btn = ev.currentTarget;
+  if (!confirm('¿Quitar la imagen de ganadores?')) return;
+  btn.disabled = true;
+  try {
+    await update(ref(db, 'configuracion/gamificacion/ganadores'), { fotoUrl: null, subidaEn: null });
+    try { await deleteObject(storageRef(storage, RUTA_FOTO_GANADORES)); } catch (e) { /* si ya no existe, da igual */ }
+    pintarGanadores(null);
+  } catch (err) {
+    console.error('Error quitando la imagen de ganadores:', err);
+    alert('No se pudo quitar la imagen. Intenta de nuevo.');
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 document.getElementById('btn-gami-guardar-puntos')?.addEventListener('click', async (ev) => {
   const btn = ev.currentTarget;
