@@ -2018,3 +2018,39 @@ body.tema-staff .btn--accent { background: var(--uneq-celeste); }
 body.tema-staff .btn--ghost { color: var(--uneq-azul); }
 body.tema-staff .btn--ghost:not(:disabled):hover { background: var(--color-accent-soft); }
 body.tema-staff .panel, body.tema-staff .kpi-card { box-shadow: var(--shadow-sm); }
+
+/* ============================================
+   Celular: Pagos ordenado y títulos sin repetir
+   ============================================ */
+/* En PC el selector de un solo dato no se ve */
+.pagos-kpi__movil { display: none; }
+
+@media (max-width: 900px) {
+  /* Cajas de números: una por moneda, con UN dato y selector (por defecto Total pendiente) */
+  .pagos-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .pagos-kpis .panel__body { padding: 12px; }
+  .pagos-kpi__moneda { margin-bottom: 8px; font-size: 13px; }
+  .pagos-kpi__moneda .text-soft { display: block; font-weight: 400; font-size: 11px; }
+  .pagos-kpi__fila { display: none; }
+  .pagos-kpi__movil { display: flex; flex-direction: column; gap: 8px; }
+  .pagos-kpi__sel { width: 100%; box-sizing: border-box; font-size: 12.5px; padding: 7px 8px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-ink); }
+  .pagos-kpi__valor { font-family: var(--font-display); font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
+
+  /* Filtros compactos (2 por fila) para que la matriz tenga espacio */
+  #view-pagos .panel__header .filters { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #view-pagos .panel__header .filters input { grid-column: 1 / -1; }
+  #view-pagos .panel__header { padding: 12px; }
+
+  /* Matriz: un solo recuadro que se desplaza en los dos sentidos, con encabezado fijo */
+  #view-pagos .pagos-scroll { max-height: calc(100dvh - 190px); min-height: 320px; overflow: auto; -webkit-overflow-scrolling: touch; }
+  #view-pagos #pagos-tabla.data-table { display: table; overflow: visible; }
+  #view-pagos .pagos-tabla thead th { position: sticky; top: 0; z-index: 2; background: var(--color-surface-alt); }
+  #view-pagos .pagos-tabla thead th:first-child { left: 0; z-index: 3; }
+  #view-pagos .pagos-tabla .pagos-alumno { min-width: 120px; }
+
+  /* El título de la sección ya está en la barra de arriba: no se repite dentro */
+  .view > .flex-between:first-child > h2:first-child,
+  .view > .rk-cabecera > h2 { display: none; }
+  .view > .flex-between:first-child:not(:has(> :not(h2))) { display: none; }
+  .view > .flex-between:first-child:has(> h2:first-child + *) { justify-content: flex-end; }
+}
