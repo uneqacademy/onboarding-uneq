@@ -2079,3 +2079,15 @@ body.tema-staff .panel, body.tema-staff .kpi-card { box-shadow: var(--shadow-sm)
   .pagos-chip small { font-size: 11px; color: var(--color-ink-soft); }
   .pagos-chip:active { filter: brightness(0.95); }
 }
+
+/* Celular · Pagos: tarjetas plegables (solo una abierta). Cerrada muestra lo general; abierta, el detalle. */
+@media (max-width: 900px) {
+  #view-pagos .pagos-card__cab { cursor: pointer; align-items: center; margin-bottom: 10px; -webkit-tap-highlight-color: transparent; }
+  #view-pagos .pagos-card__cab:focus-visible { outline: 2px solid var(--color-primary, #1d609c); outline-offset: 4px; border-radius: 8px; }
+  #view-pagos .pagos-card__flecha { flex-shrink: 0; width: 9px; height: 9px; border-right: 2px solid var(--color-ink-soft); border-bottom: 2px solid var(--color-ink-soft); transform: rotate(45deg); margin: -3px 4px 0 2px; transition: transform .2s ease; }
+  #view-pagos .pagos-card--abierta .pagos-card__flecha { transform: rotate(-135deg); margin-top: 3px; }
+  #view-pagos .pagos-card .pagos-card__resumen { margin-bottom: 0; }
+  #view-pagos .pagos-card .pagos-card__chips { display: none; margin-top: 12px; }
+  #view-pagos .pagos-card--abierta .pagos-card__chips { display: grid; }
+  #view-pagos .pagos-card--abierta { border-color: var(--color-primary, #1d609c); box-shadow: var(--shadow-md, var(--shadow-sm)); }
+}

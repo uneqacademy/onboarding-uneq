@@ -14,6 +14,7 @@ import { escaparHtml } from './util-html.js';
 import { ref, get, update, onValue } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { getCurrentRole } from './main.js';
 import { programaLabel } from './ciclos.js';
+import { textoPrograma } from './etiqueta-programa.js';
 import { resumenAcuerdo, formatMonto, fechaCorta, hoyISO, cuotaVencida, parsearMonto } from './util-pagos.js';
 
 const ESTADOS_ALUMNO = {
@@ -137,6 +138,9 @@ function celdaCuota(cicloId, id, c, moneda) {
 
 /* Celular: una tarjeta por alumno (la tabla ancha no se lee bien en el teléfono).
    Las chips de abono y cuotas llevan los mismos datos que las celdas de la tabla: tocar abre el mismo editor. */
+// Celular: solo una tarjeta abierta a la vez (al abrir otra, se cierra la anterior).
+let cicloAbiertoMovil = null;
+
 function tarjetaAlumno({ cicloId, nombre, ciclo, resumen: r, estadoPago }) {
   const badge = estadoPago === 'atrasado' ? '<span class="badge badge--impaga">Atrasado</span>'
     : (estadoPago === 'completo' ? '<span class="badge badge--pagada">Pagado completo</span>' : '<span class="badge badge--activo">Al día</span>');
@@ -151,10 +155,12 @@ function tarjetaAlumno({ cicloId, nombre, ciclo, resumen: r, estadoPago }) {
     return `<button type="button" class="pagos-chip pagos-celda--${clase} pagos-clic" data-ciclo-id="${escaparHtml(cicloId)}" data-cuota-id="${escaparHtml(id)}">
       <span>Cuota ${i + 1}</span><strong>${formatMonto(parsearMonto(c.monto), r.moneda)}</strong><small>Vence ${fechaCorta(c.fecha) || '—'}</small><small>${escaparHtml(etiqueta)}</small></button>`;
   }).join('');
-  return `<article class="pagos-card">
-    <header class="pagos-card__cab">
-      <div><strong>${escaparHtml(nombre)}</strong><small>${escaparHtml(programaLabel(ciclo.programa) || '—')} · ${escaparHtml(r.moneda)}${estadoAl ? ` · ${escaparHtml(estadoAl)}` : ''}</small></div>
+  const abierta = cicloId === cicloAbiertoMovil;
+  return `<article class="pagos-card${abierta ? ' pagos-card--abierta' : ''}" data-ciclo-id="${escaparHtml(cicloId)}">
+    <header class="pagos-card__cab" role="button" tabindex="0" aria-expanded="${abierta}">
+      <div><strong>${escaparHtml(nombre)}</strong><small>${escaparHtml(textoPrograma(programaLabel(ciclo.programa) || '—', ciclo))} · ${escaparHtml(r.moneda)}${estadoAl ? ` · ${escaparHtml(estadoAl)}` : ''}</small></div>
       ${badge}
+      <span class="pagos-card__flecha" aria-hidden="true"></span>
     </header>
     <div class="pagos-card__resumen">
       <div><span>Total</span><strong>${formatMonto(r.total, r.moneda)}</strong></div>
@@ -298,7 +304,23 @@ async function guardarModal(marcarPagadaHoy) {
   }
 }
 
+function alTocarTarjeta(ev) {
+  const cab = ev.target.closest('.pagos-card__cab');
+  if (!cab) return false;
+  const tarjeta = cab.closest('.pagos-card');
+  const id = tarjeta.dataset.cicloId;
+  cicloAbiertoMovil = cicloAbiertoMovil === id ? null : id;
+  document.querySelectorAll('#pagos-cards .pagos-card').forEach(t => {
+    const abierta = t.dataset.cicloId === cicloAbiertoMovil;
+    t.classList.toggle('pagos-card--abierta', abierta);
+    t.querySelector('.pagos-card__cab')?.setAttribute('aria-expanded', String(abierta));
+  });
+  if (cicloAbiertoMovil) tarjeta.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  return true;
+}
+
 function alTocarPago(ev) {
+  if (alTocarTarjeta(ev)) return;
   const celda = ev.target.closest('.pagos-clic');
   if (!celda) return;
   if (celda.dataset.abono) abrirModalAbono(celda.dataset.cicloId);
@@ -306,6 +328,9 @@ function alTocarPago(ev) {
 }
 document.getElementById('pagos-tabla')?.addEventListener('click', alTocarPago);
 document.getElementById('pagos-cards')?.addEventListener('click', alTocarPago);
+document.getElementById('pagos-cards')?.addEventListener('keydown', (ev) => {
+  if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.classList?.contains('pagos-card__cab')) { ev.preventDefault(); alTocarTarjeta(ev); }
+});
 document.getElementById('btn-modal-pago-guardar')?.addEventListener('click', () => guardarModal(false));
 document.getElementById('btn-modal-pago-hoy')?.addEventListener('click', () => guardarModal(true));
 document.getElementById('btn-modal-pago-cerrar')?.addEventListener('click', cerrarModal);
