@@ -66,7 +66,23 @@ function construirFilas() {
   return filas.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 }
 
-/* --- Totales por moneda --- */
+/* --- Totales por moneda ---
+   En PC cada moneda muestra sus 4 datos. En celular cada caja muestra UN dato (por defecto el
+   Total pendiente) y un selector para cambiar cuál ver (el CSS alterna las dos presentaciones). */
+const METRICAS_KPI = [['porCubrir', 'Total pendiente'], ['total', 'Total acordado'], ['pagado', 'Pagado'], ['atrasadoMonto', 'Atrasado']];
+let kpiDatos = {};
+let kpiListo = false;
+const kpiMetrica = {};   // moneda → dato elegido (se recuerda mientras la página siga abierta)
+
+function pintarKpiMovil(caja, mon) {
+  const m = kpiDatos[mon];
+  if (!caja || !m) return;
+  const k = kpiMetrica[mon] || 'porCubrir';
+  const valor = caja.querySelector('.pagos-kpi__valor');
+  valor.textContent = formatMonto(m[k], mon);
+  valor.className = `pagos-kpi__valor ${k === 'pagado' ? 'pagos-ok' : (k === 'atrasadoMonto' ? 'pagos-mal' : '')}`;
+}
+
 function renderKpis(filas) {
   const el = document.getElementById('pagos-kpis');
   const porMoneda = {};
@@ -78,10 +94,24 @@ function renderKpis(filas) {
   });
   const monedas = Object.keys(porMoneda).sort();
   if (!monedas.length) { el.innerHTML = ''; return; }
+  kpiDatos = porMoneda;
+  if (!kpiListo) {
+    kpiListo = true;
+    el.addEventListener('change', (ev) => {
+      const sel = ev.target.closest('.pagos-kpi__sel');
+      if (!sel) return;
+      kpiMetrica[sel.dataset.moneda] = sel.value;
+      pintarKpiMovil(sel.closest('.pagos-kpi__movil'), sel.dataset.moneda);
+    });
+  }
   el.innerHTML = monedas.map(mon => {
     const m = porMoneda[mon];
     return `<div class="panel pagos-kpi"><div class="panel__body">
       <p class="pagos-kpi__moneda">${escaparHtml(mon)} <span class="text-soft">· ${m.alumnos} acuerdo${m.alumnos === 1 ? '' : 's'}</span></p>
+      <div class="pagos-kpi__movil" data-moneda="${escaparHtml(mon)}">
+        <select class="pagos-kpi__sel" data-moneda="${escaparHtml(mon)}" aria-label="Dato a ver en ${escaparHtml(mon)}">${METRICAS_KPI.map(([k, nombre]) => `<option value="${k}"${(kpiMetrica[mon] || 'porCubrir') === k ? ' selected' : ''}>${nombre}</option>`).join('')}</select>
+        <strong class="pagos-kpi__valor"></strong>
+      </div>
       <div class="pagos-kpi__fila">
         <div><span class="text-soft">Total acordado</span><strong>${formatMonto(m.total, mon)}</strong></div>
         <div><span class="text-soft">Pagado</span><strong class="pagos-ok">${formatMonto(m.pagado, mon)}</strong></div>
@@ -90,6 +120,7 @@ function renderKpis(filas) {
       </div>
     </div></div>`;
   }).join('');
+  el.querySelectorAll('.pagos-kpi__movil').forEach(caja => pintarKpiMovil(caja, caja.dataset.moneda));
 }
 
 /* --- Matriz --- */
