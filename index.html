@@ -1723,11 +1723,25 @@
       </section>
 
       <section id="view-ranking" class="view hidden">
+        <div class="rk-titulo">
+          <img class="rk-logo" src="assets/ranking/logo-ranking.png" alt="Ranking">
+          <span id="ranking-titulo" class="rk-mes"></span>
+        </div>
         <div class="rk-cabecera">
-          <h2 id="ranking-titulo">Ranking</h2>
-          <div id="ranking-mi-lugar"></div>
+          <div id="ranking-premio" class="rk-cab-premio"></div>
+          <div class="rk-cab-lateral">
+            <div id="ranking-mi-lugar"></div>
+            <button type="button" class="rk-btn-ganadores" id="btn-ver-ganadores">Ver Ganadores Mes Anterior</button>
+          </div>
         </div>
         <div id="ranking-contenido"></div>
+        <div id="modal-ganadores" class="rk-modal hidden" role="dialog" aria-modal="true" aria-label="Ganadores del mes anterior">
+          <div class="rk-modal__caja">
+            <button type="button" class="rk-modal__cerrar" id="btn-cerrar-ganadores" aria-label="Cerrar">×</button>
+            <img id="img-ganadores" alt="Ganadores del mes anterior">
+            <p id="msg-ganadores" class="rk-modal__msg hidden"></p>
+          </div>
+        </div>
       </section>
 
       <section id="view-soporte-alumnos" class="view hidden">
@@ -2449,6 +2463,17 @@
             </div>
             <p id="gami-error-premio" class="hidden" style="color:#C0392B; margin:12px 0; font-size:13px;"></p>
             <button type="button" class="btn btn--primary" id="btn-gami-guardar-premio" style="margin-top:12px;">Guardar premio</button>
+
+            <hr style="border:0; border-top:0.5px solid var(--border); margin:24px 0;">
+
+            <h4 style="margin-bottom:6px;">Ganadores del mes anterior: <span id="gami-ganadores-mes"></span></h4>
+            <p class="text-soft mb-16" style="font-size:13px;">Sube la imagen de los ganadores. Se abre como ventana al presionar «Ver Ganadores Mes Anterior» en el Ranking. El mes se calcula solo según el día de hoy; cada mes reemplaza la imagen por la nueva.</p>
+            <div style="text-align:left;">
+              <img id="gami-ganadores-preview" src="" alt="" class="hidden" style="width:160px; max-width:100%; border-radius:12px; background:#E4E7EC; display:block; margin-bottom:8px;">
+              <input type="file" id="gami-ganadores-input" accept="image/*" class="hidden">
+              <button type="button" class="btn btn--ghost" id="btn-gami-ganadores-foto" style="font-size:12px; padding:5px 12px;">Subir imagen de ganadores</button>
+              <button type="button" class="btn btn--ghost hidden" id="btn-gami-ganadores-quitar" style="font-size:12px; padding:5px 12px;">Quitar imagen</button>
+            </div>
 
             <hr style="border:0; border-top:0.5px solid var(--border); margin:24px 0;">
             <p class="text-soft" style="font-size:13px;">El ranking se recalcula solo cada 10 minutos. Si quieres ver un cambio ya:</p>

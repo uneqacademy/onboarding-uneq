@@ -99,12 +99,13 @@ function tarjetaMiLugar(pos) {
 function htmlPremio(premio) {
   if (!premio || (!premio.texto && !premio.fotoUrl)) return '';
   return `<div class="panel ranking-premio mb-16"><div class="panel__body">
-    ${premio.fotoUrl ? `<img class="ranking-premio__foto" src="${escaparHtml(premio.fotoUrl)}" alt="Premio del mes">` : ''}
+    ${premio.fotoUrl
+      ? `<img class="ranking-premio__foto" src="${escaparHtml(premio.fotoUrl)}" alt="Premio del mes">`
+      : '<img class="ranking-premio__regalo" src="assets/ranking/regalo.png" alt="">'}
     <div>
-      <p class="ranking-mi-lugar__titulo">🎁 Premio del mes · 1.er lugar</p>
+      <p class="ranking-mi-lugar__titulo">Premio del mes · 1.er lugar</p>
       <p style="margin:4px 0 0; white-space:pre-wrap;">${escaparHtml(premio.texto || '')}</p>
       <p style="margin:10px 0 0; font-weight:600;">🎉 2.º y 3.er lugar: ¡premio sorpresa!</p>
-      <p class="text-soft" style="font-size:12px; margin:6px 0 0;">El premio del mes es para el 1.er lugar; el 2.º y el 3.º reciben un premio sorpresa (si hay empate, reciben el mismo premio los empatados en ese lugar).</p>
     </div>
   </div></div>`;
 }
@@ -117,6 +118,34 @@ function htmlComoSumar(tabla) {
     <ul class="panel__body" style="margin:0; padding-top:0; padding-left:34px; font-size:13px; line-height:1.7;">${filas}</ul></details>`;
 }
 
+// Foto de los ganadores del mes anterior (la sube la dirección en Configuración).
+let ganadoresActuales = null;
+
+// Mes anterior al día de hoy (hora de Chile), p. ej. "Noviembre" si hoy es diciembre.
+export function nombreMesAnterior() {
+  const [a, m] = mesActual().split('-').map(Number);
+  const nombre = new Intl.DateTimeFormat('es-CL', { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(a, m - 2, 15)));
+  return `${nombre.charAt(0).toUpperCase()}${nombre.slice(1)}`;
+}
+
+function abrirGanadores() {
+  const modal = document.getElementById('modal-ganadores');
+  const img = document.getElementById('img-ganadores');
+  const msg = document.getElementById('msg-ganadores');
+  if (!modal) return;
+  const url = ganadoresActuales && ganadoresActuales.fotoUrl;
+  img.classList.toggle('hidden', !url);
+  if (url) img.src = url;
+  msg.classList.toggle('hidden', !!url);
+  msg.textContent = `Pronto publicaremos a los ganadores de ${nombreMesAnterior()}.`;
+  modal.classList.remove('hidden');
+}
+function cerrarGanadores() { document.getElementById('modal-ganadores')?.classList.add('hidden'); }
+document.getElementById('btn-ver-ganadores')?.addEventListener('click', abrirGanadores);
+document.getElementById('btn-cerrar-ganadores')?.addEventListener('click', cerrarGanadores);
+document.getElementById('modal-ganadores')?.addEventListener('click', (ev) => { if (ev.target.id === 'modal-ganadores') cerrarGanadores(); });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') cerrarGanadores(); });
+
 export async function cargarRanking() {
   const titulo = document.getElementById('ranking-titulo');
   const cont = document.getElementById('ranking-contenido');
@@ -124,7 +153,9 @@ export async function cargarRanking() {
   if (!titulo || !cont) return;
   if (miLugarEl) miLugarEl.innerHTML = '';
   const mes = mesActual();
-  titulo.textContent = `Ranking ${nombreDeMes(mes)}`;
+  titulo.textContent = nombreDeMes(mes);
+  const premioEl = document.getElementById('ranking-premio');
+  if (premioEl) premioEl.innerHTML = '';
   cont.innerHTML = '<p class="text-soft">Cargando…</p>';
 
   const uid = auth.currentUser ? auth.currentUser.uid : null;
@@ -142,8 +173,9 @@ export async function cargarRanking() {
 
     // "Tu lugar" va junto al título (solo alumnos); después el premio y los lugares 1 a 6.
     if (miLugarEl) miLugarEl.innerHTML = alumnoId ? tarjetaMiLugar(pos) : '';
-    let html = htmlPremio(cfg.premio);
-    html += lugares.length
+    ganadoresActuales = cfg.ganadores || null;
+    if (premioEl) premioEl.innerHTML = htmlPremio(cfg.premio);
+    let html = lugares.length
       ? listaLugares(lugares, alumnoId)
       : '<div class="panel mb-16"><div class="panel__body"><p class="text-soft" style="margin:0;">Aún nadie tiene puntos este mes. ¡Sé el primero en el podio!</p></div></div>';
     html += htmlComoSumar(tablaPuntos(cfg.puntos).filter(a => !a.deContenidos || CONTENIDOS_ABIERTO_A_ALUMNOS));

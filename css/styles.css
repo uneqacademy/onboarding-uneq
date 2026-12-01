@@ -2091,3 +2091,38 @@ body.tema-staff .panel, body.tema-staff .kpi-card { box-shadow: var(--shadow-sm)
   #view-pagos .pagos-card--abierta .pagos-card__chips { display: grid; }
   #view-pagos .pagos-card--abierta { border-color: var(--color-primary, #1d609c); box-shadow: var(--shadow-md, var(--shadow-sm)); }
 }
+
+/* ============================================
+   Ranking: encabezado con logo, premio, "Tu lugar" y botón de ganadores del mes anterior
+   ============================================ */
+.rk-titulo { display: flex; align-items: center; gap: 12px; margin: 0 4px 12px; }
+.rk-logo { width: 150px; max-width: 46%; height: auto; display: block; flex-shrink: 0; }
+.rk-mes { font-family: var(--font-display); font-weight: 800; font-size: 20px; color: #fff; }
+.rk-cab-lateral #ranking-mi-lugar .panel { margin: 0 0 12px; }
+body.vista-ranking .content .ranking-premio { background: #FFF3C9; border-radius: 16px; }
+body.vista-ranking .content .ranking-premio .ranking-mi-lugar__titulo { color: #1d2b53; font-size: 13px; }
+body.vista-ranking .content .ranking-premio .panel__body p:not(.ranking-mi-lugar__titulo) { color: #1d2b53; font-family: var(--font-display); font-weight: 800; font-size: 17px; line-height: 1.25; }
+body.vista-ranking .content .ranking-premio .panel__body p[style*="font-weight:600"] { font-family: inherit; font-weight: 600; font-size: 14px; }
+.ranking-premio__regalo { width: 54px; height: 54px; object-fit: contain; flex-shrink: 0; align-self: flex-start; }
+.rk-btn-ganadores {
+  display: block; width: 100%; margin: 0 0 18px; padding: 9px 12px; cursor: pointer;
+  background: #000; color: #fff; border: 2px solid #c9a24a; border-radius: 8px;
+  font-family: var(--font-display); font-weight: 800; font-size: 17px; letter-spacing: 0.03em; text-transform: uppercase;
+}
+.rk-btn-ganadores:hover { box-shadow: 0 0 14px rgba(201, 162, 74, 0.55); }
+.rk-modal { position: fixed; inset: 0; z-index: 3000; background: rgba(0, 0, 0, 0.82); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.rk-modal.hidden { display: none; }
+.rk-modal__caja { position: relative; max-width: min(92vw, 560px); max-height: 92vh; display: flex; flex-direction: column; align-items: center; }
+.rk-modal__caja img { max-width: 100%; max-height: 90vh; object-fit: contain; border-radius: 14px; box-shadow: 0 8px 40px rgba(0, 0, 0, 0.6); }
+.rk-modal__msg { color: #fff; background: #111; padding: 22px 26px; border-radius: 14px; text-align: center; font-size: 16px; margin: 0; }
+.rk-modal__cerrar { position: absolute; top: -14px; right: -14px; z-index: 2; width: 38px; height: 38px; border-radius: 50%; border: 2px solid #fff; background: #000; color: #fff; font-size: 24px; line-height: 1; cursor: pointer; }
+@media (min-width: 1024px) {
+  .rk-logo { width: 210px; }
+  .rk-mes { font-size: 26px; }
+  .rk-cabecera { display: flex; align-items: flex-start; justify-content: space-between; gap: 28px; margin-bottom: 18px; }
+  .rk-cab-premio { flex: 1 1 auto; min-width: 0; }
+  .rk-cab-lateral { flex: 0 0 430px; }
+  .rk-cab-premio .ranking-premio { margin-bottom: 0; }
+  #ranking-mi-lugar { flex: none; }
+  .rk-btn-ganadores { margin-bottom: 0; }
+}
