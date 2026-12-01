@@ -72,11 +72,14 @@ async function cargarIdentidadAsistente() {
   ['mentor', 'coach', 'director'].forEach(sufijo => {
     const nombreEl = document.getElementById(`asistente-nombre-${sufijo}`);
     if (nombreEl) nombreEl.textContent = nombreAsistente;
-    const avatarEl = document.getElementById(`asistente-avatar-${sufijo}`);
-    if (avatarEl && fotoAsistente) {
-      avatarEl.style.background = 'none';
-      avatarEl.innerHTML = `<img src="${fotoAsistente}" alt="" style="width:100%; height:100%; object-fit:cover; display:block;">`;
-    }
+    // Además del avatar principal, el Dashboard del Director tiene otro en la barra del chat ampliado (-chat).
+    [`asistente-avatar-${sufijo}`, `asistente-avatar-${sufijo}-chat`].forEach(idAvatar => {
+      const avatarEl = document.getElementById(idAvatar);
+      if (avatarEl && fotoAsistente) {
+        avatarEl.style.background = 'none';
+        avatarEl.innerHTML = `<img src="${fotoAsistente}" alt="" style="width:100%; height:100%; object-fit:cover; display:block;">`;
+      }
+    });
     const bienvenidaEl = document.getElementById(`asistente-bienvenida-${sufijo}`);
     // :scope > div > div → solo el circulito del avatar (antes agarraba la fila completa y la foto salía gigante)
     const avatarBienvenida = bienvenidaEl ? bienvenidaEl.querySelector(':scope > div > div:first-child') : null;
@@ -134,6 +137,12 @@ function inicializarChatAsistente(sufijo) {
     if (bienvenidaEl) bienvenidaEl.classList.toggle('hidden', historialCompleto.length > 0);
     if (btnVerMas) btnVerMas.classList.toggle('hidden', historialCompleto.length <= mostrados);
     if (btnBorrar) btnBorrar.classList.toggle('hidden', historialCompleto.length === 0);
+    avisarHistorial();
+  }
+
+  // El Dashboard del Director usa este aviso para saber si hay conversación guardada.
+  function avisarHistorial() {
+    window.dispatchEvent(new CustomEvent('uneq:asistente-historial', { detail: { sufijo, cantidad: historialCompleto.length } }));
   }
 
   async function cargarHistorial() {
@@ -154,6 +163,7 @@ function inicializarChatAsistente(sufijo) {
 
   async function guardarMensaje(rol, texto) {
     historialCompleto.push({ rol, texto, createdAt: Date.now() });
+    avisarHistorial();
     if (!uid) return;
     try {
       await set(push(ref(db, `asistenteHistorial/${uid}`)), { rol, texto, createdAt: Date.now() });
