@@ -135,6 +135,36 @@ function celdaCuota(cicloId, id, c, moneda) {
     <small>${escaparHtml(etiqueta)}</small></td>`;
 }
 
+/* Celular: una tarjeta por alumno (la tabla ancha no se lee bien en el teléfono).
+   Las chips de abono y cuotas llevan los mismos datos que las celdas de la tabla: tocar abre el mismo editor. */
+function tarjetaAlumno({ cicloId, nombre, ciclo, resumen: r, estadoPago }) {
+  const badge = estadoPago === 'atrasado' ? '<span class="badge badge--impaga">Atrasado</span>'
+    : (estadoPago === 'completo' ? '<span class="badge badge--pagada">Pagado completo</span>' : '<span class="badge badge--activo">Al día</span>');
+  const estadoAl = ciclo.estadoAlumno !== 'activo' ? ESTADOS_ALUMNO[ciclo.estadoAlumno] || ciclo.estadoAlumno || '' : '';
+  const chipAbono = `<button type="button" class="pagos-chip pagos-celda--${r.abono ? 'pagada' : 'pendiente'} pagos-clic" data-ciclo-id="${escaparHtml(cicloId)}" data-abono="1">
+      <span>Abono</span><strong>${formatMonto(r.abono, r.moneda)}</strong><small>${r.abono && r.fechaAbono ? `Pagó ${fechaCorta(r.fechaAbono)}` : (r.abono ? 'Sin fecha' : 'Sin abono')}</small></button>`;
+  const chipsCuotas = r.cuotas.map(([id, c], i) => {
+    const vencida = cuotaVencida(c);
+    const clase = c.estado === 'pagada' ? 'pagada' : (c.estado === 'impaga' || vencida ? 'atrasada' : 'pendiente');
+    const etiqueta = c.estado === 'pagada' ? `Pagada${c.fechaPago ? ` · ${fechaCorta(c.fechaPago)}` : ''}`
+      : (c.estado === 'impaga' ? 'Impaga' : (vencida ? 'Vencida' : 'Pendiente'));
+    return `<button type="button" class="pagos-chip pagos-celda--${clase} pagos-clic" data-ciclo-id="${escaparHtml(cicloId)}" data-cuota-id="${escaparHtml(id)}">
+      <span>Cuota ${i + 1}</span><strong>${formatMonto(parsearMonto(c.monto), r.moneda)}</strong><small>Vence ${fechaCorta(c.fecha) || '—'}</small><small>${escaparHtml(etiqueta)}</small></button>`;
+  }).join('');
+  return `<article class="pagos-card">
+    <header class="pagos-card__cab">
+      <div><strong>${escaparHtml(nombre)}</strong><small>${escaparHtml(programaLabel(ciclo.programa) || '—')} · ${escaparHtml(r.moneda)}${estadoAl ? ` · ${escaparHtml(estadoAl)}` : ''}</small></div>
+      ${badge}
+    </header>
+    <div class="pagos-card__resumen">
+      <div><span>Total</span><strong>${formatMonto(r.total, r.moneda)}</strong></div>
+      <div><span>Pagado</span><strong class="pagos-ok">${formatMonto(r.pagado, r.moneda)}</strong></div>
+      <div><span>Por cubrir</span><strong>${formatMonto(r.porCubrir, r.moneda)}</strong></div>
+    </div>
+    <div class="pagos-card__chips">${chipAbono}${chipsCuotas}</div>
+  </article>`;
+}
+
 function renderTabla() {
   const filas = construirFilas();
   filasActuales = filas;
@@ -164,6 +194,8 @@ function renderTabla() {
   document.getElementById('pagos-tabla').innerHTML = `
     <thead><tr><th>Alumno</th><th>Programa</th><th>Moneda</th><th>Total</th><th>Abono</th>${cabeceraCuotas}<th>Pagado</th><th>Por cubrir</th><th>Estado</th></tr></thead>
     <tbody>${cuerpo || `<tr><td colspan="${8 + columnasCuotas}" class="text-soft" style="padding:18px;">No hay acuerdos con estos filtros.</td></tr>`}</tbody>`;
+  const tarjetas = document.getElementById('pagos-cards');
+  if (tarjetas) tarjetas.innerHTML = filas.length ? filas.map(tarjetaAlumno).join('') : '<p class="text-soft" style="padding:18px;">No hay acuerdos con estos filtros.</p>';
 }
 
 export async function cargarPagos() {
@@ -266,12 +298,14 @@ async function guardarModal(marcarPagadaHoy) {
   }
 }
 
-document.getElementById('pagos-tabla')?.addEventListener('click', (ev) => {
+function alTocarPago(ev) {
   const celda = ev.target.closest('.pagos-clic');
   if (!celda) return;
   if (celda.dataset.abono) abrirModalAbono(celda.dataset.cicloId);
   else abrirModalCuota(celda.dataset.cicloId, celda.dataset.cuotaId);
-});
+}
+document.getElementById('pagos-tabla')?.addEventListener('click', alTocarPago);
+document.getElementById('pagos-cards')?.addEventListener('click', alTocarPago);
 document.getElementById('btn-modal-pago-guardar')?.addEventListener('click', () => guardarModal(false));
 document.getElementById('btn-modal-pago-hoy')?.addEventListener('click', () => guardarModal(true));
 document.getElementById('btn-modal-pago-cerrar')?.addEventListener('click', cerrarModal);

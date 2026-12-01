@@ -2054,3 +2054,28 @@ body.tema-staff .panel, body.tema-staff .kpi-card { box-shadow: var(--shadow-sm)
   .view > .flex-between:first-child:not(:has(> :not(h2))) { display: none; }
   .view > .flex-between:first-child:has(> h2:first-child + *) { justify-content: flex-end; }
 }
+
+/* ============================================
+   Pagos en celular: una tarjeta por alumno en vez de la tabla ancha
+   ============================================ */
+.pagos-cards { display: none; }
+@media (max-width: 900px) {
+  #view-pagos .pagos-scroll { display: none; }
+  #view-pagos .pagos-cards { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
+  .pagos-card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 14px; padding: 14px; box-shadow: var(--shadow-sm); }
+  .pagos-card__cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+  .pagos-card__cab > div { min-width: 0; }
+  .pagos-card__cab strong { display: block; font-family: var(--font-display); font-size: 15px; overflow-wrap: anywhere; }
+  .pagos-card__cab small { display: block; font-size: 12px; color: var(--color-ink-soft); margin-top: 2px; }
+  .pagos-card__cab .badge { flex-shrink: 0; }
+  .pagos-card__resumen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px; background: var(--color-surface-alt); border-radius: 10px; margin-bottom: 12px; }
+  .pagos-card__resumen div { display: flex; flex-direction: column; min-width: 0; }
+  .pagos-card__resumen span { font-size: 11px; color: var(--color-ink-soft); }
+  .pagos-card__resumen strong { font-size: 13px; overflow-wrap: anywhere; }
+  .pagos-card__chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .pagos-chip { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; border: 0; border-radius: 10px; padding: 9px 10px; font: inherit; color: var(--color-ink); cursor: pointer; min-width: 0; }
+  .pagos-chip > span { font-size: 11px; font-weight: 600; color: var(--color-ink-soft); text-transform: uppercase; letter-spacing: 0.03em; }
+  .pagos-chip strong { font-size: 14px; }
+  .pagos-chip small { font-size: 11px; color: var(--color-ink-soft); }
+  .pagos-chip:active { filter: brightness(0.95); }
+}
