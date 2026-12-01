@@ -1,0 +1,152 @@
+/* ============================================================
+   dashboard-director.css
+   Dashboard del Director/a: saludo + pregunta al Director IA, 4 cajas de datos
+   (cada una elige su dato) y botón del Alumno Demo. Al enviar una pregunta la
+   conversación se amplía (#dash-chat) con un botón para volver.
+   Usa los tokens de styles.css (--color-primary, --color-accent, --font-display…).
+   ============================================================ */
+
+.dash-dir { max-width: 1040px; margin: 0 auto; }
+
+/* ---------- Saludo ---------- */
+.dash-hero { text-align: center; padding: 18px 0 8px; }
+.dash-hero__avatar {
+  width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 50%; overflow: hidden;
+  background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+  display: flex; align-items: center; justify-content: center; color: #fff; font-size: 28px;
+  box-shadow: 0 0 0 4px #fff, 0 6px 18px rgba(27, 42, 74, 0.18);
+}
+.dash-hero__avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dash-hero__titulo {
+  font-family: var(--font-display); font-size: 32px; line-height: 1.2; font-weight: 700;
+  color: var(--color-primary); letter-spacing: -0.01em;
+}
+.dash-hero__sub { margin: 10px auto 22px; max-width: 560px; font-size: 14px; line-height: 1.55; color: var(--color-ink-soft); }
+.dash-hero__nota { white-space: nowrap; color: var(--color-ink-soft); opacity: .85; }
+
+/* ---------- Caja de pregunta ---------- */
+.dash-composer {
+  display: flex; align-items: center; gap: 8px; max-width: 680px; margin: 0 auto;
+  background: #fff; border: 1px solid var(--color-border); border-radius: 999px;
+  padding: 8px 8px 8px 22px; box-shadow: 0 6px 24px rgba(27, 42, 74, 0.08);
+  transition: border-color .15s, box-shadow .15s;
+}
+.dash-composer:focus-within { border-color: var(--color-accent); box-shadow: 0 6px 28px rgba(47, 158, 143, 0.18); }
+.dash-composer input {
+  flex: 1; min-width: 0; border: none; outline: none; background: transparent;
+  font: inherit; font-size: 15px; color: var(--color-ink); padding: 10px 0;
+}
+.dash-composer input::placeholder { color: #8A93A1; }
+.dash-composer__enviar {
+  width: 42px; height: 42px; border-radius: 50%; border: none; flex-shrink: 0; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; color: #fff;
+  background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+  transition: transform .12s, opacity .12s;
+}
+.dash-composer__enviar:hover { transform: scale(1.06); }
+.dash-composer__enviar:disabled { opacity: .5; cursor: default; transform: none; }
+
+/* ---------- Preguntas sugeridas ---------- */
+.dash-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 16px auto 0; max-width: 760px; }
+.dash-chip {
+  border: 1px solid #CFE8E4; background: var(--color-accent-soft); color: var(--color-primary);
+  font: inherit; font-size: 13px; font-weight: 500; padding: 7px 14px 7px 12px; border-radius: 999px;
+  transition: background .12s, border-color .12s, transform .12s;
+}
+.dash-chip::before { content: '✦'; color: var(--color-accent); margin-right: 7px; font-size: 11px; }
+.dash-chip:hover { background: #D3ECE8; border-color: var(--color-accent); transform: translateY(-1px); }
+.dash-link {
+  display: inline-block; margin-top: 14px; background: none; border: none; padding: 4px 8px;
+  font: inherit; font-size: 13px; color: var(--color-accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px;
+}
+
+/* ---------- 4 cajas de datos ---------- */
+.dash-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 30px 0 26px; }
+.dash-kpi {
+  position: relative; background: #fff; border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+  padding: 16px 16px 14px; box-shadow: var(--shadow-sm); overflow: hidden;
+  transition: box-shadow .15s, transform .15s;
+}
+.dash-kpi::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, var(--color-primary), var(--color-accent)); }
+.dash-kpi:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
+.dash-kpi--warning::before { background: linear-gradient(90deg, #E8A33D, #F2C26B); }
+.dash-kpi--danger::before { background: linear-gradient(90deg, #D64545, #E98383); }
+.dash-kpi__fila { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 6px; }
+.dash-kpi__icono {
+  width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0; color: #fff;
+  background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+  display: flex; align-items: center; justify-content: center;
+}
+.dash-kpi--warning .dash-kpi__icono { background: linear-gradient(135deg, #E8A33D, #F2C26B); }
+.dash-kpi--danger .dash-kpi__icono { background: linear-gradient(135deg, #D64545, #E98383); }
+.dash-kpi__selector { position: relative; display: block; margin-left: -6px; }
+.dash-kpi__selector select {
+  width: 100%; appearance: none; -webkit-appearance: none; cursor: pointer;
+  border: 1px solid transparent; background: transparent; border-radius: 8px;
+  font: inherit; font-size: 12.5px; font-weight: 600; color: var(--color-ink-soft);
+  padding: 6px 22px 6px 6px; text-overflow: ellipsis;
+}
+.dash-kpi__selector select:hover, .dash-kpi__selector select:focus { background: var(--color-surface-alt); outline: none; }
+.dash-kpi__selector::after {
+  content: ''; position: absolute; right: 8px; top: 50%; width: 6px; height: 6px; pointer-events: none;
+  border-right: 2px solid var(--color-ink-soft); border-bottom: 2px solid var(--color-ink-soft);
+  transform: translateY(-70%) rotate(45deg);
+}
+.dash-kpi__valor {
+  font-family: var(--font-display); font-weight: 700; font-size: 34px; line-height: 1.1;
+  color: var(--color-primary); overflow-wrap: anywhere; min-width: 0;
+}
+.dash-kpi__valor--largo { font-size: 22px; }
+.dash-kpi--warning .dash-kpi__valor { color: #B9770E; }
+.dash-kpi--danger .dash-kpi__valor { color: var(--color-danger); }
+.dash-kpi__pie { font-size: 12px; color: var(--color-ink-soft); min-height: 16px; }
+
+/* ---------- Alumno Demo (abajo de todo) ---------- */
+.dash-demo {
+  display: flex; align-items: center; gap: 18px; padding: 18px 20px;
+  background: linear-gradient(135deg, #fff, #F3F7F6); border: 1px dashed #B7D7D2; border-radius: var(--radius-lg);
+}
+.dash-demo__texto { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dash-demo__texto strong { font-family: var(--font-display); font-size: 15px; color: var(--color-primary); }
+.dash-demo__texto span { font-size: 12.5px; line-height: 1.5; color: var(--color-ink-soft); }
+.dash-demo .btn { flex-shrink: 0; }
+
+/* ---------- Conversación ampliada ---------- */
+.dash-chat { display: flex; flex-direction: column; height: calc(100vh - 128px); min-height: 440px; max-width: 880px; margin: 0 auto; }
+.dash-chat__barra { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; }
+.dash-volver {
+  display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--color-border); background: #fff;
+  border-radius: 999px; padding: 7px 14px 7px 8px; font: inherit; font-size: 13px; font-weight: 600; color: var(--color-primary);
+  transition: background .12s;
+}
+.dash-volver:hover { background: var(--color-surface-alt); }
+.dash-chat__quien { display: flex; align-items: center; gap: 10px; }
+.dash-chat__avatar {
+  width: 36px; height: 36px; border-radius: 50%; overflow: hidden; flex-shrink: 0; color: #fff; font-size: 16px;
+  background: linear-gradient(135deg, var(--color-primary), var(--color-accent)); display: flex; align-items: center; justify-content: center;
+}
+.dash-chat__avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dash-chat__nombre { font-family: var(--font-display); font-weight: 700; font-size: 14px; color: var(--color-primary); line-height: 1.2; }
+.dash-chat__rol { font-size: 11.5px; color: var(--color-ink-soft); }
+.dash-chat__barra .dash-link { margin: 0; }
+.dash-chat__mensajes {
+  flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 16px;
+  padding: 18px 6px 18px 2px; scroll-behavior: smooth;
+}
+.dash-chat__mensajes p { font-size: 14.5px !important; line-height: 1.6 !important; }
+.dash-chat__pie { padding-top: 8px; }
+.dash-composer--chat { max-width: none; border-radius: 22px; }
+.dash-chat__aviso { margin: 8px 0 0; text-align: center; font-size: 11.5px; color: #8A93A1; }
+
+/* ---------- Pantallas angostas ---------- */
+@media (max-width: 900px) {
+  .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .dash-hero__titulo { font-size: 24px; }
+  .dash-composer { padding-left: 16px; }
+  .dash-kpis { gap: 10px; }
+  .dash-kpi__valor { font-size: 28px; }
+  .dash-demo { flex-direction: column; align-items: stretch; }
+  .dash-chat { height: calc(100vh - 110px); }
+}

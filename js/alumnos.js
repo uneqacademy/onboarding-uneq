@@ -65,6 +65,7 @@ import './hitos.js';
 import './mis-datos.js';
 import './informe-ia.js';
 import './asistente-uneq.js';
+import './dashboard-director.js';
 import './clon-entrenamiento.js';
 
 let coachesMap = {};       // uid -> nombre, solo se llena para el director
@@ -665,15 +666,12 @@ export async function cargarListasAlumnos() {
       }
     });
 
-    setTexto('kpi-alumnos-activos', activos);
-    setTexto('kpi-alumnos-totales', totalProyectos);
-    setTexto('kpi-activos-open', open);
-    setTexto('kpi-activos-begin', begin);
-    setTexto('kpi-activos-next', next);
-    setTexto('kpi-activos-exit', exit);
-    setTexto('kpi-pendientes-firma', pendientesFirma);
-    setTexto('kpi-por-cobrar', formatMontoPorMoneda(porCobrarPorMoneda));
-    setTexto('kpi-atrasado', formatMontoPorMoneda(atrasadoPorMoneda));
+    // Las 4 cajas del Dashboard (js/dashboard-director.js) leen estos números.
+    window.uneqKpisDirector = {
+      activos, total: totalProyectos, open, begin, next, exit, pendFirma: pendientesFirma,
+      porCobrar: formatMontoPorMoneda(porCobrarPorMoneda), atrasado: formatMontoPorMoneda(atrasadoPorMoneda)
+    };
+    window.dispatchEvent(new CustomEvent('uneq:kpis-director'));
   } else if (role === 'coach') {
     let activos = 0, enOnboarding = 0, esperandoDirector = 0;
     const ciclosContadosKpiCoach = new Set();
