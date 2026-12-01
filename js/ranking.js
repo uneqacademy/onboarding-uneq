@@ -45,7 +45,7 @@ function filaLugar(p, esYo) {
     return `
     <div class="rk-fila rk-fila--top${clasesYo}">
       <div class="rk-medalla">
-        <img src="assets/ranking/puesto-${p.lugar}.png" alt="${p.lugar}° lugar, medalla de ${NOMBRES_MEDALLA[p.lugar]}">
+        <img src="assets/ranking/cohete-puesto-${p.lugar}.png" alt="${p.lugar}° lugar, cohete número ${p.lugar}">
         ${etiquetaPrograma(p.programa, p.vitalicio)}
       </div>
       ${foto}
