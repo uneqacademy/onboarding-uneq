@@ -206,6 +206,20 @@ export function marcarSubdirectora(si) { document.body.classList.toggle('es-subd
 // Laboratorio IA: los alumnos NO lo ven hasta que la dueña avise (cambiar a true para abrirlo).
 // Mientras tanto lo ven director y copilotos, y el Alumno Demo para poder probarlo.
 export const LABORATORIO_ABIERTO_A_ALUMNOS = false;
+// Desde dic-2026 el Laboratorio IA se abre a los alumnos que llevan al menos 3 meses con nosotros (fecha de ingreso de su ciclo).
+export const MESES_MINIMOS_LABORATORIO = 3;
+export function laboratorioAbiertoParaCiclo(ciclo) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String((ciclo && ciclo.fechaIngreso) || ''));
+  if (!m) return false;
+  let y = Number(m[1]);
+  const total = Number(m[2]) - 1 + MESES_MINIMOS_LABORATORIO;
+  y += Math.floor(total / 12);
+  const mes = ((total % 12) + 12) % 12;
+  const dia = Math.min(Number(m[3]), new Date(Date.UTC(y, mes + 1, 0)).getUTCDate());
+  const limite = `${y}-${String(mes + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+  const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
+  return hoy >= limite;
+}
 // "Modo demo": director, copiloto o mentor viendo la app como Alumno Demo (lo marca alumnos.js).
 export function esModoDemo() { return document.body.classList.contains('modo-demo'); }
 export function getCurrentUserNombre() { return currentNombre; }
