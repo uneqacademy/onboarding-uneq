@@ -14,6 +14,7 @@ import { ref, get, set, update, push, remove } from "https://www.gstatic.com/fir
 import { getStorage, ref as sref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-storage.js";
 import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
 import { iniciarSesionStaff } from './staff-auth.js';
+import { abrirFichaLead } from './ficha-lead.js';
 import { activarSelectoresTelefono } from '../../js/telefono-pais.js';
 
 const storageInstance = getStorage();
@@ -117,12 +118,17 @@ function renderAgenda() {
       <p class="adm-cita-card__meta">${escHtml(c.leadCorreo)} · ${escHtml(c.leadTelefono)}</p>
       <dl class="adm-cita-card__respuestas">${Object.entries(c.respuestas || {}).map(([p, r]) => `<dt>${escHtml(p)}</dt><dd>${escHtml(r)}</dd>`).join('') || '<dd>Sin respuestas previas.</dd>'}</dl>
       <div class="adm-cita-card__acciones">
+        <button type="button" class="adm-btn-chico" data-accion="ficha">👤 Ver ficha</button>
         <button type="button" class="adm-btn-chico adm-btn-chico--accent" data-accion="se-presento">✅ Se presentó</button>
         <button type="button" class="adm-btn-chico adm-btn-chico--danger" data-accion="no-show">❌ No-Show</button>
       </div>
     </div>`).join('');
   cont.querySelectorAll('.adm-cita-card').forEach(card => {
     const cita = citasAgenda.find(c => c.id === card.dataset.id);
+    card.querySelector('[data-accion="ficha"]').addEventListener('click', () => abrirFichaLead({
+      nombre: cita.leadNombre, correo: cita.leadCorreo, telefono: cita.leadTelefono, respuestas: cita.respuestas,
+      inicioMs: cita.inicioMs, meetLink: cita.meetLink, estadoTxt: 'Agendada', origenTxt: 'Agendó en la página'
+    }));
     card.querySelector('[data-accion="se-presento"]').addEventListener('click', () => marcarResultado(cita, 'se_presento'));
     card.querySelector('[data-accion="no-show"]').addEventListener('click', () => marcarResultado(cita, 'no_show'));
   });
@@ -210,6 +216,27 @@ async function guardarLeadManual() {
   }
 }
 
+// Ficha de un lead: sus datos de contacto y, si vino de una cita, las respuestas que dio al agendar.
+async function abrirFichaDeLead(lead) {
+  let cita = null;
+  if (lead.citaId) {
+    try {
+      const snap = await get(ref(db, `agendamiento/citas/${lead.citaId}`));
+      cita = snap.exists() ? snap.val() : null;
+    } catch (err) {
+      console.error('No se pudo leer la cita del lead:', err);
+      mostrarToast('⚠️ No se pudieron cargar las respuestas');
+    }
+  }
+  const et = ETIQUETAS_ESTADO[lead.estado];
+  abrirFichaLead({
+    nombre: lead.nombre, correo: lead.correo || (cita && cita.leadCorreo), telefono: lead.telefono || (cita && cita.leadTelefono),
+    respuestas: cita && cita.respuestas, inicioMs: cita && cita.inicioMs, meetLink: cita && cita.meetLink,
+    estadoTxt: et ? et.texto : lead.estado, programaTxt: lead.estado === 'cerrado' ? nombrePrograma(lead.programa) : '',
+    origenTxt: lead.origen === 'manual' ? 'Agregado a mano' : 'Agendó en la página', bitacora: lead.bitacora
+  });
+}
+
 function renderLeads() {
   const cont = document.getElementById('leads-lista');
   const filtrados = leads
@@ -226,6 +253,7 @@ function renderLeads() {
     <div class="adm-cita-card" data-id="${l.id}">
       <div class="adm-cita-card__top"><span class="adm-badge-lead ${et.clase}">${etiquetaTxt}</span><span class="adm-cita-card__nombre">${escHtml(l.nombre)}</span>${l.origen === 'manual' ? '<span style="font-size:11px; color:var(--color-ink-soft); margin-left:8px;">(agregado manualmente)</span>' : ''}</div>
       <p class="adm-cita-card__meta">${escHtml([l.correo, l.telefono].filter(Boolean).join(' · ') || 'Sin datos de contacto')}</p>
+      <button type="button" class="adm-btn-chico" data-accion="ficha" style="margin-bottom:10px;">👤 Ver ficha completa</button>
       <div class="adm-bitacora-lista">${bitacoraOrdenada.map(b => `<div class="adm-bitacora-entrada"><time>${new Date(b.fecha).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</time>${escHtml(b.texto)}</div>`).join('')}</div>
       ${!l.archivada ? `
         <div class="adm-bitacora-nueva"><input type="text" placeholder="Agregar una nota de seguimiento…" data-nota><button type="button" class="adm-btn-chico" data-accion="agregar-nota">Agregar</button></div>
@@ -243,6 +271,8 @@ function renderLeads() {
   cont.querySelectorAll('.adm-cita-card').forEach(card => {
     const lead = leads.find(l => l.id === card.dataset.id);
     const refLead = ref(db, `agendamiento/leadsPorCloser/${miUid}/${lead.id}`);
+
+    card.querySelector('[data-accion="ficha"]')?.addEventListener('click', () => abrirFichaDeLead(lead));
 
     card.querySelector('[data-accion="agregar-nota"]')?.addEventListener('click', async () => {
       const input = card.querySelector('[data-nota]');

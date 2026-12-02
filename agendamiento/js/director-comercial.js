@@ -11,6 +11,7 @@ import { ref, get, set, update, push, remove, onValue } from "https://www.gstati
 import { getAuth, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, updateEmail, updatePassword } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
 import { getStorage, ref as sref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-storage.js";
 import { iniciarSesionStaff } from './staff-auth.js';
+import { abrirFichaLead } from './ficha-lead.js';
 import { activarSelectoresTelefono } from '../../js/telefono-pais.js';
 
 const authInstance = getAuth();
@@ -464,10 +465,84 @@ function renderAgendaGeneral() {
       <td data-th="Fecha">${new Date(c.inicioMs).toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric' })}</td>
       <td data-th="Hora">${new Date(c.inicioMs).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false })}</td>
       <td data-th="Closer">${esc((staffPorId[c.closerUid] && staffPorId[c.closerUid].nombre) || '—')}</td>
-      <td data-th="Lead">${esc(c.leadNombre)}</td>
+      <td data-th="Lead"><button type="button" class="adm-enlace-ficha" data-ficha="${esc(c.id)}">${esc(c.leadNombre)}</button></td>
       <td data-th="Estado"><span class="adm-badge-estado ${c.estadoVisible === 'agendada' || c.estadoVisible === 'cerrada' ? 'activo' : 'inactivo'}">${ETIQUETAS_ESTADO[c.estadoVisible] || esc(c.estadoVisible)}</span></td>
     </tr>`).join('') || '<tr><td colspan="5" style="color:var(--color-ink-soft);">No hay llamadas en este rango.</td></tr>';
 }
+
+/* --- LEADS: cada persona que agendó (y los leads manuales de los closers), con su ficha completa --- */
+function nombreCloser(id) {
+  const c = closers.find(x => x.id === id);
+  return c ? (`${c.nombre || ''} ${c.apellido || ''}`.trim() || c.correo) : '—';
+}
+const ETIQUETAS_LEAD = { se_presento: 'Se presenta a llamada', en_seguimiento: 'En Seguimiento', cerrado: 'Cerrado', no_show: 'No-Show', baja: 'Dado de baja' };
+function nombreProgramaLead(v) { const p = PROGRAMAS.find(x => x.v === v); return p ? p.t : (v || ''); }
+
+function listaDeLeads() {
+  const leadPorCita = Object.fromEntries(leadsTodos.filter(l => l.citaId).map(l => [l.citaId, l]));
+  const deCitas = citasTodas.filter(c => c.estado !== 'reagendada').map(c => {
+    const l = leadPorCita[c.id];
+    return {
+      id: c.id, nombre: c.leadNombre, correo: c.leadCorreo, telefono: c.leadTelefono, respuestas: c.respuestas,
+      inicioMs: c.inicioMs, meetLink: c.meetLink, closerNombre: nombreCloser(c.closerUid),
+      estadoTxt: l ? (ETIQUETAS_LEAD[l.estado] || l.estado) : (ETIQUETAS_ESTADO[c.estado] || c.estado),
+      programaTxt: l && l.estado === 'cerrado' ? nombreProgramaLead(l.programa) : '',
+      origenTxt: 'Agendó en la página', bitacora: l && l.bitacora, orden: c.inicioMs || c.createdAt || 0
+    };
+  });
+  const manuales = leadsTodos.filter(l => !l.citaId).map(l => ({
+    id: l.id, nombre: l.nombre, correo: l.correo, telefono: l.telefono, respuestas: null,
+    inicioMs: null, closerNombre: nombreCloser(l.closerId),
+    estadoTxt: ETIQUETAS_LEAD[l.estado] || l.estado, programaTxt: l.estado === 'cerrado' ? nombreProgramaLead(l.programa) : '',
+    origenTxt: 'Agregado a mano por el closer', bitacora: l.bitacora, orden: l.createdAt || 0
+  }));
+  return [...deCitas, ...manuales].sort((a, b) => b.orden - a.orden);
+}
+
+function renderLeadsDirector() {
+  const texto = (document.getElementById('leads-buscar').value || '').trim().toLowerCase();
+  const lista = listaDeLeads().filter(l => !texto || [l.nombre, l.correo, l.telefono].some(v => String(v || '').toLowerCase().includes(texto)));
+  document.querySelector('#tabla-leads tbody').innerHTML = lista.map(l => `
+    <tr>
+      <td data-th="Llamada">${l.inicioMs ? new Date(l.inicioMs).toLocaleString('es-CL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : 'Sin llamada'}</td>
+      <td data-th="Lead">${esc(l.nombre)}</td>
+      <td data-th="Contacto" style="overflow-wrap:anywhere;">${esc(l.telefono || '—')}<br><span style="color:var(--color-ink-soft);">${esc(l.correo || '')}</span></td>
+      <td data-th="Closer">${esc(l.closerNombre)}</td>
+      <td data-th="Estado">${esc(l.estadoTxt)}${l.programaTxt ? ` (${esc(l.programaTxt)})` : ''}</td>
+      <td data-th="Ficha"><button type="button" class="adm-btn-chico adm-btn-chico--accent" style="white-space:nowrap;" data-ficha="${esc(l.id)}">👤 Ver ficha</button></td>
+    </tr>`).join('') || '<tr><td colspan="6" style="color:var(--color-ink-soft);">Todavía no hay leads.</td></tr>';
+}
+
+async function cargarCitasYLeads() {
+  const citasSnap = await get(ref(db, 'agendamiento/citas'));
+  citasTodas = citasSnap.exists() ? Object.entries(citasSnap.val()).map(([id, c]) => ({ id, ...c })) : [];
+  const leadsSnaps = await Promise.all(closers.map(c => get(ref(db, `agendamiento/leadsPorCloser/${c.id}`))));
+  leadsTodos = leadsSnaps.flatMap((snap, i) => snap.exists() ? Object.entries(snap.val()).map(([id, l]) => ({ id, closerId: closers[i].id, ...l })) : []);
+}
+
+function abrirFichaPorId(id) {
+  const datos = listaDeLeads().find(l => l.id === id);
+  if (datos) abrirFichaLead(datos);
+}
+['tabla-leads', 'tabla-agenda'].forEach(idTabla => {
+  document.getElementById(idTabla).addEventListener('click', (ev) => {
+    const boton = ev.target.closest('[data-ficha]');
+    if (boton) abrirFichaPorId(boton.dataset.ficha);
+  });
+});
+document.getElementById('leads-buscar').addEventListener('input', renderLeadsDirector);
+document.getElementById('leads-actualizar').addEventListener('click', async (ev) => {
+  const boton = ev.currentTarget;
+  boton.disabled = true;
+  try {
+    await cargarCitasYLeads();
+    renderLeadsDirector(); renderAgendaGeneral(); renderCierres(); renderClosers();
+    mostrarToast('✅ Leads actualizados');
+  } catch (err) {
+    console.error('No se pudieron actualizar los leads:', err);
+    mostrarToast('⚠️ No se pudieron actualizar los leads');
+  } finally { boton.disabled = false; }
+});
 
 /* --- CIERRES POR PROGRAMA (incluye Open) --- */
 function renderCierres() {
@@ -822,6 +897,7 @@ iniciarSesionStaff('directorComercial', async (uid) => {
   actualizarSelectFiltroCloser();
   renderAgendaGeneral();
   renderCierres();
+  renderLeadsDirector();
   cargarCalendariosGoogle();
   renderMisDatos();
   if (misDatos.nombre) document.getElementById('adm-sesion-nombre').textContent = misDatos.nombre;

@@ -17,6 +17,7 @@
       <button type="button" class="adm-nav-item" data-seccion="recordatorios">⏰ Recordatorios</button>
       <button type="button" class="adm-nav-item" data-seccion="closers">🧑‍💼 Closers</button>
       <button type="button" class="adm-nav-item" data-seccion="disponibilidad">🕒 Disponibilidad</button>
+      <button type="button" class="adm-nav-item" data-seccion="leads">🧑‍🤝‍🧑 Leads</button>
       <button type="button" class="adm-nav-item" data-seccion="agenda">📅 Agenda General</button>
       <button type="button" class="adm-nav-item" data-seccion="cierres">🏆 Cierres por Programa</button>
       <button type="button" class="adm-nav-item" data-seccion="calendarios">🔗 Calendarios de Google</button>
@@ -164,6 +165,19 @@
     </section>
 
     <!-- AGENDA GENERAL -->
+    <section class="adm-seccion" id="sec-leads">
+      <h1>Leads</h1>
+      <p class="ag-sub">Todas las personas que han agendado (y las que los closers agregaron a mano). Abre la ficha para ver sus datos y respuestas.</p>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+        <div class="ag-field" style="flex:1; min-width:220px; margin:0;"><input type="text" id="leads-buscar" placeholder="Buscar por nombre, teléfono o correo…"></div>
+        <button type="button" class="ag-btn ag-btn--ghost" style="width:auto;" id="leads-actualizar">🔄 Actualizar</button>
+      </div>
+      <table class="adm-tabla" id="tabla-leads">
+        <thead><tr><th>Llamada</th><th>Lead</th><th>Contacto</th><th>Closer</th><th>Estado</th><th>Ficha</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
     <section class="adm-seccion" id="sec-agenda">
       <h1>Agenda General</h1>
       <p class="ag-sub">Todas las llamadas de los closers, con filtros por fecha, closer y estado.</p>
