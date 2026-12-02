@@ -1,0 +1,15 @@
+/* Editor de Video (equipo UNEQ) */
+#view-editor-video h4 { margin: 20px 0 8px; }
+.ev-tipos, .ev-casillas, .ev-acciones, .ev-cab { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.ev-tipos { margin: 12px 0; }
+.ev-casillas { gap: 18px; margin-top: 6px; }
+.ev-casilla { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
+#view-editor-video input[type="range"] { width: 100%; }
+#view-editor-video textarea, #view-editor-video input[type="file"] { width: 100%; max-width: 100%; }
+.ev-acciones { margin-top: 14px; }
+.ev-error { color: #c0392b; }
+.ev-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; align-items: start; }
+.ev-video { width: 100%; aspect-ratio: 9 / 16; max-height: 460px; background: #000; border-radius: 10px; }
+.ev-equipo { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+.ev-equipo label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+#view-editor-video summary { cursor: pointer; }

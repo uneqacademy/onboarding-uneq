@@ -330,8 +330,9 @@ export function restaurarSeccionGuardada() {
 
 export function setNav(section) {
   if (esSubdirectora() && SECCIONES_SOLO_DIRECTOR_PLENO.includes(section)) section = 'dashboard';
-  if (currentRole === 'directorEstrategico' && section !== 'tareas') section = 'estrategias';
-  if (currentRole === 'colaborador') section = 'tareas';
+  // El Editor de Video solo aparece en el menú de quien tiene acceso (editor-video.js).
+  if (currentRole === 'directorEstrategico' && !['tareas', 'editor-video'].includes(section)) section = 'estrategias';
+  if (currentRole === 'colaborador' && section !== 'editor-video') section = 'tareas';
   marcarNavActivo(section);
   document.body.classList.toggle('vista-ranking', section === 'ranking'); // fondo del espacio solo en el Ranking
   guardarSeccionActiva(section);
@@ -403,6 +404,9 @@ export function setNav(section) {
   } else if (section === 'laboratorio-uneq') {
     showView('view-laboratorio-ia');   // misma pantalla que el Laboratorio IA; laboratorio-uneq.js pone su contenido
     document.getElementById('topbar-title').textContent = 'Laboratorio UNEQ';
+  } else if (section === 'editor-video') {
+    showView('view-editor-video');
+    document.getElementById('topbar-title').textContent = 'Editor de Video';
   } else if (section === 'estrategias') {
     showView('view-estrategias');
     document.getElementById('topbar-title').textContent = 'Estrategias';

@@ -108,6 +108,17 @@ service firebase.storage {
       allow delete: if esDe(uid);
     }
 
+    // Editor de Video: cada persona del equipo sube a su carpeta el video y la música; el resultado lo escribe
+    // el servidor. Se abre un archivo solo conociendo su ruta (no se pueden listar), y la ruta está en la base,
+    // que solo leen quienes tienen acceso al editor.
+    match /video-editor/{uid}/{trabajoId}/{archivo} {
+      allow get: if equipo();
+      allow create: if equipo() && request.auth.uid == uid && archivo.matches('(original|musica)[.][a-z0-9]+')
+        && request.resource.size < 500 * 1024 * 1024
+        && request.resource.contentType.matches('(video|audio)/.*');
+      allow delete: if equipo() && request.auth.uid == uid;
+    }
+
     // --- Contratos: solo el equipo ---
     match /acuerdos/{cicloId} {
       allow read: if equipo();
