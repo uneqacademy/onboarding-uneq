@@ -31,7 +31,7 @@
 <link rel="stylesheet" href="css/editor-video.css?v=1">
 <link rel="stylesheet" href="css/dashboard-director.css?v=1">
 <link rel="stylesheet" href="css/estrategias.css?v=3">
-<link rel="stylesheet" href="css/subapp-uneq.css?v=1">
+<link rel="stylesheet" href="css/subapp-uneq.css?v=2">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/intl-tel-input@latest/build/css/intlTelInput.min.css">
 <script src="https://cdn.jsdelivr.net/npm/intl-tel-input@latest/build/js/intlTelInputWithUtils.min.js"></script>
 </head>
@@ -213,9 +213,6 @@
         <li class="nav-item hidden" data-nav="comunidad-uneq">Comunidad UNEQ</li>
         <li class="nav-item hidden" data-nav="contenidos">Contenidos</li>
         <li class="nav-item hidden" data-nav="laboratorio-ia">Laboratorio IA</li>
-        <li class="nav-item hidden" data-nav="editor-video">Editor de Video</li>
-        <li class="nav-item hidden" data-nav="estrategias">Estrategias</li>
-        <li class="nav-item hidden" data-nav="tareas">Tareas</li>
         <li class="nav-item hidden" data-nav="ranking">Ranking</li>
         <li class="nav-item" data-role="alumno" data-nav="soporte-alumnos">Soporte Alumnos</li>
       </div>
@@ -223,9 +220,11 @@
       <div class="nav-list nav-subapp">
         <li class="nav-item hidden" data-nav="sub-dashboard">Dashboard</li>
         <li class="nav-item hidden" data-nav="laboratorio-uneq">Generación de Contenido</li>
+        <li class="nav-item sub-hijo hidden" data-nav="editor-video">Editor de Video</li>
         <li class="nav-item hidden" data-nav="sub-equipo">Equipo</li>
         <li class="nav-item hidden" data-nav="sub-email">Email Marketing</li>
-        <li class="nav-item hidden" data-nav="sub-checklist">Checklist</li>
+        <li class="nav-item hidden" data-nav="estrategias">Checklist</li>
+        <li class="nav-item sub-hijo hidden" data-nav="tareas">Mis tareas</li>
         <li class="nav-item hidden" data-nav="sub-config">Configuración</li>
       </div>
     </nav>
@@ -2150,7 +2149,7 @@
         <div class="est-pestanas">
           <button type="button" class="btn btn--primary" data-pestana="biblioteca">Biblioteca</button>
           <button type="button" class="btn btn--ghost" data-pestana="seguimiento">Seguimiento</button>
-          <button type="button" class="btn btn--ghost" data-pestana="equipo">Equipo</button>
+          <button type="button" class="btn btn--ghost hidden" data-pestana="equipo">Equipo</button>
         </div>
         <div id="estrategias-contenido"></div>
         <div id="estrategias-seguimiento" class="hidden"></div>

@@ -322,6 +322,8 @@ const CAJAS = { biblioteca: 'estrategias-contenido', seguimiento: 'estrategias-s
 
 function mostrarPestana(nombre) {
   pestana = nombre;
+  // «Equipo» se abre como sección propia de la sub app: ahí no se muestran las pestañas.
+  document.querySelector('.est-pestanas')?.classList.toggle('hidden', nombre === 'equipo');
   Object.entries(CAJAS).forEach(([k, id]) => document.getElementById(id)?.classList.toggle('hidden', k !== nombre));
   document.querySelectorAll('[data-pestana]').forEach(b => {
     b.classList.toggle('btn--primary', b.dataset.pestana === nombre);
@@ -406,7 +408,8 @@ if (contenedor) {
   contenedor.addEventListener('change', alCambiar);
 }
 document.querySelectorAll('[data-pestana]').forEach(b => b.addEventListener('click', () => mostrarPestana(b.dataset.pestana)));
-document.querySelector('.nav-item[data-nav="estrategias"]')?.addEventListener('click', () => mostrarPestana(pestana));
+document.querySelector('.nav-item[data-nav="estrategias"]')?.addEventListener('click', () => mostrarPestana(pestana === 'equipo' ? 'biblioteca' : pestana));
+window.addEventListener('uneq:abrir-equipo', () => mostrarPestana('equipo'));
 window.addEventListener('uneq:abrir-estrategias', () => mostrarPestana(pestana));
 window.addEventListener('beforeunload', (ev) => { if (editor && editor.cambios) { ev.preventDefault(); ev.returnValue = ''; } });
 // Al cerrar sesión no queda nada de la sesión anterior.

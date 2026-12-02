@@ -50,3 +50,17 @@ body.modo-subapp #sidebar .nav-subapp .nav-item.is-active { background: linear-g
 
 /* Los botones del final del menú se leen en blanco (el tema del staff les ponía letra azul sobre fondo azul). */
 body.tema-staff #sidebar .sidebar-acciones-alumno .btn--ghost { color: #fff; }
+
+/* Entradas secundarias del menú (van bajo su sección) */
+#sidebar .nav-subapp .nav-item.sub-hijo { margin-left: 16px; font-size: 13px; }
+#sidebar .nav-subapp .nav-item.sub-hijo.hidden { display: none; }
+
+/* Dashboard: Asistente Estratégico */
+#view-subapp .sub-asistente { max-width: 760px; margin: 0 auto; padding-top: 6vh; }
+#view-subapp .sub-asistente__rol { margin: 10px 0 2px; font-size: 11px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: #009fe3; }
+#view-subapp .sub-asistente .dash-composer { margin-top: 22px; }
+#view-subapp .sub-asistente__mensajes { display: flex; flex-direction: column; gap: 10px; max-height: 42vh; overflow-y: auto; margin-top: 18px; text-align: left; }
+#view-subapp .sub-asistente__mensajes:empty { display: none; }
+#view-subapp .sub-msg { max-width: 85%; padding: 11px 15px; border-radius: 14px; font-size: 14.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+#view-subapp .sub-msg--yo { align-self: flex-end; color: #fff; background: linear-gradient(135deg, #1d609c, #184696); }
+#view-subapp .sub-msg--ia { align-self: flex-start; color: #0f2145; background: #fff; border: 1px solid #dae4f0; }
