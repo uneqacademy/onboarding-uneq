@@ -180,3 +180,26 @@ body.tema-staff #sidebar .sidebar-acciones-alumno .btn--ghost { color: #fff; }
 #view-subapp .sub-activas h3 { margin: 0 0 10px; font-size: 15px; color: #184696; }
 #view-subapp .sub-activas details { margin-bottom: 8px; padding: 11px 15px; border-radius: 12px; background: #fff; border: 1px solid #dae4f0; }
 #view-subapp .sub-activas summary { cursor: pointer; font-weight: 700; color: #0f2145; }
+
+/* Asistente: todo en una misma columna centrada; la etapa y la estrategia se eligen al centro, con el color de cada fase */
+#view-subapp .sub-asistente { max-width: 900px; }
+#view-subapp .sub-asistente .dash-hero__titulo { text-wrap: balance; }
+#view-subapp .sub-asistente__mensajes, #view-subapp .sub-asistente .dash-composer, #view-subapp .sub-activas { width: 100%; max-width: 680px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
+#view-subapp .sub-msg--centro { align-self: stretch; max-width: 100%; padding: 4px 0; text-align: center; color: #0f2145; }
+#view-subapp .sub-msg--centro .sub-msg__acciones { justify-content: center; margin-top: 14px; }
+#view-subapp .sub-centro__texto { margin: 0 0 12px; font-size: 15px; }
+#view-subapp .sub-centro__nota { margin: 12px 0 0; font-size: 13.5px; color: #55678a; }
+#view-subapp .sub-etiqueta { display: inline-block; margin-bottom: 12px; padding: 3px 14px; border-radius: 999px; background: #b52ad0; color: #fff; font-size: 12px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; }
+#view-subapp .sub-eleccion { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+#view-subapp .sub-opcion {
+  --etapa: #3fd9ff; min-width: 0; padding: 16px 6px; border-radius: 14px; border: 1.5px solid color-mix(in srgb, var(--etapa) 45%, #dae4f0); border-top: 6px solid var(--etapa);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--etapa) 14%, #fff), #fff 80%); color: #0f2145; font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; overflow-wrap: anywhere; transition: transform .15s, box-shadow .15s;
+}
+#view-subapp .sub-opcion[data-etapa="conexion"] { --etapa: #2f76ff; }
+#view-subapp .sub-opcion[data-etapa="encuentro"] { --etapa: #b52ad0; }
+#view-subapp .sub-opcion[data-etapa="venta"] { --etapa: #ff5a3c; }
+#view-subapp .sub-opcion:not(:disabled):hover { transform: translateY(-3px); box-shadow: 0 10px 22px color-mix(in srgb, var(--etapa) 35%, transparent); }
+#view-subapp .sub-opcion:focus-visible { outline: 3px solid var(--etapa); outline-offset: 2px; }
+@media (max-width: 560px) { #view-subapp .sub-eleccion { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Las preguntas ocupan el mismo ancho que el cuadro de escribir, para que todo quede alineado */
+#view-subapp .sub-asistente .sub-msg--ia { align-self: stretch; max-width: 100%; box-sizing: border-box; padding: 16px 20px; }

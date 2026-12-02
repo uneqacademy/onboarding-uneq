@@ -1,7 +1,7 @@
 /* ============================================================
    subapp-asistente-chat.js — Asistente Estratégico (Dashboard de la sub app «Laboratorio UNEQ»)
    ============================================================
-   Conversa la estrategia de la etapa Encuentro: hace las preguntas definidas en Configuración (de a una y según la
+   Primero se elige la etapa del funnel (por ahora solo Encuentro tiene preguntas). Conversa la estrategia: hace las preguntas definidas en Configuración (de a una y según la
    estrategia elegida), confirma cada respuesta antes de seguir, ayuda con ideas de IA en las preguntas abiertas, muestra
    un resumen y, al confirmar, guarda la estrategia como activa y crea su checklist con responsables.
    Datos: estrategias/configFunnel/encuentro (preguntas y checklist), estrategias/borradores/{uid} (conversación a medias),
@@ -20,6 +20,13 @@ import { PASOS, sumarDias, hoyChile, fechaCorta } from './tareas-comun.js';
 const esc = escaparHtml;
 const pedirIA = httpsCallable(getFunctions(app), 'laboratorioEstrategia', { timeout: 120000 });
 const MAX_CLASES = 10;
+// Etapas del funnel, cada una con su color de siempre (ver css/subapp-uneq.css).
+const ETAPAS = [
+  { id: 'atraccion', nombre: 'Atracción' },
+  { id: 'conexion', nombre: 'Conexión' },
+  { id: 'encuentro', nombre: 'Encuentro' },
+  { id: 'venta', nombre: 'Venta' }
+];
 const FLECHA = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 const primerNombre = (nombre) => {
@@ -78,7 +85,7 @@ export function textoValor(p, valor) {
   return v;
 }
 
-const tituloPaso = (paso) => `${paso.p.titulo}${paso.clase ? ` · Clase ${paso.clase}` : ''}`;
+const tituloPaso = (paso) => (paso.clave === 'estrategia' ? 'Estrategia' : `${paso.p.titulo}${paso.clase ? ` · Clase ${paso.clase}` : ''}`);
 
 // Fecha desde la que se cuentan los plazos del checklist.
 export function fechaBase(estrategiaId, resp, hoy) {
@@ -135,9 +142,9 @@ export function conectarAsistente(cont) {
   const decirYo = (texto) => decir('yo', esc(texto));
 
   // Mensaje del asistente con botones: al elegir uno, los botones anteriores dejan de servir.
-  function preguntarCon(html, botones) {
+  function preguntarCon(html, botones, quien = 'ia') {
     lista.querySelectorAll('.sub-msg button, .sub-msg input').forEach((b) => { b.disabled = true; });
-    const d = decir('ia', `${html}${botones.length ? `<div class="sub-msg__acciones">${botones.map((b, i) => `<button type="button" class="btn ${b.principal ? 'btn--primary' : 'btn--ghost'}" data-b="${i}">${esc(b.texto)}</button>`).join('')}</div>` : ''}`);
+    const d = decir(quien, `${html}${botones.length ? `<div class="sub-msg__acciones">${botones.map((b, i) => `<button type="button" class="btn ${b.principal ? 'btn--primary' : 'btn--ghost'}" data-b="${i}">${esc(b.texto)}</button>`).join('')}</div>` : ''}`);
     d.querySelectorAll('[data-b]').forEach((el) => el.addEventListener('click', () => { if (!ocupado) botones[Number(el.dataset.b)].al(); }));
     lista.scrollTop = lista.scrollHeight;
     return d;
@@ -150,6 +157,40 @@ export function conectarAsistente(cont) {
 
   const pendiente = () => pasosDe(config.preguntas, resp).find((s) => resp[s.clave] === undefined);
 
+  /* ----- Inicio: la etapa del funnel y la estrategia, centradas ----- */
+
+  function elegirEtapa() {
+    if (!vivo()) return;
+    lista.innerHTML = '';
+    const d = preguntarCon(`<p class="sub-centro__texto">Primero, elige la etapa del funnel</p>
+      <div class="sub-eleccion">${ETAPAS.map((e) => `<button type="button" class="sub-opcion" data-etapa="${e.id}">${e.nombre}</button>`).join('')}</div>
+      <p class="sub-centro__nota" hidden></p>`, [], 'centro');
+    const elegir = (e) => {
+      if (e.id === 'encuentro') { lista.innerHTML = ''; siguiente(); return; }
+      const nota = d.querySelector('.sub-centro__nota');
+      nota.hidden = false;
+      nota.textContent = `Todavía no hemos configurado las preguntas de ${e.nombre}. Por ahora podemos diseñar Encuentro.`;
+    };
+    d.querySelectorAll('[data-etapa]').forEach((b) => b.addEventListener('click', () => elegir(ETAPAS.find((e) => e.id === b.dataset.etapa))));
+    componer((t) => {
+      const e = ETAPAS.find((x) => sinTildes(x.nombre) === sinTildes(t));
+      if (e) elegir(e);
+      else { const nota = d.querySelector('.sub-centro__nota'); nota.hidden = false; nota.textContent = 'Elige una de las cuatro etapas.'; }
+    }, 'Elige una etapa o escríbela…');
+  }
+
+  function preguntarEstrategia(paso) {
+    lista.innerHTML = '';
+    const d = preguntarCon(`<span class="sub-etiqueta">Encuentro</span>
+      <div class="sub-eleccion">${paso.p.opciones.map((o, i) => `<button type="button" class="sub-opcion" data-etapa="encuentro" data-i="${i}">${esc(o)}</button>`).join('')}</div>`,
+    [{ texto: '← Cambiar etapa', al: elegirEtapa }], 'centro');
+    d.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => confirmar(paso, paso.p.opciones[Number(b.dataset.i)])));
+    componer((t) => {
+      const o = paso.p.opciones.find((x) => sinTildes(x) === sinTildes(t));
+      if (o) confirmar(paso, o); else preguntarEstrategia(paso);
+    }, 'Elige una estrategia o escríbela…');
+  }
+
   function siguiente() {
     if (!vivo()) return;
     const paso = pendiente();
@@ -158,6 +199,8 @@ export function conectarAsistente(cont) {
   }
 
   function preguntar(paso) {
+    // La primera vez, la estrategia se elige centrada y sin título: el saludo ya la pregunta.
+    if (paso.clave === 'estrategia' && !resp.estrategia) { preguntarEstrategia(paso); return; }
     const { p } = paso;
     const titulo = `<strong>${esc(tituloPaso(paso))}</strong>`;
     if (p.tipo === 'opcion') {
@@ -198,18 +241,22 @@ export function conectarAsistente(cont) {
 
   function confirmar(paso, valor) {
     const { p } = paso;
+    const inicio = paso.clave === 'estrategia' && !resp.estrategia;
+    if (inicio) lista.innerHTML = '';
     const aviso = paso.clave === 'estrategia' && resp.estrategia && resp.estrategia !== valor
       ? 'Al cambiar la estrategia se borran las demás respuestas.'
       : avisoFechas(paso.clave, valor);
     const botones = [{ texto: 'Sí, confirmar', principal: true, al: () => {
-      decirYo('Confirmado');
+      if (inicio) { lista.innerHTML = ''; decirYo(`Estrategia: ${valor}`); } else decirYo('Confirmado');
       resp = guardarRespuesta(resp, paso.clave, valor);
       guardarBorrador();
       siguiente();
     } }];
     if (p.tipo === 'texto' && p.ia) botones.push({ texto: '💡 Mejorarlo con ideas', al: () => { decirYo('Mejóralo con ideas'); ideas(paso, valor); } });
-    botones.push({ texto: 'Cambiar', al: () => { decirYo('Cambiar'); preguntar(paso); } });
-    preguntarCon(`¿Confirmo <strong>${esc(tituloPaso(paso))}</strong>?<blockquote>${esc(textoValor(p, valor))}</blockquote>${aviso ? `<p class="sub-msg__aviso">⚠️ ${esc(aviso)}</p>` : ''}`, botones);
+    botones.push({ texto: 'Cambiar', al: () => { if (!inicio) decirYo('Cambiar'); preguntar(paso); } });
+    preguntarCon(inicio
+      ? `<span class="sub-etiqueta">Encuentro</span><p class="sub-centro__texto">¿Confirmo la estrategia <strong>${esc(valor)}</strong>?</p>`
+      : `¿Confirmo <strong>${esc(tituloPaso(paso))}</strong>?<blockquote>${esc(textoValor(p, valor))}</blockquote>${aviso ? `<p class="sub-msg__aviso">⚠️ ${esc(aviso)}</p>` : ''}`, botones, inicio ? 'centro' : 'ia');
     if (p.tipo === 'texto') escribirRespuesta(paso); else componer(null);
   }
 
@@ -312,7 +359,7 @@ export function conectarAsistente(cont) {
       resp = {};
       preguntarCon(`✅ <strong>Estrategia confirmada: ${esc(nombre)}</strong><p>Creé ${tareas.length} tareas en el Checklist.${sinAsignar ? ` ${sinAsignar} quedaron sin responsable porque nadie del equipo tiene ese cargo.` : ''}${pasadas ? ` ⚠️ ${pasadas} quedan con fecha ya pasada: revísalas.` : ''}</p>`, [
         { texto: 'Ver el Checklist', principal: true, al: () => { document.querySelector('#sidebar .nav-item[data-nav="estrategias"]')?.click(); document.querySelector('[data-pestana="seguimiento"]')?.click(); } },
-        { texto: 'Diseñar otra estrategia', al: () => { lista.innerHTML = ''; siguiente(); } }
+        { texto: 'Diseñar otra estrategia', al: elegirEtapa }
       ]);
       componer(null);
       pintarActivas();
@@ -329,8 +376,7 @@ export function conectarAsistente(cont) {
     if (!confirm('¿Borrar las respuestas de esta estrategia y empezar de nuevo?')) return;
     resp = {};
     try { await remove(ref(db, rutaBorrador())); } catch (e) { /* se pisará al responder */ }
-    lista.innerHTML = '';
-    siguiente();
+    elegirEtapa();
   }
 
   async function pintarActivas() {
@@ -357,11 +403,11 @@ export function conectarAsistente(cont) {
       if (!vivo()) return;
       const guardadas = (b.val() || {}).respuestas;
       pintarActivas();
-      if (!guardadas || !Object.keys(guardadas).length) { siguiente(); return; }
-      preguntarCon(`Tienes una estrategia a medias${guardadas.estrategia ? ` (<strong>${esc(guardadas.estrategia)}</strong>)` : ''}. ¿La seguimos?`, [
-        { texto: 'Continuar', principal: true, al: () => { decirYo('Continuar'); resp = guardadas; siguiente(); } },
-        { texto: 'Empezar de nuevo', al: async () => { decirYo('Empezar de nuevo'); try { await remove(ref(db, rutaBorrador())); } catch (e) { /* se pisará */ } siguiente(); } }
-      ]);
+      if (!guardadas || !Object.keys(guardadas).length) { elegirEtapa(); return; }
+      preguntarCon(`<p class="sub-centro__texto">Tienes una estrategia de <strong>Encuentro</strong> a medias${guardadas.estrategia ? ` (<strong>${esc(guardadas.estrategia)}</strong>)` : ''}. ¿La seguimos?</p>`, [
+        { texto: 'Continuar', principal: true, al: () => { lista.innerHTML = ''; resp = guardadas; siguiente(); } },
+        { texto: 'Empezar de nuevo', al: async () => { try { await remove(ref(db, rutaBorrador())); } catch (e) { /* se pisará */ } elegirEtapa(); } }
+      ], 'centro');
     } catch (err) {
       console.error('No se pudo iniciar el Asistente Estratégico:', err);
       if (vivo()) decir('ia', 'No pude cargar las preguntas. Diseñar estrategias está disponible para la Dirección y el Director Estratégico; si es tu caso, revisa tu conexión y vuelve a abrir el Dashboard.');
