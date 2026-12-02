@@ -4,7 +4,8 @@
    Espacio aparte de la escuela: solo UNEQ y su staff. Se entra con el botón «Accede al Laboratorio UNEQ» al final del menú;
    dentro, el menú de la izquierda cambia al de la sub app:
    - Dashboard: el chat del Asistente Estratégico (por ahora solo saluda; sus preguntas y fuentes se configurarán después).
-   - Generación de Contenido: el Laboratorio UNEQ (laboratorio-uneq.js) y, debajo, el Editor de Video (editor-video.js).
+   - Generación de Contenido: tres pestañas a un clic: «Crear contenido» e «Instrucciones» (fichas y equipo con acceso), ambas
+     del Laboratorio UNEQ (laboratorio-uneq.js), y «Editor de Video IA» (editor-video.js).
    - Equipo: la pestaña «Equipo» de Estrategias (estrategias-equipo.js).
    - Checklist: Estrategias (biblioteca y seguimiento, estrategias.js) y, debajo, «Mis tareas» (tareas.js).
    - Email Marketing (se construirá con Amazon) y Configuración: todavía sin contenido.
@@ -87,7 +88,7 @@ const PANTALLAS = {
   }
 };
 
-const TITULOS = { 'laboratorio-uneq': 'Generación de Contenido', 'editor-video': 'Editor de Video', 'sub-equipo': 'Equipo', estrategias: 'Checklist', tareas: 'Mis tareas' };
+const TITULOS = { 'laboratorio-uneq': 'Generación de Contenido', 'editor-video': 'Generación de Contenido', 'sub-equipo': 'Equipo', estrategias: 'Checklist', tareas: 'Mis tareas' };
 export const tituloSubapp = (seccion) => TITULOS[seccion] || (PANTALLAS[seccion] || {}).titulo || 'Laboratorio UNEQ';
 
 export function pintarMaqueta(seccion, nombre) {
@@ -100,8 +101,48 @@ export function pintarMaqueta(seccion, nombre) {
 
 /* ---------------- Entrar, salir y menú ---------------- */
 
+/* ---------------- Pestañas de Generación de Contenido ---------------- */
+
+let seccionActual = '';
+let pestanaContenido = 'crear';   // «crear» o «instrucciones» (el editor es su propia sección)
+
+function pintarPestanas() {
+  const barra = document.getElementById('sub-pestanas-contenido');
+  if (!barra) return;
+  const puede = (s) => !!item(s) && !item(s).classList.contains('hidden');
+  const conLab = puede('laboratorio-uneq');
+  const enContenido = conLab && (seccionActual === 'laboratorio-uneq' || seccionActual === 'editor-video');
+  barra.classList.toggle('hidden', !enContenido);
+  const activa = seccionActual === 'editor-video' ? 'editor' : pestanaContenido;
+  barra.querySelectorAll('[data-tab-contenido]').forEach((b) => {
+    const si = b.dataset.tabContenido === activa;
+    b.classList.toggle('is-active', si);
+    b.setAttribute('aria-selected', String(si));
+  });
+  barra.querySelector('[data-tab-contenido="editor"]')?.classList.toggle('hidden', !puede('editor-video'));
+  const vista = document.getElementById('view-laboratorio-ia');
+  if (vista) {
+    vista.classList.toggle('luneq-crear', seccionActual === 'laboratorio-uneq' && pestanaContenido === 'crear');
+    vista.classList.toggle('luneq-instrucciones', seccionActual === 'laboratorio-uneq' && pestanaContenido === 'instrucciones');
+  }
+  if (enContenido && seccionActual === 'editor-video') item('laboratorio-uneq').classList.add('is-active');
+}
+
+function elegirPestana(nombre) {
+  if (nombre === 'editor') { item('editor-video')?.click(); return; }
+  if (seccionActual !== 'laboratorio-uneq') item('laboratorio-uneq')?.click();   // el clic del menú vuelve a «crear»
+  pestanaContenido = nombre;
+  pintarPestanas();
+}
+
+document.querySelectorAll('[data-tab-contenido]').forEach((b) => b.addEventListener('click', () => elegirPestana(b.dataset.tabContenido)));
+window.addEventListener('uneq:ver-instrucciones', () => elegirPestana('instrucciones'));
+
 // La sub app "se abre" sola según la sección: así también funciona al recargar la página.
 export function aplicarModoSubapp(seccion) {
+  if (seccion !== seccionActual) pestanaContenido = 'crear';
+  seccionActual = seccion;
+  pintarPestanas();
   const dentro = SECCIONES_SUBAPP.includes(seccion);
   document.body.classList.toggle('modo-subapp', dentro);
   const nombre = document.querySelector('#sidebar .brand__name');
@@ -127,8 +168,13 @@ function ajustarMenu() {
     if (tareas.textContent !== texto) tareas.textContent = texto;
     tareas.classList.toggle('sub-hijo', !!conChecklist);
   }
+  // El editor vive en las pestañas de Generación de Contenido; en el menú solo aparece para quien no tiene el Laboratorio.
   const editor = item('editor-video');
-  if (editor) editor.classList.toggle('sub-hijo', !!(item('laboratorio-uneq') && !item('laboratorio-uneq').classList.contains('hidden')));
+  if (editor) {
+    editor.classList.toggle('sub-en-pestana', !!(item('laboratorio-uneq') && !item('laboratorio-uneq').classList.contains('hidden')));
+    editor.classList.remove('sub-hijo');
+  }
+  pintarPestanas();
 }
 let ajustando = false;
 if (menu) {
