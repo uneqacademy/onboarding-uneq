@@ -7,7 +7,7 @@ import { db, auth } from './firebase-config.js';
 import { escaparHtml } from './util-html.js';
 import { getCurrentUserNombre } from './main.js';
 import { leerMiembros } from './estrategias-equipo.js';
-import { ESTADOS, PASOS, NOMBRE_TIPO, NOMBRE_ETAPA, sumarDias, fechaCorta, atrasada, ordenarTareas, insignias, conEnlaces } from './tareas-comun.js';
+import { ESTADOS, PASOS, NOMBRE_TIPO, NOMBRE_ETAPA, sumarDias, fechaCorta, atrasada, ordenarTareas, insignias, conEnlaces, htmlContenido } from './tareas-comun.js';
 import { ref, get, update, push, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 
 const esc = escaparHtml;
@@ -89,6 +89,7 @@ function htmlTarea([id, t]) {
       <div class="panel__body">
         ${t.detalle ? `<p class="est-desc">${esc(t.detalle)}</p>` : ''}
         ${(t.pasos || []).length ? `<p class="text-soft">Pasos: ${t.pasos.map((p, i) => `${(t.pasosHechos || {})['p' + i] ? '☑' : '☐'} ${esc(p)}`).join(' · ')}</p>` : ''}
+        ${htmlContenido(t)}
         ${t.entrega ? `<p class="est-desc"><strong>Entrega:</strong> ${conEnlaces(t.entrega)}</p>` : ''}
         <div class="field-grid">
           <div class="field"><label>Responsable</label><select data-campo="responsable">${opcionesPersona(t.responsable)}</select></div>
@@ -161,6 +162,7 @@ async function accion(cont, b) {
       const datos = [l.formato, l.medidas, l.duracion].filter(Boolean).join(' · ');
       cambios[`lista/${push(ref(db, 'tareas/lista')).key}`] = {
         ...base(), aplicacionId: appId, aplicacionNombre: nombre, estrategiaNombre: e.nombre, etapa, tipo: t,
+        cantidad: Number(l.cantidad) || 1, pieza: l.tipo || NOMBRE_TIPO[t],
         titulo: `${l.cantidad || 1} × ${l.tipo || NOMBRE_TIPO[t]}`,
         detalle: [datos, l.indicaciones, descripcionEtapa && `Sobre la etapa: ${descripcionEtapa}`, e.descripcion && `Sobre la estrategia: ${e.descripcion}`, e.link && `Link: ${e.link}`, e.palabraClave && `Palabra clave: ${e.palabraClave}`].filter(Boolean).join('\n'),
         fechaEntrega: sumarDias(fecha, l.plazoDias), responsable: v(`#ap-${t}`), pasos: PASOS[t]
