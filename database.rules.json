@@ -827,6 +827,42 @@
       }
     },
 
+    "videoEditor": {
+      "acceso": {
+        ".read": "auth != null && auth.token.email != null && root.child('usuarios').child(auth.uid).exists() && root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'subdirectora' || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')",
+        "$clave": {
+          ".read": "auth != null && auth.token.email != null && $clave === auth.token.email.toLowerCase().replace('.', ',')",
+          ".write": "auth != null && auth.token.email != null && root.child('usuarios').child(auth.uid).exists() && root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'subdirectora' || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')",
+          ".validate": "newData.isBoolean()"
+        }
+      },
+      "trabajos": {
+        ".read": "auth != null && auth.token.email != null && root.child('usuarios').child(auth.uid).exists() && root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'subdirectora' || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico' || root.child('videoEditor').child('acceso').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true)",
+        ".indexOn": [
+          "creadoEn"
+        ],
+        "$trabajoId": {
+          ".write": "auth != null && auth.token.email != null && root.child('usuarios').child(auth.uid).exists() && root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'subdirectora' || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico' || root.child('videoEditor').child('acceso').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true) && ((!data.exists() && newData.child('creadoPor').val() === auth.uid && newData.child('estado').val() === 'pendiente') || (data.exists() && !newData.exists() && (data.child('creadoPor').val() === auth.uid || root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'subdirectora' || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')))",
+          ".validate": "newData.hasChildren(['nombre', 'creadoPor', 'creadoEn', 'estado', 'videoPath', 'opciones'])",
+          "nombre": {
+            ".validate": "newData.isString() && newData.val().length <= 80"
+          },
+          "videoPath": {
+            ".validate": "newData.isString() && newData.val().beginsWith('video-editor/')"
+          },
+          "musicaPath": {
+            ".validate": "newData.isString() && newData.val().beginsWith('video-editor/')"
+          },
+          "salidaPath": {
+            ".validate": "false"
+          },
+          "resultado": {
+            ".validate": "false"
+          }
+        }
+      }
+    },
+
     "estrategias": {
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'subdirectora' || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')",
       ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'subdirectora' || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')",
