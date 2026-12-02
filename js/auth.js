@@ -42,6 +42,8 @@ import './laboratorio-uneq.js';
 import './laboratorio-ia-config.js';
 import './laboratorio-ia-guia.js';
 import './pagos-consolidado.js';
+import './estrategias.js';
+import './director-estrategico.js';
 import './soporte-chat.js';
 import { marcarEntradaDelDia } from './puntos-marcas.js';
 import { esEntradaAlumnos, debeIrAlDominioAlumnos, personalizarLogin, redirigirDominioAntiguo, URL_ALUMNOS, DOMINIO_STAFF } from './dominios.js';
@@ -399,7 +401,9 @@ onAuthStateChanged(auth, async (user) => {
     inputPass.value = '';
     applyRole(rolActivo, nombre, roles);
     await initAlumnosModule();
-    await abrirDestinoInicial();
+    // El Director Estratégico solo tiene Estrategias: no se le abren enlaces ni secciones recordadas.
+    if (rolActivo === 'directorEstrategico') terminarRestauracion();
+    else await abrirDestinoInicial();
   } catch (err) {
     mostrarError('Error al cargar tu perfil. Intenta de nuevo.');
     await signOut(auth);

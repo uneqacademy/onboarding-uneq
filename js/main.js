@@ -101,6 +101,15 @@ export function applyRole(role, nombre, rolesDisponibles) {
   const tabPago = document.querySelector('.tab[data-tab="pago"]');
   if (tabPago) tabPago.classList.toggle('hidden', role !== 'director');
 
+  // Estrategias: Director/a, Sub-directora y Director Estratégico.
+  const navEstrategias = document.querySelector('.nav-item[data-nav="estrategias"]');
+  if (navEstrategias) navEstrategias.classList.toggle('hidden', !['director', 'directorEstrategico'].includes(role));
+
+  // Director Estratégico: solo ve Estrategias.
+  if (role === 'directorEstrategico') {
+    document.querySelectorAll('.nav-item[data-nav]').forEach(item => { if (item.dataset.nav !== 'estrategias') item.classList.add('hidden'); });
+  }
+
   // Gestora de Contenidos: solo ve el Laboratorio UNEQ (laboratorio-uneq.js lo muestra si tiene acceso y la lleva allí).
   if (role === 'gestoraContenidos') {
     document.querySelectorAll('.nav-item[data-nav]').forEach(item => { if (item.dataset.nav !== 'laboratorio-uneq') item.classList.add('hidden'); });
@@ -119,7 +128,9 @@ export function applyRole(role, nombre, rolesDisponibles) {
   if (vistaPausa) vistaPausa.classList.add('hidden');
   document.getElementById('app-shell').classList.remove('hidden');
 
-  setNav('dashboard');
+  const inicio = role === 'directorEstrategico' ? 'estrategias' : 'dashboard';
+  setNav(inicio);
+  if (inicio === 'estrategias') window.dispatchEvent(new CustomEvent('uneq:abrir-estrategias'));
 }
 
 // Alumno con el programa congelado: pantalla de pausa en vez de la app (no ve ningún contenido).
@@ -326,6 +337,7 @@ export function restaurarSeccionGuardada() {
 
 export function setNav(section) {
   if (esSubdirectora() && SECCIONES_SOLO_DIRECTOR_PLENO.includes(section)) section = 'dashboard';
+  if (currentRole === 'directorEstrategico') section = 'estrategias';
   marcarNavActivo(section);
   document.body.classList.toggle('vista-ranking', section === 'ranking'); // fondo del espacio solo en el Ranking
   guardarSeccionActiva(section);
@@ -397,6 +409,9 @@ export function setNav(section) {
   } else if (section === 'laboratorio-uneq') {
     showView('view-laboratorio-ia');   // misma pantalla que el Laboratorio IA; laboratorio-uneq.js pone su contenido
     document.getElementById('topbar-title').textContent = 'Laboratorio UNEQ';
+  } else if (section === 'estrategias') {
+    showView('view-estrategias');
+    document.getElementById('topbar-title').textContent = 'Estrategias';
   } else if (section === 'ranking') {
     showView('view-ranking');
     document.getElementById('topbar-title').textContent = 'Ranking';
