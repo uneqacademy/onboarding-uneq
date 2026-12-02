@@ -25,7 +25,23 @@ export const CARGOS = [
 ];
 
 const TODAS = ['sdv', 'lzmto', 'vpc', 'comunidad'];
-const pregunta = (id, titulo, tipo, aplica, extra = {}) => ({ id, titulo, tipo, aplica, opciones: [], porClase: false, ia: false, bloqueada: false, nota: '', ...extra });
+// Cómo lo pregunta el asistente en el chat. Admite {estrategia} y {clase}. Se puede editar en Configuración.
+export const FRASES = {
+  producto: 'Perfecto, vamos con un {estrategia}. ¿Cuál será el producto de venta final?',
+  promesa: '¿Qué promesa le vamos a hacer a nuestra audiencia? Si quieres, la armamos juntos.',
+  cantidadClases: '¿Cuántas clases tendrá el lanzamiento?',
+  nombreClases: '¿Cómo se llamará la clase {clase}?',
+  contenidoClases: 'Cuéntame qué vamos a enseñar en la clase {clase}.',
+  nombreSesion: '¿Cómo se va a llamar la sesión?',
+  contenidoSesion: '¿Qué contenido vamos a ver en la sesión?',
+  modalidad: '¿Cómo van a entrar las personas? Elige la modalidad.',
+  fechaClases: '¿Qué día y a qué hora será la clase {clase}?',
+  fechaWebinar: '¿Qué día y a qué hora será el webinar?',
+  captacionOrganica: '¿Desde qué día empezamos a captar de forma orgánica?',
+  captacionPagada: '¿Y cuándo parten los anuncios pagados?'
+};
+
+const pregunta = (id, titulo, tipo, aplica, extra = {}) => ({ id, titulo, tipo, aplica, opciones: [], porClase: false, ia: false, bloqueada: false, nota: '', frase: FRASES[id] || '', ...extra });
 const tarea = (texto, cargo, dias) => ({ tarea: texto, cargo, dias });
 
 const [ESTRATEGIA, VENTAS, OPERACIONES, COPY, DISENO, WEB, REDES, AUTOMATIZA, PAUTA] = CARGOS;

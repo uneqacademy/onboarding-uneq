@@ -15,9 +15,11 @@
 import { escaparHtml } from './util-html.js';
 import { htmlConfigAsistente, conectarConfigAsistente } from './subapp-asistente.js';
 import { htmlAsistente, conectarAsistente } from './subapp-asistente-chat.js';
+import { htmlHistorial, conectarHistorial } from './subapp-historial.js';
+import { cargarPanelInstagram } from './instagram-panel.js';
 import { htmlCajasFunnel, conectarCajasFunnel } from './subapp-funnel.js';
 
-export const SECCIONES_SUBAPP = ['sub-dashboard', 'laboratorio-uneq', 'editor-video', 'sub-equipo', 'sub-email', 'estrategias', 'tareas', 'sub-config'];
+export const SECCIONES_SUBAPP = ['sub-dashboard', 'sub-historial', 'laboratorio-uneq', 'editor-video', 'sub-equipo', 'sub-email', 'estrategias', 'tareas', 'sub-config'];
 
 const esc = escaparHtml;
 const PRONTO = '<span class="sub-pronto">En construcción</span>';
@@ -33,6 +35,7 @@ const cabecera = (titulo, bajada) => `
 
 const PANTALLAS = {
   'sub-dashboard': { titulo: 'Dashboard', html: htmlAsistente, conectar: conectarAsistente },
+  'sub-historial': { titulo: 'Historial', html: htmlHistorial, conectar: conectarHistorial },
   'sub-email': {
     titulo: 'Email Marketing',
     html: () => `
@@ -44,6 +47,7 @@ const PANTALLAS = {
       ${cabecera('Configuración', 'Los ajustes propios del Laboratorio UNEQ.')}
       ${htmlCajasFunnel()}
       ${htmlConfigAsistente()}
+      <div id="sub-config-instagram" class="hidden"></div>
       <div class="sub-grilla">
         ${tarjeta('Roles y permisos', 'Qué puede ver y hacer cada rol.')}
         ${tarjeta('Marca UNEQ', 'Voz, colores y materiales de la marca.')}
@@ -52,6 +56,7 @@ const PANTALLAS = {
       </div>`,
     conectar: (cont) => {
       conectarConfigAsistente(cont);
+      cargarPanelInstagram({ cuenta: 'uneq', raizId: 'sub-config-instagram' });   // la cuenta compartida se conecta aquí
       conectarCajasFunnel(cont, () => pintarMaqueta('sub-config'));
     }
   }
@@ -157,7 +162,7 @@ if (menu) {
 // La llama laboratorio-uneq.js cuando ya sabe el rol y si la persona tiene acceso al Laboratorio UNEQ.
 export function configurarSubapp({ role, accesoLab }) {
   const direccion = role === 'director' || role === 'directorEstrategico';
-  const ver = { 'sub-dashboard': direccion || accesoLab, 'laboratorio-uneq': accesoLab, 'sub-equipo': direccion, 'sub-email': direccion, 'sub-config': direccion };
+  const ver = { 'sub-dashboard': direccion || accesoLab, 'sub-historial': direccion, 'laboratorio-uneq': accesoLab, 'sub-equipo': direccion, 'sub-email': direccion, 'sub-config': direccion };
   if (direccion) ver.estrategias = true;
   Object.entries(ver).forEach(([s, si]) => { const el = item(s); if (el) el.classList.toggle('hidden', !si); });
   // Estos roles trabajan solo en la sub app: no tienen menú de escuela al que volver.

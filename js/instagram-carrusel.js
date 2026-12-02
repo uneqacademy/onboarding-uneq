@@ -167,7 +167,7 @@ export async function abrirDisenoCarrusel(pieza) {
 
   // Publicar: primero se pide confirmación explícita
   $('[data-publicar]').addEventListener('click', () => {
-    if (!estadoIg) { mostrar(cuenta ? 'Primero conecta la cuenta de Instagram de UNEQ en el panel de arriba.' : 'Primero conecta tu Instagram en el panel de arriba del Laboratorio.', true); return; }
+    if (!estadoIg) { mostrar(cuenta ? 'Primero conecta la cuenta de Instagram de UNEQ en la Configuración del Laboratorio UNEQ.' : 'Primero conecta tu Instagram en el panel de arriba del Laboratorio.', true); return; }
     if (areas.some(a => !a.value.trim())) { mostrar('Ninguna lámina puede quedar vacía.', true); return; }
     mostrar('');
     $('[data-confirmar-texto]').textContent = `Se publicarán ${canvases.length} láminas en @${estadoIg.username} con el texto que ves. Después podrás borrarlas solo desde Instagram. ¿Publicar ahora?`;

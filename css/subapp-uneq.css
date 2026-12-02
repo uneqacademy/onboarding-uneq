@@ -203,3 +203,53 @@ body.tema-staff #sidebar .sidebar-acciones-alumno .btn--ghost { color: #fff; }
 @media (max-width: 560px) { #view-subapp .sub-eleccion { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* Las preguntas ocupan el mismo ancho que el cuadro de escribir, para que todo quede alineado */
 #view-subapp .sub-asistente .sub-msg--ia { align-self: stretch; max-width: 100%; box-sizing: border-box; padding: 16px 20px; }
+
+/* Chat natural: el asistente habla en texto limpio junto a su foto; la persona responde en burbujas suaves */
+#view-subapp .sub-asistente--chat .dash-hero { padding-top: 0; }
+#view-subapp .sub-asistente--chat .dash-hero__avatar, #view-subapp .sub-asistente--chat .sub-asistente__rol { display: none; }
+#view-subapp .sub-asistente--chat .dash-hero__titulo { font-size: 17px; margin: 0; }
+#view-subapp .sub-asistente--chat .sub-asistente__mensajes { max-height: 62vh; }
+#view-subapp .sub-asistente__mensajes { gap: 16px; }
+#view-subapp .sub-asistente .sub-msg--ia { display: flex; gap: 12px; align-items: flex-start; padding: 0; border: 0; background: transparent; }
+#view-subapp .sub-av { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex: none; overflow: hidden; border-radius: 50%; background: linear-gradient(135deg, #184696, #009fe3); font-size: 15px; }
+#view-subapp .sub-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#view-subapp .sub-msg__txt { flex: 1; min-width: 0; padding-top: 5px; font-size: 15px; line-height: 1.6; color: #0f2145; }
+#view-subapp .sub-msg__txt > p:first-child { margin-top: 0; }
+#view-subapp .sub-msg__txt > p:last-child { margin-bottom: 0; }
+#view-subapp .sub-asistente .sub-msg--yo { color: #0f2145; background: #dcecf9; border-radius: 18px 18px 4px 18px; padding: 9px 15px; }
+#view-subapp .sub-asistente .sub-msg__acciones .btn { padding: 6px 14px; font-size: 13px; border-radius: 999px; }
+#view-subapp .sub-opciones { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+#view-subapp .sub-opciones button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; border: 0; border-radius: 10px; background: transparent; color: #0f2145; font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; }
+#view-subapp .sub-opciones button:not(:disabled):hover, #view-subapp .sub-opciones button:focus-visible { background: #e3eef9; }
+#view-subapp .sub-opciones__num { display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; flex: none; border-radius: 50%; border: 1px solid #bcd0ea; color: #1d609c; font-size: 11.5px; font-weight: 700; }
+
+/* Historial de estrategias */
+#view-subapp .sub-historial { max-width: 820px; margin: 0 auto; }
+#view-subapp .sub-historial__titulo { margin: 0 0 4px; font-size: 22px; color: #184696; }
+#view-subapp .sub-historial__aviso { font-size: 13.5px; color: #1d609c; font-weight: 600; }
+#view-subapp .sub-hist { margin-bottom: 10px; padding: 13px 16px; border-radius: 14px; background: #fff; border: 1px solid #dae4f0; }
+#view-subapp .sub-hist summary { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; cursor: pointer; }
+#view-subapp .sub-hist__nombre { flex: 1 1 200px; font-weight: 700; color: #0f2145; }
+#view-subapp .sub-hist__estado { padding: 2px 10px; border-radius: 999px; background: #eef1f6; color: #55678a; font-size: 11.5px; font-weight: 700; }
+#view-subapp .sub-hist__estado.is-activa { background: #ddf6ea; color: #137a4d; }
+#view-subapp .sub-hist__acciones { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+#view-subapp .sub-hist__eliminar { color: #b03a2e !important; }
+
+/* Instagram de UNEQ, discreto y dentro de la Configuración */
+#view-subapp #sub-config-instagram { margin-bottom: 24px; }
+#view-subapp #sub-config-instagram .ig-panel { margin: 0; padding: 14px 18px; border-radius: 14px; background: #fff; border: 1px solid #dae4f0; box-shadow: none; color: #0f2145; }
+#view-subapp #sub-config-instagram .ig-panel__titulo { font-size: 14px; font-weight: 700; color: #184696; }
+#view-subapp #sub-config-instagram .ig-panel__texto { margin: 4px 0 10px; font-size: 12.5px; color: #55678a; }
+#view-subapp #sub-config-instagram .ig-panel__acciones .btn { padding: 6px 14px; font-size: 12.5px; }
+
+/* Laboratorio UNEQ: sin el título azul (queda la portada con el cohete) y sin el panel de Instagram. El Laboratorio de los alumnos no cambia. */
+#view-laboratorio-ia.luneq-crear > .flex-between, #view-laboratorio-ia.luneq-instrucciones > .flex-between,
+#view-laboratorio-ia.luneq-crear #lab-instagram { display: none !important; }
+#view-subapp .sub-opciones { gap: 0; }
+#view-subapp .sub-msg .sub-opciones li { margin: 0; }
+#view-subapp .sub-opciones button { padding: 5px 12px; }
+
+/* Laboratorio UNEQ: selector de la estrategia activa */
+#view-laboratorio-ia .luneq-activa { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#view-laboratorio-ia .luneq-activa select { flex: 1 1 100%; width: 100%; min-width: 0; max-width: 100%; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--lab-borde); background: rgba(5, 10, 28, 0.7); color: #e8eeff; font: inherit; font-size: 13px; }
+#view-laboratorio-ia .lab-estrategia__campo input[type="date"], #view-laboratorio-ia .lab-estrategia__campo input[type="datetime-local"] { color-scheme: dark; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--lab-borde); background: rgba(5, 10, 28, 0.7); color: #e8eeff; font: inherit; }

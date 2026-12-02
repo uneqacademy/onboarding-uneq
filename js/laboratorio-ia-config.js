@@ -182,10 +182,10 @@ function bloqueEstrategiasUneq() {
   const lista = (cfg.base && cfg.base.estrategiasUneq) || [];
   const cajas = lista.map(e => `
     <details class="labcfg-bloque">
-      <summary style="cursor:pointer; font-size:14px; font-weight:700;">${esc(e.nombre)} <span class="text-soft" style="font-weight:400; font-size:12.5px;">· condiciona ${e.etapas.map(x => NOMBRE_ETAPA_UNEQ[x]).join(' y ')}${e.etapas.length === 1 ? ' (Encuentro queda libre)' : ''}</span></summary>
+      <summary style="cursor:pointer; font-size:14px; font-weight:700;">${esc(e.nombre)} <span class="text-soft" style="font-weight:400; font-size:12.5px;">· ${e.etapas.map(x => NOMBRE_ETAPA_UNEQ[x]).join(' y ')}</span></summary>
       ${e.etapas.map(et => {
         const k = `estrUneq_${e.id}_${et}`;
-        NOMBRES_PROMPT[k] = [`${e.nombre} · ${NOMBRE_ETAPA_UNEQ[et]}`, `Qué debe saber y hacer la IA cuando UNEQ elige esta estrategia y se crean contenidos de ${NOMBRE_ETAPA_UNEQ[et]}: qué se busca, cómo hablar, qué llamado a la acción usar y qué evitar.${e.conEvento ? ' Admite {evento} y {precio} (con su moneda).' : ''}`];
+        NOMBRES_PROMPT[k] = [`${e.nombre} · ${NOMBRE_ETAPA_UNEQ[et]}`, `Qué debe saber y hacer la IA cuando UNEQ elige esta estrategia y se crean contenidos de ${NOMBRE_ETAPA_UNEQ[et]}: qué se busca, cómo hablar, qué llamado a la acción usar y qué evitar. Admite {producto}, {promesa}, {modalidad} y {fecha}.`];
         return `
       <div class="labcfg-bloque" style="background:rgba(0,0,0,0.02); margin-top:8px;">
         <label style="font-size:13px; font-weight:700;">${NOMBRE_ETAPA_UNEQ[et]}</label>
@@ -197,7 +197,7 @@ function bloqueEstrategiasUneq() {
     </details>`).join('');
   return `
     <div class="labcfg-sub">Laboratorio UNEQ: estrategias de Encuentro y Venta</div>
-    <p class="text-soft" style="font-size:12.5px; margin:0 0 8px;">El equipo de UNEQ elige una estrategia y ella condiciona los contenidos de Encuentro y de Venta de @somosuneq (Evergreen Low Ticket y Evento Online condicionan solo Venta). Aquí describes cómo debe entenderla la IA en cada etapa. Los textos de partida son un borrador: edítalos a tu manera.</p>
+    <p class="text-soft" style="font-size:12.5px; margin:0 0 8px;">Las estrategias se diseñan con el Asistente Estratégico. Aquí describes cómo debe entender la IA cada tipo (SDV, LZMTO, VPC, COMUNIDAD) al crear contenidos de Encuentro y de Venta. Admiten {producto}, {promesa}, {modalidad} y {fecha}. Los textos de partida son un borrador: edítalos a tu manera.</p>
     ${cajas}`;
 }
 
