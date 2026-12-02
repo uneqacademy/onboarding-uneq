@@ -136,9 +136,8 @@ export function applyRole(role, nombre, rolesDisponibles) {
   if (vistaPausa) vistaPausa.classList.add('hidden');
   document.getElementById('app-shell').classList.remove('hidden');
 
-  const inicio = role === 'directorEstrategico' ? 'estrategias' : role === 'colaborador' ? 'tareas' : 'dashboard';
+  const inicio = role === 'directorEstrategico' ? 'sub-dashboard' : role === 'colaborador' ? 'tareas' : 'dashboard';
   setNav(inicio);
-  if (inicio === 'estrategias') window.dispatchEvent(new CustomEvent('uneq:abrir-estrategias'));
 }
 
 // Alumno con el programa congelado: pantalla de pausa en vez de la app (no ve ningún contenido).
@@ -331,8 +330,8 @@ export function restaurarSeccionGuardada() {
 
 export function setNav(section) {
   if (esSubdirectora() && SECCIONES_SOLO_DIRECTOR_PLENO.includes(section)) section = 'dashboard';
-  // El Editor de Video solo aparece en el menú de quien tiene acceso (editor-video.js).
-  if (currentRole === 'directorEstrategico' && !['tareas', 'editor-video'].includes(section) && !SECCIONES_SUBAPP.includes(section)) section = 'estrategias';
+  // El Director Estratégico trabaja solo dentro de la sub app «Laboratorio UNEQ».
+  if (currentRole === 'directorEstrategico' && !SECCIONES_SUBAPP.includes(section)) section = 'sub-dashboard';
   if (currentRole === 'colaborador' && section !== 'editor-video') section = 'tareas';
   marcarNavActivo(section);
   aplicarModoSubapp(section);                          // la sub app «Laboratorio UNEQ» tiene su propio menú
@@ -406,8 +405,12 @@ export function setNav(section) {
   } else if (section === 'laboratorio-uneq') {
     showView('view-laboratorio-ia');   // misma pantalla que el Laboratorio IA; laboratorio-uneq.js pone su contenido
     document.getElementById('topbar-title').textContent = tituloSubapp(section);
-  } else if (SECCIONES_SUBAPP.includes(section)) {
-    pintarMaqueta(section);
+  } else if (section === 'sub-equipo') {
+    showView('view-estrategias');
+    window.dispatchEvent(new CustomEvent('uneq:abrir-equipo'));
+    document.getElementById('topbar-title').textContent = tituloSubapp(section);
+  } else if (section.startsWith('sub-')) {
+    pintarMaqueta(section, currentNombre);
     showView('view-subapp');
     document.getElementById('topbar-title').textContent = tituloSubapp(section);
   } else if (section === 'editor-video') {
@@ -415,10 +418,10 @@ export function setNav(section) {
     document.getElementById('topbar-title').textContent = 'Editor de Video';
   } else if (section === 'estrategias') {
     showView('view-estrategias');
-    document.getElementById('topbar-title').textContent = 'Estrategias';
+    document.getElementById('topbar-title').textContent = 'Checklist';
   } else if (section === 'tareas') {
     showView('view-tareas');
-    document.getElementById('topbar-title').textContent = 'Tareas';
+    document.getElementById('topbar-title').textContent = 'Mis tareas';
   } else if (section === 'ranking') {
     showView('view-ranking');
     document.getElementById('topbar-title').textContent = 'Ranking';
