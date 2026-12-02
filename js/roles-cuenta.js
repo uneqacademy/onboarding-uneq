@@ -5,7 +5,7 @@
    que haya UN solo login y UN solo selector de rol.
 
    Los roles viven en dos lugares:
-   · /usuarios/{uid}  → director, subdirectora, coach, mentor, gestoraContenidos, directorEstrategico
+   · /usuarios/{uid}  → director, subdirectora, coach, mentor, gestoraContenidos, directorEstrategico, colaborador
    · /agendamiento/staff/{uid}.rol → closer, directorComercial
    Una misma cuenta puede tener varios; el rol con el que se está
    entrando se recuerda en esta pestaña (sessionStorage) hasta cerrar sesión.
@@ -17,7 +17,8 @@ import { ref, get } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-da
 export const NOMBRES_ROL = {
   director: 'Director/a Académico', coach: 'Copiloto', mentor: 'Mentor/a', alumno: 'Alumno/a',
   directorComercial: 'Director/a Comercial', closer: 'Closer', subdirectora: 'Sub-directora',
-  gestoraContenidos: 'Gestora de Contenidos', directorEstrategico: 'Director Estratégico'
+  gestoraContenidos: 'Gestora de Contenidos', directorEstrategico: 'Director Estratégico',
+  colaborador: 'Tareas'
 };
 
 // Vistas del módulo de agendamiento: viven dentro de la misma app (app.somosuneq.com), con el mismo login.
@@ -25,14 +26,25 @@ export const NOMBRES_ROL = {
 export const ROLES_AGENDAMIENTO = ['directorComercial', 'closer'];
 export const esRolAgendamiento = (rol) => ROLES_AGENDAMIENTO.includes(rol);
 
-export const ROLES_APP = ['director', 'subdirectora', 'coach', 'mentor', 'gestoraContenidos', 'directorEstrategico'];
+export const ROLES_APP = ['director', 'subdirectora', 'coach', 'mentor', 'gestoraContenidos', 'directorEstrategico', 'colaborador'];
 // Orden en que se ofrece/elige el rol cuando la cuenta tiene varios.
-export const PRIORIDAD_ROLES = ['director', 'subdirectora', 'coach', 'mentor', 'gestoraContenidos', 'directorEstrategico', 'directorComercial', 'closer'];
+export const PRIORIDAD_ROLES = ['director', 'subdirectora', 'coach', 'mentor', 'gestoraContenidos', 'directorEstrategico', 'directorComercial', 'closer', 'colaborador'];
 
 const CLAVE_ROL_ELEGIDO = 'uneqRolElegido';
 export function leerRolElegido() { try { return sessionStorage.getItem(CLAVE_ROL_ELEGIDO); } catch (err) { return null; } }
 export function guardarRolElegido(rol) { try { sessionStorage.setItem(CLAVE_ROL_ELEGIDO, rol); } catch (err) { /* sin sessionStorage: se vuelve a preguntar */ } }
 export function olvidarRolElegido() { try { sessionStorage.removeItem(CLAVE_ROL_ELEGIDO); } catch (err) { /* nada */ } }
+
+// ¿Este correo está en el equipo de trabajo de Estrategias? Con eso cualquier cuenta ve el menú Tareas.
+export async function leerEsDelEquipoDeTareas(db, correo) {
+  try {
+    const clave = String(correo || '').trim().toLowerCase().replace(/\./g, ',');
+    if (!clave || /[#$\[\]\/]/.test(clave)) return false;
+    return (await get(ref(db, `equipoTareas/miembros/${clave}/activo`))).val() === true;
+  } catch (err) {
+    return false;
+  }
+}
 
 // Roles de la app principal según el perfil (acepta el formato antiguo `rol` y el nuevo `roles`).
 export function rolesDePerfil(perfil) {

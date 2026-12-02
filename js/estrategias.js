@@ -9,6 +9,8 @@
 import { db, auth } from './firebase-config.js';
 import { escaparHtml } from './util-html.js';
 import { getCurrentUserNombre } from './main.js';
+import { abrirEquipo } from './estrategias-equipo.js';
+import { abrirSeguimiento, prepararAplicacion } from './estrategias-seguimiento.js';
 import { ref, get, set, update, push, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 
 const esc = escaparHtml;
@@ -140,7 +142,8 @@ function pintarLista() {
         }).join('')}
         <p class="text-soft est-autor">Última edición: ${esc(e.actualizadoPorNombre || '—')}${e.actualizadoEn ? ' · ' + new Date(e.actualizadoEn).toLocaleDateString('es-CL') : ''}</p>
         <div class="est-acciones">
-          <button type="button" class="btn btn--primary" data-act="editar" data-id="${esc(id)}">Editar</button>
+          ${e.archivada ? '' : `<button type="button" class="btn btn--primary" data-act="aplicar" data-id="${esc(id)}">Aplicar</button>`}
+          <button type="button" class="btn btn--ghost" data-act="editar" data-id="${esc(id)}">Editar</button>
           <button type="button" class="btn btn--ghost" data-act="duplicar" data-id="${esc(id)}">Duplicar</button>
           <button type="button" class="btn btn--ghost" data-act="archivar" data-id="${esc(id)}">${e.archivada ? 'Restaurar' : 'Archivar'}</button>
         </div>
@@ -312,6 +315,23 @@ async function guardar(btn) {
   }
 }
 
+/* ---------------- Pestañas: Biblioteca, Seguimiento y Equipo ---------------- */
+
+let pestana = 'biblioteca';
+const CAJAS = { biblioteca: 'estrategias-contenido', seguimiento: 'estrategias-seguimiento', equipo: 'estrategias-equipo' };
+
+function mostrarPestana(nombre) {
+  pestana = nombre;
+  Object.entries(CAJAS).forEach(([k, id]) => document.getElementById(id)?.classList.toggle('hidden', k !== nombre));
+  document.querySelectorAll('[data-pestana]').forEach(b => {
+    b.classList.toggle('btn--primary', b.dataset.pestana === nombre);
+    b.classList.toggle('btn--ghost', b.dataset.pestana !== nombre);
+  });
+  if (nombre === 'biblioteca') abrir();
+  else if (nombre === 'seguimiento') abrirSeguimiento(document.getElementById(CAJAS.seguimiento));
+  else abrirEquipo(document.getElementById(CAJAS.equipo));
+}
+
 /* ---------------- Eventos ---------------- */
 
 async function alHacerClic(ev) {
@@ -319,6 +339,7 @@ async function alHacerClic(ev) {
   if (!b) return;
   const { act, id, etapa, bloque, i } = b.dataset;
   if (act === 'nueva') abrirEditor(null, null);
+  else if (act === 'aplicar') { prepararAplicacion(lista[id], id); mostrarPestana('seguimiento'); window.scrollTo(0, 0); }
   else if (act === 'editar') abrirEditor(id, lista[id]);
   else if (act === 'duplicar') {
     const copia = { ...lista[id], nombre: `${lista[id].nombre} (copia)` };
@@ -384,8 +405,9 @@ if (contenedor) {
   contenedor.addEventListener('input', alCambiar);
   contenedor.addEventListener('change', alCambiar);
 }
-document.querySelector('.nav-item[data-nav="estrategias"]')?.addEventListener('click', abrir);
-window.addEventListener('uneq:abrir-estrategias', abrir);
+document.querySelectorAll('[data-pestana]').forEach(b => b.addEventListener('click', () => mostrarPestana(b.dataset.pestana)));
+document.querySelector('.nav-item[data-nav="estrategias"]')?.addEventListener('click', () => mostrarPestana(pestana));
+window.addEventListener('uneq:abrir-estrategias', () => mostrarPestana(pestana));
 window.addEventListener('beforeunload', (ev) => { if (editor && editor.cambios) { ev.preventDefault(); ev.returnValue = ''; } });
 // Al cerrar sesión no queda nada de la sesión anterior.
-document.getElementById('btn-logout')?.addEventListener('click', () => { editor = null; lista = {}; });
+document.getElementById('btn-logout')?.addEventListener('click', () => { editor = null; lista = {}; pestana = 'biblioteca'; });

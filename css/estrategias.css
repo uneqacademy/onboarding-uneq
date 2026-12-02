@@ -23,3 +23,24 @@
 #view-estrategias .est-autor { font-size: 12px; margin: 10px 0 0; }
 #view-estrategias .est-vacio { padding: 24px 0; }
 #view-estrategias .est-error { color: var(--color-danger); margin: 8px 0; }
+
+/* Pestañas, equipo de trabajo y tareas */
+#view-estrategias .est-pestanas { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+#view-estrategias .est-persona { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+#view-tareas .panel, #view-estrategias .tar-item { margin-bottom: 10px; }
+#view-tareas .est-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+#view-tareas .est-acciones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+#view-tareas .est-desc { margin: 0 0 12px; white-space: pre-line; overflow-wrap: anywhere; }
+#view-tareas .est-vacio { padding: 24px 0; }
+#view-tareas .field { margin: 10px 0 0; }
+#view-estrategias .tar-item .field { margin-bottom: 10px; }
+.tar-item > summary, .tar-nueva > summary { cursor: pointer; padding: 14px 20px; line-height: 1.8; overflow-wrap: anywhere; }
+.tar-item > .panel__body, .tar-nueva > .panel__body { border-top: 1px solid var(--color-border); }
+.tar-paso { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; }
+.tar-aviso { margin-top: 12px; padding: 12px; background: var(--color-surface-alt); border-radius: 10px; font-size: 13px; overflow-wrap: anywhere; }
+.tar-resumen { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; }
+.tar-barra { margin: 0 0 10px; }
+.tar-estado--aprobado { background: #DCF5E6; color: #1C7A45; }
+.tar-estado--revision { background: #E6E0FA; color: #4B35A8; }
+.tar-estado--proceso { background: var(--color-accent-soft); color: var(--color-primary); }
+.tar-estado--correcciones { background: var(--color-warning-soft); color: var(--color-warning); }

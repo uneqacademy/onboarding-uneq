@@ -19,7 +19,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
 import { ref, get, set } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { applyRole, showLogin, restaurarEstadoGuardado, terminarRestauracion, marcarSubdirectora, mostrarPausaAlumno } from './main.js';
-import { NOMBRES_ROL, esRolAgendamiento, ROLES_APP, PRIORIDAD_ROLES, leerRolElegido, guardarRolElegido, rolesDePerfil, leerStaffAgendamiento, rolesElegibles } from './roles-cuenta.js';
+import { NOMBRES_ROL, esRolAgendamiento, ROLES_APP, PRIORIDAD_ROLES, leerRolElegido, guardarRolElegido, rolesDePerfil, leerStaffAgendamiento, rolesElegibles, leerEsDelEquipoDeTareas } from './roles-cuenta.js';
 
 // Un enlace a un hito (WhatsApp) manda sobre la sección recordada.
 async function abrirDestinoInicial() {
@@ -44,6 +44,7 @@ import './laboratorio-ia-guia.js';
 import './pagos-consolidado.js';
 import './estrategias.js';
 import './director-estrategico.js';
+import './tareas.js';
 import './soporte-chat.js';
 import { marcarEntradaDelDia } from './puntos-marcas.js';
 import { esEntradaAlumnos, debeIrAlDominioAlumnos, personalizarLogin, redirigirDominioAntiguo, URL_ALUMNOS, DOMINIO_STAFF } from './dominios.js';
@@ -353,6 +354,10 @@ onAuthStateChanged(auth, async (user) => {
       return;
     }
 
+    // Closer o Director Comercial que además recibe tareas: como sus vistas no tienen el menú de la app,
+    // se le ofrece "Tareas" como una vista más.
+    if (staff && !rolesApp.includes('colaborador') && await leerEsDelEquipoDeTareas(db, user.email)) rolesApp.push('colaborador');
+
     // Sub-directora: en pantalla es "director" con restricciones (ver main.js). Si la cuenta es además
     // director pleno, manda el director.
     const esSub = rolesApp.includes('subdirectora') && !rolesApp.includes('director');
@@ -402,7 +407,7 @@ onAuthStateChanged(auth, async (user) => {
     applyRole(rolActivo, nombre, roles);
     await initAlumnosModule();
     // El Director Estratégico solo tiene Estrategias: no se le abren enlaces ni secciones recordadas.
-    if (rolActivo === 'directorEstrategico') terminarRestauracion();
+    if (['directorEstrategico', 'colaborador'].includes(rolActivo)) terminarRestauracion();
     else await abrirDestinoInicial();
   } catch (err) {
     mostrarError('Error al cargar tu perfil. Intenta de nuevo.');
