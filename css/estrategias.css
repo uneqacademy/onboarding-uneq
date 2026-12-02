@@ -44,3 +44,7 @@
 .tar-estado--revision { background: #E6E0FA; color: #4B35A8; }
 .tar-estado--proceso { background: var(--color-accent-soft); color: var(--color-primary); }
 .tar-estado--correcciones { background: var(--color-warning-soft); color: var(--color-warning); }
+
+.tar-contenido { margin: 0 0 12px; }
+.tar-contenido > summary { cursor: pointer; }
+.tar-contenido > div { white-space: pre-line; overflow-wrap: anywhere; max-height: 360px; overflow-y: auto; margin-top: 8px; padding: 12px; border: 1px solid var(--color-border); border-radius: 10px; font-size: 13.5px; user-select: text; }

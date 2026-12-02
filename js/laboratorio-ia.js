@@ -19,6 +19,7 @@ import { ref, get, update } from "https://www.gstatic.com/firebasejs/12.17.1/fir
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-functions.js";
 import { EMOJIS_POR_CATEGORIA } from './emojis-todos.js';
 import { getCurrentRole, esModoDemo } from './main.js';
+import { pintarTareasLaboratorio } from './laboratorio-tareas.js';
 import { cargarPanelInstagram } from './instagram-panel.js';
 import { usarCuentaInstagram } from './instagram-carrusel.js';
 import { getFaseDemo, getH2F4Demo } from './demo.js';
@@ -1139,6 +1140,7 @@ function htmlEtapas() {
       </div>
       <p class="text-soft lab-bloque__sub">${modoUneq ? 'Un clic por etapa y recibes propuestas listas para editar con la voz de UNEQ.' : 'Un clic por etapa y recibes propuestas listas para editar con tu voz.'}</p>
       ${htmlBarraEmojis()}
+      ${modoUneq ? '<div id="lab-tareas"></div>' : ''}
       <div class="lab-etapas">
         ${orden.map((id, n) => {
           const e = datos.etapas[id];
@@ -1178,8 +1180,19 @@ function pintarAlumno() {
   panelAbierto = '';
   el.innerHTML = htmlCabeceraAlumno() + (datos.seccionesAbiertas.length ? htmlFichas() + htmlEtapas() : htmlBloqueado());
   conectarAlumno(el);
+  if (modoUneq) cargarTareas();
   const hist = document.getElementById('lab-historial');
   if (hist && alumnoIdActual) cargarHistorial(alumnoIdActual, hist, datos.formatos, true);
+}
+
+/* --- Laboratorio UNEQ: crear contenido desde las tareas de Estrategias --- */
+
+function cargarTareas() {
+  pintarTareasLaboratorio(document.getElementById('lab-tareas'), {
+    formatos: datos.formatos,
+    pedirTareas: async () => (await estrategiaServidor(conFase({ etapa: 'tareas' }))).data.tareas || [],
+    crear: (t, formato, btn) => generarEtapa(t.etapa, btn, { tarea: t.id, formato })
+  });
 }
 
 /* --- Editor de la ficha --- */
@@ -1306,6 +1319,7 @@ async function generarEtapa(etapaId, btn, extra) {
         <summary><strong>${esc(g.etapaNombre)}${g.flujoNombre ? ` · Flujo: ${esc(g.flujoNombre)}` : g.tipoContenido === 'ideas' ? ': ideas para tu grupo' : ': tus propuestas'}</strong><span class="lab-acordeon__nuevo">Nuevo</span></summary>
         <div class="lab-historial__cuerpo">
           <p class="lab-acordeon__sub">Edítalas con tu estilo o llévalas a tus mentores para pulirlas.</p>
+          ${g.tareaId ? `<p class="lab-aviso">${g.tareaActualizada ? 'Quedó copiado en la tarea' : 'No se pudo copiar en la tarea'} «${esc(g.tareaTitulo || '')}». Lo que edites aquí no cambia la copia de la tarea.</p>` : ''}
           ${g.incompleta ? '<p class="lab-aviso">Uno de los formatos no se pudo generar esta vez. Puedes volver a intentarlo.</p>' : ''}
           ${htmlPiezas(g.piezas, datos.formatos, { editable: true, flujo: g.flujoNombre || '' })}
         </div>
@@ -1315,6 +1329,7 @@ async function generarEtapa(etapaId, btn, extra) {
     cerrarOtrasPeticiones(raiz, resultado.querySelector('details'));   // el nuevo queda abierto y los demás se cierran
     const hist = document.getElementById('lab-historial');
     if (hist && alumnoIdActual) cargarHistorial(alumnoIdActual, hist, datos.formatos, true);
+    if (g.tareaId) cargarTareas();
   } catch (err) {
     resultado.innerHTML = `<p class="lab-error">${esc(mensajeError(err, 'No se pudieron generar los contenidos. Intenta de nuevo.'))}</p>`;
   } finally {

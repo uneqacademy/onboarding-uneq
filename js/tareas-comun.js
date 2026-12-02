@@ -46,5 +46,10 @@ export const ordenarTareas = (pares) => pares.sort((a, b) =>
 export const insignias = (t) =>
   `<span class="badge tar-estado tar-estado--${esc(t.estado)}">${esc(ESTADOS[t.estado] || t.estado)}</span>${atrasada(t) ? ' <span class="badge badge--impaga">Atrasada</span>' : ''}`;
 
+// Lo que el Laboratorio UNEQ creó para esta tarea (lo copia el servidor).
+export const htmlContenido = (t) => (t.contenido
+  ? `<details class="tar-contenido"><summary><strong>Contenido del Laboratorio UNEQ</strong> <span class="text-soft">${esc((t.laboratorio || {}).generadas || '')} creadas</span></summary><div>${conEnlaces(t.contenido)}</div></details>`
+  : '');
+
 // Texto de entrega: si trae un enlace http(s), queda clicable.
 export const conEnlaces = (texto) => esc(texto || '').replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);

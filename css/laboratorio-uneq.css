@@ -67,3 +67,10 @@
 .luneq-equipo label { display: flex; align-items: center; gap: 12px; padding: 10px 14px; cursor: pointer; }
 .luneq-equipo input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--lab-cian); flex: none; }
 .luneq-equipo .badge { margin-left: 6px; }
+
+/* Tareas de las estrategias */
+.luneq-tareas { margin: 14px 0; }
+.luneq-tarea { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--lab-borde); }
+.luneq-tarea__accion { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.luneq-tarea select { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--lab-borde); background: var(--lab-panel); color: var(--lab-texto); font: inherit; }
+.luneq-tarea select option { color: #0F2145; background: #fff; }

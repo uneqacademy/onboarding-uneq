@@ -8,7 +8,7 @@ import { db, auth } from './firebase-config.js';
 import { escaparHtml } from './util-html.js';
 import { getCurrentUserNombre, esModoDemo } from './main.js';
 import { leerEsDelEquipoDeTareas } from './roles-cuenta.js';
-import { claveCorreo, ESTADOS, ESTADOS_RESPONSABLE, NOMBRE_ETAPA, fechaCorta, ordenarTareas, insignias } from './tareas-comun.js';
+import { claveCorreo, ESTADOS, ESTADOS_RESPONSABLE, NOMBRE_ETAPA, fechaCorta, ordenarTareas, insignias, htmlContenido } from './tareas-comun.js';
 import { ref, get, update, query, orderByChild, equalTo, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 
 const esc = escaparHtml;
@@ -59,6 +59,7 @@ function htmlTarea([id, t]) {
       <div class="panel__body">
         ${t.detalle ? `<p class="est-desc">${esc(t.detalle)}</p>` : ''}
         ${t.revision ? `<p class="tar-aviso est-desc"><strong>Comentario de revisión:</strong> ${esc(t.revision)}</p>` : ''}
+        ${htmlContenido(t)}
         ${pasos.map((p, i) => `<label class="tar-paso"><input type="checkbox" data-paso="p${i}"${hechos['p' + i] ? ' checked' : ''}${cerrada ? ' disabled' : ''}> ${esc(p)}</label>`).join('')}
         <div class="field"><label>Mi entrega (link o comentario)</label><textarea data-campo="entrega" maxlength="2000"${cerrada ? ' disabled' : ''}>${esc(t.entrega || '')}</textarea></div>
         <div class="field-grid"><div class="field"><label>Estado</label><select data-campo="estado"${cerrada ? ' disabled' : ''}>${estados.map(k => `<option value="${esc(k)}"${t.estado === k ? ' selected' : ''}>${esc(ESTADOS[k] || k)}</option>`).join('')}</select></div></div>
