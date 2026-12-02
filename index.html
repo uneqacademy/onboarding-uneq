@@ -23,7 +23,7 @@
 <script src="js/version-check.js?v=20261001a"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Nunito:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=20261129e">
+<link rel="stylesheet" href="css/styles.css?v=20261202a">
 <link rel="stylesheet" href="css/telefono-pais.css?v=1">
 <link rel="stylesheet" href="css/laboratorio-ia.css?v=18">
 <link rel="stylesheet" href="css/instagram.css?v=3">
@@ -1532,6 +1532,14 @@
               <input type="file" id="input-imagenes-pregunta" accept="image/*,.pdf,.doc,.docx" multiple class="hidden">
               <div id="box-alumno-imagenes-preview" style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;"></div>
             </div>
+            <!-- Solo aparece con archivos adjuntos. Sin adjuntos, la pregunta respondida se publica sola. -->
+            <label class="box-autoriza hidden" id="box-alumno-autoriza">
+              <input type="checkbox" id="box-alumno-autoriza-chk">
+              <span>
+                <strong>Autorizo publicar esta pregunta en la Comunidad UNEQ</strong>
+                <small>Se publicará con tus archivos adjuntos y la respuesta del mentor. Si no marcas la casilla, no aparece en la Comunidad.</small>
+              </span>
+            </label>
             <p id="box-alumno-error" class="hidden" style="color:#C0392B; margin-bottom:12px;"></p>
             <button class="btn btn--primary" id="btn-enviar-pregunta-alumno">Enviar Pregunta</button>
           </div>

@@ -1334,7 +1334,7 @@ export async function cargarBoxAlumno() {
                 <strong>Para ${escaparHtml(mentorNombre)}</strong>
                 ${!e.respuesta ? `<button type="button" class="btn btn--ghost btn-eliminar-pregunta" data-pregunta-id="${e.preguntaId}" data-mentor-id="${e.mentorId}" style="font-size:11px; padding:2px 8px;">Eliminar</button>` : ''}
               </div>
-              <span class="text-soft" style="font-size:12px;">${formatFecha(new Date(e.createdAt).toISOString().slice(0, 10))}</span>
+              <span class="text-soft" style="font-size:12px;">${formatFecha(new Date(e.createdAt).toISOString().slice(0, 10))}${e.publicarComunidad === false ? ' · 🔒 No se publica en la Comunidad' : ''}</span>
               <p class="texto-clamp" data-clamp style="margin:6px 0;">${linkify(e.pregunta)}</p>
               <button type="button" class="btn-ver-mas-texto hidden" data-clamp-btn></button>
               ${renderImagenesPregunta(e.imagenes, e.archivos)}
@@ -1399,6 +1399,14 @@ if (modalDetalleMentor) {
 }
 
 let imagenesSeleccionadasPregunta = [];
+// Con archivos adjuntos el alumno decide si su pregunta se publica en la Comunidad UNEQ (casilla sin marcar).
+function mostrarAutorizacionBox() {
+  const caja = document.getElementById('box-alumno-autoriza');
+  if (!caja) return;
+  const hayArchivos = imagenesSeleccionadasPregunta.length > 0;
+  caja.classList.toggle('hidden', !hayArchivos);
+  if (!hayArchivos) document.getElementById('box-alumno-autoriza-chk').checked = false;
+}
 const btnAdjuntarImagenesPregunta = document.getElementById('btn-adjuntar-imagenes-pregunta');
 const inputImagenesPregunta = document.getElementById('input-imagenes-pregunta');
 if (btnAdjuntarImagenesPregunta && inputImagenesPregunta) {
@@ -1412,6 +1420,7 @@ if (btnAdjuntarImagenesPregunta && inputImagenesPregunta) {
       return;
     }
     imagenesSeleccionadasPregunta = seleccionados;
+    mostrarAutorizacionBox();
     const previewEl = document.getElementById('box-alumno-imagenes-preview');
     previewEl.innerHTML = imagenesSeleccionadasPregunta
       .map(f => `<span class="text-soft" style="font-size:11px; background:#F0F1F3; padding:3px 8px; border-radius:6px;">${tipoDeArchivo(f) === 'imagen' ? '🖼️' : tipoDeArchivo(f) === 'pdf' ? '📄' : '📝'} ${escaparHtml(f.name)}</span>`)
@@ -1450,8 +1459,11 @@ if (btnEnviarPreguntaAlumno) {
         ? await subirArchivosPregunta(`box-preguntas/${mentorId}/${preguntaId}`, imagenesSeleccionadasPregunta)
         : [];
 
+      // Sin adjuntos se publica sola; con adjuntos solo si marcó la autorización.
+      const autorizacion = archivos.length ? { publicarComunidad: document.getElementById('box-alumno-autoriza-chk')?.checked === true } : {};
+
       await update(ref(db), {
-        [`box/${mentorId}/${preguntaId}`]: { alumnoId: alumnoIdActual, alumnoNombre: nombreAlumno, mentorId, pregunta, tematica, archivos, createdAt: Date.now(), respuesta: null },
+        [`box/${mentorId}/${preguntaId}`]: { alumnoId: alumnoIdActual, alumnoNombre: nombreAlumno, mentorId, pregunta, tematica, archivos, ...autorizacion, createdAt: Date.now(), respuesta: null },
         [`boxIndice/${alumnoIdActual}/${preguntaId}`]: mentorId
       });
 
@@ -1459,6 +1471,7 @@ if (btnEnviarPreguntaAlumno) {
       document.getElementById('box-alumno-imagenes-preview').innerHTML = '';
       inputImagenesPregunta.value = '';
       imagenesSeleccionadasPregunta = [];
+      mostrarAutorizacionBox();
       document.getElementById('box-alumno-form-panel').classList.add('hidden');
       await cargarBoxAlumno();
     } catch (err) {
@@ -1720,6 +1733,7 @@ export async function cargarPreguntasComunidad() {
     const [mentorUid] = mentores[idx];
     Object.entries(snap.val()).forEach(([preguntaId, p]) => {
       if (!p.respuesta) return;
+      if (p.publicarComunidad === false) return; // llevaba adjuntos y el alumno no autorizó publicarla
       if (ocultarParaAlumno(p)) return; // preguntas del Alumno Demo: los alumnos no las ven
       if (p.estado === 'oculta' && !esDirector) return; // el director oculta desde acá; nadie más la ve
       const alumno = alumnos[p.alumnoId] || {};
