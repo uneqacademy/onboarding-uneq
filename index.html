@@ -31,7 +31,7 @@
 <link rel="stylesheet" href="css/editor-video.css?v=1">
 <link rel="stylesheet" href="css/dashboard-director.css?v=1">
 <link rel="stylesheet" href="css/estrategias.css?v=3">
-<link rel="stylesheet" href="css/subapp-uneq.css?v=2">
+<link rel="stylesheet" href="css/subapp-uneq.css?v=3">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/intl-tel-input@latest/build/css/intlTelInput.min.css">
 <script src="https://cdn.jsdelivr.net/npm/intl-tel-input@latest/build/js/intlTelInputWithUtils.min.js"></script>
 </head>
@@ -1740,6 +1740,13 @@
         <div class="flex-between mb-16"><h2>Contenidos</h2></div>
         <div id="contenidos-contenido"></div>
       </section>
+
+      <!-- Generación de Contenido (sub app «Laboratorio UNEQ»): crear, editor de video e instrucciones, cada cosa a un clic -->
+      <div class="sub-pestanas hidden" id="sub-pestanas-contenido" role="tablist" aria-label="Generación de Contenido">
+        <button type="button" class="sub-pestana" role="tab" data-tab-contenido="crear">✨ Crear contenido</button>
+        <button type="button" class="sub-pestana" role="tab" data-tab-contenido="editor">🎬 Editor de Video IA</button>
+        <button type="button" class="sub-pestana sub-pestana--aparte" role="tab" data-tab-contenido="instrucciones">📋 Instrucciones</button>
+      </div>
 
       <section id="view-subapp" class="view hidden"></section>
 

@@ -64,3 +64,22 @@ body.tema-staff #sidebar .sidebar-acciones-alumno .btn--ghost { color: #fff; }
 #view-subapp .sub-msg { max-width: 85%; padding: 11px 15px; border-radius: 14px; font-size: 14.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 #view-subapp .sub-msg--yo { align-self: flex-end; color: #fff; background: linear-gradient(135deg, #1d609c, #184696); }
 #view-subapp .sub-msg--ia { align-self: flex-start; color: #0f2145; background: #fff; border: 1px solid #dae4f0; }
+
+/* Generación de Contenido: pestañas a un clic */
+#sidebar .nav-subapp .nav-item.sub-en-pestana { display: none; }
+.sub-pestanas { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 18px; }
+.sub-pestanas.hidden, .sub-pestana.hidden { display: none; }
+.sub-pestana {
+  padding: 11px 18px; border-radius: 12px; border: 1.5px solid #bcd0ea; background: #fff; color: #184696;
+  font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.sub-pestana:hover { border-color: #009fe3; }
+.sub-pestana.is-active { color: #fff; border-color: transparent; background: linear-gradient(135deg, #009fe3, #184696); box-shadow: 0 6px 18px rgba(0, 159, 227, 0.28); }
+.sub-pestana--aparte { margin-left: auto; font-weight: 600; }
+@media (max-width: 640px) { .sub-pestana { flex: 1 1 100%; } .sub-pestana--aparte { margin-left: 0; } }
+
+/* «Crear contenido» sin las fichas ni el equipo; «Instrucciones» solo con ellos */
+#view-laboratorio-ia.luneq-crear .lab-bloque--fichas,
+#view-laboratorio-ia.luneq-crear #luneq-contenido,
+#view-laboratorio-ia.luneq-instrucciones #lab-instagram,
+#view-laboratorio-ia.luneq-instrucciones #lab-contenido > :not(.lab-bloque--fichas):not(.lab-cargando):not(.panel) { display: none !important; }

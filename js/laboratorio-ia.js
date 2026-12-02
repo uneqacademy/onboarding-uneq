@@ -125,7 +125,7 @@ function htmlCabeceraAlumno() {
 function htmlFichas() {
   if (!datos.seccionesAbiertas.length) return '';
   return `
-    <section class="lab-bloque">
+    <section class="lab-bloque lab-bloque--fichas">
       <h3>${modoUneq ? 'Ficha de UNEQ' : 'Tu ficha'}</h3>
       <p class="text-soft lab-bloque__sub">${modoUneq
         ? 'Esto es lo que la IA sabe de UNEQ. Solo la Directora Académica completa y aprueba las fichas; el resto del equipo las puede ver.'
@@ -619,6 +619,7 @@ function iniciarFlujo(etapa, btn) {
     conectarCerrarPanel(cont);
     document.getElementById('lab-flujo-ficha').addEventListener('click', () => {
       cerrarPaneles();
+      if (modoUneq) window.dispatchEvent(new CustomEvent('uneq:ver-instrucciones'));   // en UNEQ las fichas están en su pestaña
       const tarjeta = document.querySelector('[data-seccion="fase4"]');
       if (tarjeta) { tarjeta.scrollIntoView({ behavior: 'smooth', block: 'center' }); abrirEditorFicha('fase4', false); }
     });
