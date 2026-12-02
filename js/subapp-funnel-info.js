@@ -14,7 +14,7 @@ const esc = escaparHtml;
 const lista = (x) => Object.values(x || {}).filter(Boolean);   // la base devuelve listas como arreglo u objeto
 const copia = (x) => JSON.parse(JSON.stringify(x));
 
-function normalizar(crudo) {
+export function normalizar(crudo) {
   const preguntas = lista(crudo && crudo.preguntas).map((p) => ({
     id: String(p.id), titulo: String(p.titulo || ''), tipo: TIPOS_RESPUESTA[p.tipo] ? p.tipo : 'texto',
     aplica: lista(p.aplica), opciones: lista(p.opciones), porClase: !!p.porClase, ia: !!p.ia, bloqueada: !!p.bloqueada, nota: String(p.nota || '')

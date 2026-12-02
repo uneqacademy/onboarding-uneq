@@ -3,7 +3,7 @@
    ============================================================
    Espacio aparte de la escuela: solo UNEQ y su staff. Se entra con el botón «Accede al Laboratorio UNEQ» al final del menú;
    dentro, el menú de la izquierda cambia al de la sub app:
-   - Dashboard: el chat del Asistente Estratégico (por ahora solo saluda; sus preguntas y fuentes se configurarán después).
+   - Dashboard: el chat del Asistente Estratégico (subapp-asistente-chat.js).
    - Generación de Contenido: tres pestañas a un clic: «Crear contenido» e «Instrucciones» (fichas y equipo con acceso), ambas
      del Laboratorio UNEQ (laboratorio-uneq.js), y «Editor de Video IA» (editor-video.js).
    - Equipo: la pestaña «Equipo» de Estrategias (estrategias-equipo.js).
@@ -13,7 +13,8 @@
    Cada módulo decide quién ve su entrada del menú; este archivo solo decide las que son propias de la sub app. */
 
 import { escaparHtml } from './util-html.js';
-import { mostrarFotoAsistente, htmlConfigAsistente, conectarConfigAsistente } from './subapp-asistente.js';
+import { htmlConfigAsistente, conectarConfigAsistente } from './subapp-asistente.js';
+import { htmlAsistente, conectarAsistente } from './subapp-asistente-chat.js';
 import { htmlCajasFunnel, conectarCajasFunnel } from './subapp-funnel.js';
 
 export const SECCIONES_SUBAPP = ['sub-dashboard', 'laboratorio-uneq', 'editor-video', 'sub-equipo', 'sub-email', 'estrategias', 'tareas', 'sub-config'];
@@ -27,48 +28,6 @@ const cabecera = (titulo, bajada) => `
     <div><div class="sub-cabecera__marca">Laboratorio UNEQ</div><h2>${titulo}</h2><p>${bajada}</p></div>
     ${PRONTO}
   </div>`;
-
-/* ---------------- Asistente Estratégico (Dashboard) ---------------- */
-
-const primerNombre = (nombre) => {
-  const n = String(nombre || '').trim();
-  return !n || n.includes('@') ? '' : n.split(/\s+/)[0];
-};
-const FLECHA = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-
-function htmlAsistente(nombre) {
-  const quien = primerNombre(nombre);
-  return `
-    <div class="sub-asistente">
-      <div class="dash-hero">
-        <div class="dash-hero__avatar" id="sub-asistente-avatar" aria-hidden="true">✨</div>
-        <div class="sub-asistente__rol">Asistente Estratégico</div>
-        <h1 class="dash-hero__titulo">Hola${quien ? ` ${esc(quien)}` : ''}, dime qué estrategia diseñaremos hoy</h1>
-        <div class="sub-asistente__mensajes" id="sub-asistente-mensajes" aria-live="polite"></div>
-        <form class="dash-composer" id="sub-asistente-form" autocomplete="off">
-          <input type="text" id="sub-asistente-input" placeholder="Escribe la estrategia que quieres diseñar…" aria-label="Escribe al Asistente Estratégico" maxlength="2000">
-          <button type="submit" class="dash-composer__enviar" aria-label="Enviar">${FLECHA}</button>
-        </form>
-      </div>
-    </div>`;
-}
-
-// Todavía no hay IA detrás: se muestra lo escrito y un aviso. Nada se envía ni se guarda.
-function conectarAsistente(cont) {
-  mostrarFotoAsistente(cont.querySelector('#sub-asistente-avatar'));
-  const form = cont.querySelector('#sub-asistente-form');
-  if (!form) return;
-  form.addEventListener('submit', (ev) => {
-    ev.preventDefault();
-    const input = cont.querySelector('#sub-asistente-input');
-    const texto = input.value.trim();
-    if (!texto) return;
-    const lista = cont.querySelector('#sub-asistente-mensajes');
-    lista.insertAdjacentHTML('beforeend', `<div class="sub-msg sub-msg--yo">${esc(texto)}</div><div class="sub-msg sub-msg--ia">Todavía me están preparando. Cuando configuremos mis preguntas y mis fuentes, armaremos esta estrategia aquí.</div>`);
-    input.value = '';
-    lista.scrollTop = lista.scrollHeight;
-  });
-}
 
 /* ---------------- Pantallas propias de la sub app ---------------- */
 
