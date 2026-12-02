@@ -2126,3 +2126,9 @@ body.vista-ranking .content .ranking-premio .panel__body p[style*="font-weight:6
   #ranking-mi-lugar { flex: none; }
   .rk-btn-ganadores { margin-bottom: 0; }
 }
+
+/* BOX Inteligente: autorización para publicar en la Comunidad (aparece solo con archivos adjuntos) */
+.box-autoriza { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--color-accent); border-radius: var(--radius-md); background: rgba(47, 158, 143, 0.08); cursor: pointer; }
+.box-autoriza input { width: 18px; height: 18px; flex-shrink: 0; margin: 1px 0 0; accent-color: var(--color-accent); }
+.box-autoriza span { display: flex; flex-direction: column; gap: 3px; font-size: 13.5px; line-height: 1.4; }
+.box-autoriza small { font-size: 12px; opacity: .75; }
