@@ -19,7 +19,7 @@ import { ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gsta
 import { ref, get, set, update, push } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-functions.js";
 import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
-import { getCurrentRole, esModoDemo, LABORATORIO_ABIERTO_A_ALUMNOS, laboratorioAbiertoParaCiclo } from './main.js';
+import { getCurrentRole, esModoDemo } from './main.js';
 import { ocultarParaAlumno, cicloParaVista } from './demo.js';
 import { getAuth, createUserWithEmailAndPassword, signOut as signOutSecundaria, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
 import { programaLabel, testEsDe, enModoVitalicio } from './ciclos.js';
@@ -227,17 +227,6 @@ export async function cargarDashboardAlumno(alumnoId) {
   document.body.classList.toggle('tema-open', esOpenDashboard);
   const esExitDashboard = !!(ciclo && ciclo.programa === 'exit');
   document.body.classList.toggle('tema-exit', esExitDashboard);
-  // Laboratorio IA: se abre a quien lleva 3 meses o más desde su fecha de ingreso (cualquier programa); el Alumno Demo siempre lo ve.
-  const navLaboratorioAlumno = document.querySelector('.nav-item[data-nav="laboratorio-ia"]');
-  const labPorCiclo = esModoDemo() || LABORATORIO_ABIERTO_A_ALUMNOS || laboratorioAbiertoParaCiclo(ciclo);
-  if (navLaboratorioAlumno) navLaboratorioAlumno.classList.toggle('hidden', !labPorCiclo);
-  // Los 3 meses se cuentan desde el primer ingreso: si el ciclo actual es reciente (renovó o cambió de programa),
-  // lo confirma el servidor, que puede mirar los ciclos anteriores. No frena la carga del Dashboard.
-  if (navLaboratorioAlumno && !labPorCiclo && getCurrentRole() === 'alumno') {
-    httpsCallable(getFunctions(app), 'laboratorioAbrir')({ soloAcceso: true })
-      .then(r => { if (r.data && r.data.habilitado === true && getCurrentRole() === 'alumno') navLaboratorioAlumno.classList.remove('hidden'); })
-      .catch(err => console.warn('No se pudo revisar el acceso al Laboratorio:', err && err.message));
-  }
   // BEGIN no ve la Bitácora.
   document.querySelectorAll('.nav-item[data-nav="bitacora-alumno"]').forEach(el => el.classList.toggle('hidden', esBeginDashboard));
 
