@@ -1,0 +1,52 @@
+/* ============================================================
+   Sub app «Laboratorio UNEQ»: botón de entrada, menú propio y maqueta. Identidad UNEQ:
+   azul #184696, #1d609c, celeste #009fe3, azul profundo #07296b.
+   ============================================================ */
+
+/* Botón al final del menú de la izquierda */
+#sidebar .btn-lab-uneq {
+  display: block; width: calc(100% - 28px); margin: 14px 14px 16px; padding: 13px 12px; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 12px;
+  background: linear-gradient(135deg, #009fe3, #184696); color: #fff; font: inherit; font-size: 12.5px; font-weight: 700; letter-spacing: 0.4px;
+  line-height: 1.35; text-align: center; text-transform: uppercase; cursor: pointer; box-shadow: 0 6px 18px rgba(0, 159, 227, 0.35); flex: none;
+}
+#sidebar .btn-lab-uneq:hover { filter: brightness(1.1); }
+#sidebar .btn-lab-uneq.hidden { display: none; }
+
+/* Dentro / fuera de la sub app */
+#sidebar .nav-subapp, #sidebar #btn-salir-lab-uneq { display: none; }
+body.modo-subapp #sidebar .nav-escuela,
+body.modo-subapp #sidebar .nav-group:has(#btn-exportar-json),
+body.modo-subapp #sidebar #btn-entrar-lab-uneq,
+body.modo-subapp #notif-contenedor { display: none; }
+body.modo-subapp #sidebar .nav-subapp { display: flex; }
+body.modo-subapp #sidebar #btn-salir-lab-uneq:not(.sub-sin-escuela) { display: block; background: transparent; box-shadow: none; }
+body.modo-subapp #sidebar {
+  background: radial-gradient(260px 220px at 100% 0%, rgba(0, 159, 227, 0.35), transparent 70%), linear-gradient(180deg, #07296b 0%, #041745 100%);
+}
+body.modo-subapp #sidebar .nav-subapp .nav-item.is-active { background: linear-gradient(135deg, #009fe3, #1d609c); }
+
+/* Maqueta */
+#view-subapp .sub-cabecera {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; margin-bottom: 20px; padding: 22px 24px; border-radius: 16px; color: #fff;
+  background: radial-gradient(420px 220px at 100% 0%, rgba(0, 159, 227, 0.55), transparent 70%), linear-gradient(135deg, #184696, #07296b);
+}
+#view-subapp .sub-cabecera h2 { margin: 2px 0 4px; color: #fff; font-size: 24px; }
+#view-subapp .sub-cabecera p { margin: 0; color: rgba(255, 255, 255, 0.82); font-size: 14px; }
+#view-subapp .sub-cabecera__marca { font-size: 11px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: #8fd8f7; }
+#view-subapp .sub-pronto { padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.45); font-size: 12px; font-weight: 600; white-space: nowrap; }
+#view-subapp .sub-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin-bottom: 18px; }
+#view-subapp .sub-kpi { border-top: 3px solid #009fe3; }
+#view-subapp .sub-grilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+#view-subapp .sub-grilla--tres { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+#view-subapp .sub-tarjeta { margin: 0; }
+#view-subapp .sub-tarjeta .panel__header { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+#view-subapp .sub-vacio { padding: 22px 14px; border: 1.5px dashed #bcd0ea; border-radius: 12px; color: #55678a; font-size: 13.5px; text-align: center; }
+#view-subapp .sub-tabla__fila { display: grid; grid-template-columns: 2fr 1fr 2fr; gap: 10px; padding: 8px 4px; }
+#view-subapp .sub-tabla__fila--titulo { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #1d609c; border-bottom: 2px solid #dae4f0; margin-bottom: 12px; }
+#view-subapp .sub-tablero { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+#view-subapp .sub-columna { padding: 12px; border-radius: 14px; background: #e9f0f8; border-top: 4px solid #1d609c; }
+#view-subapp .sub-columna__titulo { margin-bottom: 10px; font-weight: 700; color: #184696; font-size: 14px; }
+#view-subapp .sub-columna .sub-vacio { background: #fff; }
+
+/* Los botones del final del menú se leen en blanco (el tema del staff les ponía letra azul sobre fondo azul). */
+body.tema-staff #sidebar .sidebar-acciones-alumno .btn--ghost { color: #fff; }

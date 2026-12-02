@@ -5,6 +5,7 @@
    varios helpers que alumnos.js/ciclos.js usan para pintar la UI.
    ============================================================ */
 
+import { SECCIONES_SUBAPP, aplicarModoSubapp, pintarMaqueta, tituloSubapp } from './subapp-uneq.js';
 import { escaparHtml } from './util-html.js';
 import { iniciarConfigPlegable } from './config-plegable.js';
 import { NOMBRES_ROL, esRolAgendamiento, guardarRolElegido, olvidarRolElegido, irAVistaDeRol } from './roles-cuenta.js';
@@ -331,9 +332,10 @@ export function restaurarSeccionGuardada() {
 export function setNav(section) {
   if (esSubdirectora() && SECCIONES_SOLO_DIRECTOR_PLENO.includes(section)) section = 'dashboard';
   // El Editor de Video solo aparece en el menú de quien tiene acceso (editor-video.js).
-  if (currentRole === 'directorEstrategico' && !['tareas', 'editor-video'].includes(section)) section = 'estrategias';
+  if (currentRole === 'directorEstrategico' && !['tareas', 'editor-video'].includes(section) && !SECCIONES_SUBAPP.includes(section)) section = 'estrategias';
   if (currentRole === 'colaborador' && section !== 'editor-video') section = 'tareas';
   marcarNavActivo(section);
+  aplicarModoSubapp(section);                          // la sub app «Laboratorio UNEQ» tiene su propio menú
   document.body.classList.toggle('vista-ranking', section === 'ranking'); // fondo del espacio solo en el Ranking
   guardarSeccionActiva(section);
   borrarSub('ficha');                                  // salir a otra sección cierra la ficha abierta
@@ -403,7 +405,11 @@ export function setNav(section) {
     document.getElementById('topbar-title').textContent = 'Laboratorio IA';
   } else if (section === 'laboratorio-uneq') {
     showView('view-laboratorio-ia');   // misma pantalla que el Laboratorio IA; laboratorio-uneq.js pone su contenido
-    document.getElementById('topbar-title').textContent = 'Laboratorio UNEQ';
+    document.getElementById('topbar-title').textContent = tituloSubapp(section);
+  } else if (SECCIONES_SUBAPP.includes(section)) {
+    pintarMaqueta(section);
+    showView('view-subapp');
+    document.getElementById('topbar-title').textContent = tituloSubapp(section);
   } else if (section === 'editor-video') {
     showView('view-editor-video');
     document.getElementById('topbar-title').textContent = 'Editor de Video';

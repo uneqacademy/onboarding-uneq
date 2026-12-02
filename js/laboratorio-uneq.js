@@ -13,6 +13,7 @@ import { db, auth } from './firebase-config.js';
 import { ref, get, set } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { escaparHtml } from './util-html.js';
 import { cargarLaboratorioUneq as abrirLaboratorioUneq } from './laboratorio-ia.js';
+import { configurarSubapp } from './subapp-uneq.js';
 
 const esc = escaparHtml;
 
@@ -23,14 +24,14 @@ let puedeAsignar = false;    // ¿puede decidir quién tiene acceso? (Directora 
 
 window.addEventListener('uneq:rol-aplicado', async (e) => {
   const role = e.detail && e.detail.role;
-  const nav = document.querySelector('.nav-item[data-nav="laboratorio-uneq"]');
   acceso = false; puedeAsignar = false;
   if (role === 'director') { acceso = true; puedeAsignar = true; }
   else if ((role === 'coach' || role === 'mentor' || role === 'gestoraContenidos') && auth.currentUser) {
     try { acceso = (await get(ref(db, `laboratorioUneq/acceso/${auth.currentUser.uid}`))).val() === true; } catch (err) { acceso = false; }
   }
-  if (nav) nav.classList.toggle('hidden', !acceso);
+  configurarSubapp({ role, accesoLab: acceso });   // botón «Accede al Laboratorio UNEQ» y menú de la sub app
   // La Gestora de Contenidos solo tiene esta sección: entra directo.
+  const nav = document.querySelector('.nav-item[data-nav="laboratorio-uneq"]');
   if (role === 'gestoraContenidos' && acceso && nav) nav.click();
 });
 
