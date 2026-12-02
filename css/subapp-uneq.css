@@ -93,3 +93,27 @@ body.tema-staff #sidebar .sidebar-acciones-alumno .btn--ghost { color: #fff; }
 }
 #view-subapp .sub-foto__avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 #view-subapp .sub-foto__acciones { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+
+/* Configuración: las 4 etapas del funnel. Cada caja lleva el color de su etapa en el Laboratorio. */
+#view-subapp .sub-funnel__titulo { margin: 0 0 12px; font-size: 16px; color: #184696; }
+#view-subapp .sub-funnel { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; }
+#view-subapp .sub-etapa {
+  --etapa: #3fd9ff; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-height: 140px; min-width: 0; padding: 14px; text-align: left; cursor: pointer;
+  font: inherit; border: 1.5px solid color-mix(in srgb, var(--etapa) 45%, #dae4f0); border-top: 7px solid var(--etapa); border-radius: 16px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--etapa) 13%, #fff), #fff 70%); transition: transform .15s, box-shadow .15s;
+}
+#view-subapp .sub-etapa[data-etapa="conexion"] { --etapa: #2f76ff; }
+#view-subapp .sub-etapa[data-etapa="encuentro"] { --etapa: #b52ad0; }
+#view-subapp .sub-etapa[data-etapa="venta"] { --etapa: #ff5a3c; }
+#view-subapp .sub-etapa:hover { transform: translateY(-3px); box-shadow: 0 10px 24px color-mix(in srgb, var(--etapa) 32%, transparent); }
+#view-subapp .sub-etapa:focus-visible { outline: 3px solid var(--etapa); outline-offset: 2px; }
+#view-subapp .sub-etapa__num { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--etapa); color: #07173f; font-weight: 800; }
+#view-subapp .sub-etapa:not([data-etapa="atraccion"]) .sub-etapa__num { color: #fff; }
+#view-subapp .sub-etapa__nombre { font-family: var(--font-display); font-size: 17px; font-weight: 700; color: #0f2145; overflow-wrap: anywhere; }
+#view-subapp .sub-etapa__abrir { margin-top: auto; font-size: 12.5px; font-weight: 600; color: #55678a; }
+
+/* Página de una etapa */
+#view-subapp .sub-pagina__volver { margin-bottom: 18px; }
+#view-subapp .sub-pagina__titulo { margin: 0 0 18px; font-size: 24px; color: #184696; }
+#view-subapp .sub-pagina__preguntas { min-height: 50vh; border-radius: 16px; background: #fff; border: 1px solid #dae4f0; }
+@media (max-width: 760px) { #view-subapp .sub-funnel { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

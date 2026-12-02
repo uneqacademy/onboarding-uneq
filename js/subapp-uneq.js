@@ -8,11 +8,13 @@
      del Laboratorio UNEQ (laboratorio-uneq.js), y «Editor de Video IA» (editor-video.js).
    - Equipo: la pestaña «Equipo» de Estrategias (estrategias-equipo.js).
    - Checklist: Estrategias (biblioteca y seguimiento, estrategias.js) y, debajo, «Mis tareas» (tareas.js).
-   - Email Marketing (se construirá con Amazon) y Configuración: todavía sin contenido.
+   - Configuración: las 4 etapas del funnel (subapp-funnel.js) y la foto del Asistente Estratégico (subapp-asistente.js).
+   - Email Marketing (se construirá con Amazon): todavía sin contenido.
    Cada módulo decide quién ve su entrada del menú; este archivo solo decide las que son propias de la sub app. */
 
 import { escaparHtml } from './util-html.js';
 import { mostrarFotoAsistente, htmlConfigAsistente, conectarConfigAsistente } from './subapp-asistente.js';
+import { htmlCajasFunnel, conectarCajasFunnel } from './subapp-funnel.js';
 
 export const SECCIONES_SUBAPP = ['sub-dashboard', 'laboratorio-uneq', 'editor-video', 'sub-equipo', 'sub-email', 'estrategias', 'tareas', 'sub-config'];
 
@@ -81,6 +83,7 @@ const PANTALLAS = {
     titulo: 'Configuración',
     html: () => `
       ${cabecera('Configuración', 'Los ajustes propios del Laboratorio UNEQ.')}
+      ${htmlCajasFunnel()}
       ${htmlConfigAsistente()}
       <div class="sub-grilla">
         ${tarjeta('Roles y permisos', 'Qué puede ver y hacer cada rol.')}
@@ -88,7 +91,10 @@ const PANTALLAS = {
         ${tarjeta('Conexiones', 'Redes y herramientas conectadas.')}
         ${tarjeta('Avisos', 'Recordatorios de tareas y publicaciones.')}
       </div>`,
-    conectar: conectarConfigAsistente
+    conectar: (cont) => {
+      conectarConfigAsistente(cont);
+      conectarCajasFunnel(cont, () => pintarMaqueta('sub-config'));
+    }
   }
 };
 
