@@ -39,6 +39,7 @@ import './ranking.js';
 import './contenidos.js';
 import './laboratorio-ia.js';
 import './laboratorio-uneq.js';
+import './editor-video.js';
 import './laboratorio-ia-config.js';
 import './laboratorio-ia-guia.js';
 import './pagos-consolidado.js';

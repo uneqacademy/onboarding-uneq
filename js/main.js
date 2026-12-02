@@ -331,8 +331,9 @@ export function restaurarSeccionGuardada() {
 
 export function setNav(section) {
   if (esSubdirectora() && SECCIONES_SOLO_DIRECTOR_PLENO.includes(section)) section = 'dashboard';
-  if (currentRole === 'directorEstrategico' && section !== 'tareas' && !SECCIONES_SUBAPP.includes(section)) section = 'estrategias';
-  if (currentRole === 'colaborador') section = 'tareas';
+  // El Editor de Video solo aparece en el menú de quien tiene acceso (editor-video.js).
+  if (currentRole === 'directorEstrategico' && !['tareas', 'editor-video'].includes(section) && !SECCIONES_SUBAPP.includes(section)) section = 'estrategias';
+  if (currentRole === 'colaborador' && section !== 'editor-video') section = 'tareas';
   marcarNavActivo(section);
   aplicarModoSubapp(section);                          // la sub app «Laboratorio UNEQ» tiene su propio menú
   document.body.classList.toggle('vista-ranking', section === 'ranking'); // fondo del espacio solo en el Ranking
@@ -409,6 +410,9 @@ export function setNav(section) {
     pintarMaqueta(section);
     showView('view-subapp');
     document.getElementById('topbar-title').textContent = tituloSubapp(section);
+  } else if (section === 'editor-video') {
+    showView('view-editor-video');
+    document.getElementById('topbar-title').textContent = 'Editor de Video';
   } else if (section === 'estrategias') {
     showView('view-estrategias');
     document.getElementById('topbar-title').textContent = 'Estrategias';
