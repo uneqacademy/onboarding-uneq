@@ -1,0 +1,46 @@
+/* Sección Estrategias (Director/a, Sub-directora y Director Estratégico). */
+#view-estrategias .est-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+#view-estrategias .est-cabecera p { margin: 0; }
+#view-estrategias .panel { margin-bottom: 16px; }
+#view-estrategias .panel__body > .field { margin-bottom: 14px; }
+#view-estrategias h4 { margin: 18px 0 8px; font-size: 14px; }
+#view-estrategias .est-filtros { margin-bottom: 8px; }
+#view-estrategias .est-check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; margin-bottom: 12px; }
+#view-estrategias .est-etapas { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+#view-estrategias .est-linea { border: 1px solid var(--color-border); border-radius: 10px; padding: 14px; margin-bottom: 10px; background: var(--color-surface-alt); }
+#view-estrategias .est-linea .field-grid { margin-bottom: 12px; }
+#view-estrategias .est-linea textarea { min-height: 56px; }
+#view-estrategias .est-linea .field { margin-bottom: 0; }
+#view-estrategias .est-linea > .field { margin-bottom: 10px; }
+#view-estrategias .est-mini { font-size: 12px; padding: 4px 10px; }
+#view-estrategias .est-acciones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+#view-estrategias .est-previas { max-width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--color-border); border-radius: 8px; background: #fff; color: var(--color-ink); font: inherit; font-size: 13px; }
+#view-estrategias .est-desc { margin: 6px 0 10px; white-space: pre-line; }
+#view-estrategias .est-det { border-top: 1px solid var(--color-border); padding: 8px 0; }
+#view-estrategias .est-det summary { cursor: pointer; }
+#view-estrategias .est-det ul { margin: 0; padding-left: 18px; }
+#view-estrategias .est-det li { margin-bottom: 4px; }
+#view-estrategias .est-autor { font-size: 12px; margin: 10px 0 0; }
+#view-estrategias .est-vacio { padding: 24px 0; }
+#view-estrategias .est-error { color: var(--color-danger); margin: 8px 0; }
+
+/* Pestañas, equipo de trabajo y tareas */
+#view-estrategias .est-pestanas { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+#view-estrategias .est-persona { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+#view-tareas .panel, #view-estrategias .tar-item { margin-bottom: 10px; }
+#view-tareas .est-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+#view-tareas .est-acciones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+#view-tareas .est-desc { margin: 0 0 12px; white-space: pre-line; overflow-wrap: anywhere; }
+#view-tareas .est-vacio { padding: 24px 0; }
+#view-tareas .field { margin: 10px 0 0; }
+#view-estrategias .tar-item .field { margin-bottom: 10px; }
+.tar-item > summary, .tar-nueva > summary { cursor: pointer; padding: 14px 20px; line-height: 1.8; overflow-wrap: anywhere; }
+.tar-item > .panel__body, .tar-nueva > .panel__body { border-top: 1px solid var(--color-border); }
+.tar-paso { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; }
+.tar-aviso { margin-top: 12px; padding: 12px; background: var(--color-surface-alt); border-radius: 10px; font-size: 13px; overflow-wrap: anywhere; }
+.tar-resumen { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; }
+.tar-barra { margin: 0 0 10px; }
+.tar-estado--aprobado { background: #DCF5E6; color: #1C7A45; }
+.tar-estado--revision { background: #E6E0FA; color: #4B35A8; }
+.tar-estado--proceso { background: var(--color-accent-soft); color: var(--color-primary); }
+.tar-estado--correcciones { background: var(--color-warning-soft); color: var(--color-warning); }

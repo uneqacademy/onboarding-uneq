@@ -87,7 +87,6 @@ export function applyRole(role, nombre, rolesDisponibles) {
   // Laboratorio UNEQ: lo ve el Director/a y quien ella asigne (se comprueba en laboratorio-uneq.js al recibir este aviso).
   const navLaboratorioUneq = document.querySelector('.nav-item[data-nav="laboratorio-uneq"]');
   if (navLaboratorioUneq) navLaboratorioUneq.classList.add('hidden');
-  window.dispatchEvent(new CustomEvent('uneq:rol-aplicado', { detail: { role } }));
 
   const navMentoriasMentor = document.querySelector('.nav-item[data-nav="mentorias-mentor"]');
   if (navMentoriasMentor) navMentoriasMentor.classList.toggle('hidden', role !== 'mentor');
@@ -101,10 +100,27 @@ export function applyRole(role, nombre, rolesDisponibles) {
   const tabPago = document.querySelector('.tab[data-tab="pago"]');
   if (tabPago) tabPago.classList.toggle('hidden', role !== 'director');
 
+  // Estrategias: Director/a, Sub-directora y Director Estratégico.
+  const navEstrategias = document.querySelector('.nav-item[data-nav="estrategias"]');
+  if (navEstrategias) navEstrategias.classList.toggle('hidden', !['director', 'directorEstrategico'].includes(role));
+
+  // Cuenta que solo es del equipo de trabajo: solo Tareas (tareas.js muestra ese menú también a otros roles).
+  if (role === 'colaborador') {
+    document.querySelectorAll('.nav-item[data-nav]').forEach(item => { if (item.dataset.nav !== 'tareas') item.classList.add('hidden'); });
+  }
+
+  // Director Estratégico: solo ve Estrategias.
+  if (role === 'directorEstrategico') {
+    document.querySelectorAll('.nav-item[data-nav]').forEach(item => { if (item.dataset.nav !== 'estrategias') item.classList.add('hidden'); });
+  }
+
   // Gestora de Contenidos: solo ve el Laboratorio UNEQ (laboratorio-uneq.js lo muestra si tiene acceso y la lleva allí).
   if (role === 'gestoraContenidos') {
     document.querySelectorAll('.nav-item[data-nav]').forEach(item => { if (item.dataset.nav !== 'laboratorio-uneq') item.classList.add('hidden'); });
   }
+
+  // Se avisa al final, con el menú ya armado: cada módulo muestra lo suyo (Laboratorio UNEQ, Tareas).
+  window.dispatchEvent(new CustomEvent('uneq:rol-aplicado', { detail: { role } }));
 
   document.getElementById('sidebar-user-info').innerHTML =
     `Sesión: <strong style="color:#fff;">${escaparHtml(nombre)}</strong><br>Rol: ${(role === 'director' && esSubdirectora()) ? 'Sub-directora' : (NOMBRES_ROL[role] || role)}`;
@@ -119,7 +135,9 @@ export function applyRole(role, nombre, rolesDisponibles) {
   if (vistaPausa) vistaPausa.classList.add('hidden');
   document.getElementById('app-shell').classList.remove('hidden');
 
-  setNav('dashboard');
+  const inicio = role === 'directorEstrategico' ? 'estrategias' : role === 'colaborador' ? 'tareas' : 'dashboard';
+  setNav(inicio);
+  if (inicio === 'estrategias') window.dispatchEvent(new CustomEvent('uneq:abrir-estrategias'));
 }
 
 // Alumno con el programa congelado: pantalla de pausa en vez de la app (no ve ningún contenido).
@@ -326,6 +344,8 @@ export function restaurarSeccionGuardada() {
 
 export function setNav(section) {
   if (esSubdirectora() && SECCIONES_SOLO_DIRECTOR_PLENO.includes(section)) section = 'dashboard';
+  if (currentRole === 'directorEstrategico' && section !== 'tareas') section = 'estrategias';
+  if (currentRole === 'colaborador') section = 'tareas';
   marcarNavActivo(section);
   document.body.classList.toggle('vista-ranking', section === 'ranking'); // fondo del espacio solo en el Ranking
   guardarSeccionActiva(section);
@@ -397,6 +417,12 @@ export function setNav(section) {
   } else if (section === 'laboratorio-uneq') {
     showView('view-laboratorio-ia');   // misma pantalla que el Laboratorio IA; laboratorio-uneq.js pone su contenido
     document.getElementById('topbar-title').textContent = 'Laboratorio UNEQ';
+  } else if (section === 'estrategias') {
+    showView('view-estrategias');
+    document.getElementById('topbar-title').textContent = 'Estrategias';
+  } else if (section === 'tareas') {
+    showView('view-tareas');
+    document.getElementById('topbar-title').textContent = 'Tareas';
   } else if (section === 'ranking') {
     showView('view-ranking');
     document.getElementById('topbar-title').textContent = 'Ranking';

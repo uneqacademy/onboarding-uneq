@@ -8,6 +8,7 @@ import { db, auth, firebaseConfig, app } from './firebase-config.js';
 import { solicitarRecuperacion } from './recuperar-clave.js';
 import { escaparHtml } from './util-html.js';
 import { getCurrentRole, esSubdirectora } from './main.js';
+import { NOMBRES_ROL } from './roles-cuenta.js';
 import { ref, get, set, update } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signOut as signOutSecundaria, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
@@ -39,7 +40,7 @@ async function pintar() {
         ${subs.length ? subs.map(([uid, u]) => `
           <div class="flex-between" style="padding:8px 0; border-bottom:1px solid #EEF0F4; gap:8px; flex-wrap:wrap;">
             <div><strong>${escaparHtml(u.nombre || '—')}</strong> <span class="text-soft">· ${escaparHtml(u.email || '')}</span>
-              ${Object.keys(u.roles).filter(r => r !== 'subdirectora' && u.roles[r]).map(r => `<span class="badge" style="margin-left:6px;">${escaparHtml({ coach: 'Copiloto', mentor: 'Mentor/a', director: 'Director/a' }[r] || r)}</span>`).join('')}
+              ${Object.keys(u.roles).filter(r => r !== 'subdirectora' && u.roles[r]).map(r => `<span class="badge" style="margin-left:6px;">${escaparHtml(NOMBRES_ROL[r] || r)}</span>`).join('')}
               ${u.activo === false ? '<span class="badge" style="margin-left:6px;">Desactivada</span>' : ''}</div>
             <div style="display:flex; gap:6px;">
               <button class="btn btn--ghost subdir-reset" data-email="${escaparHtml(u.email || '')}" style="font-size:12px; padding:4px 10px;">Enviar correo de contraseña</button>

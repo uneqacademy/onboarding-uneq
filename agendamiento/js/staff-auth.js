@@ -14,7 +14,7 @@
 import { auth, db } from './firebase-config.js';
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
 import { ref, get } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
-import { NOMBRES_ROL, rolesDePerfil, leerStaffAgendamiento, rolesElegibles, guardarRolElegido, irAVistaDeRol } from '../../js/roles-cuenta.js';
+import { NOMBRES_ROL, rolesDePerfil, leerStaffAgendamiento, rolesElegibles, guardarRolElegido, irAVistaDeRol, leerEsDelEquipoDeTareas } from '../../js/roles-cuenta.js';
 
 const IR_AL_LOGIN = '/';
 
@@ -39,7 +39,11 @@ export function iniciarSesionStaff(rolEsperado, onListo) {
     const nombreEl = document.querySelector('.adm-sidebar-footer strong');
     if (nombreEl) nombreEl.textContent = datos.nombre;
     const perfil = perfilSnap && perfilSnap.exists() ? perfilSnap.val() : null;
-    agregarAccionesSesion(rolesElegibles(rolesDePerfil(perfil), datos), rolEsperado);
+    const rolesApp = rolesDePerfil(perfil);
+    const conTareas = await leerEsDelEquipoDeTareas(db, usuario.email);
+    if (conTareas && !rolesApp.includes('colaborador')) rolesApp.push('colaborador');
+    agregarAccionesSesion(rolesElegibles(rolesApp, datos), rolEsperado);
+    if (conTareas) agregarPestanaTareas();
     onListo(usuario.uid, datos);
   });
 }
@@ -90,6 +94,19 @@ function agregarPestanaCambiarRol(roles, rolActual) {
     if (lateral) lateral.classList.remove('is-abierta');
     if (fondo) fondo.classList.remove('is-visible');
   });
+}
+
+// Menú "Tareas": abre el checklist propio (vive en la app principal).
+function agregarPestanaTareas() {
+  const nav = document.querySelector('.adm-nav');
+  if (!nav || nav.querySelector('[data-seccion="tareas"]')) return;
+  const boton = document.createElement('button');
+  boton.type = 'button';
+  boton.className = 'adm-nav-item';
+  boton.dataset.seccion = 'tareas';
+  boton.textContent = '✅ Tareas';
+  boton.addEventListener('click', () => irAVistaDeRol('colaborador'));
+  nav.appendChild(boton);
 }
 
 // Pie del menú: cerrar sesión.
