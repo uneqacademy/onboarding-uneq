@@ -12,6 +12,7 @@
    Cada módulo decide quién ve su entrada del menú; este archivo solo decide las que son propias de la sub app. */
 
 import { escaparHtml } from './util-html.js';
+import { mostrarFotoAsistente, htmlConfigAsistente, conectarConfigAsistente } from './subapp-asistente.js';
 
 export const SECCIONES_SUBAPP = ['sub-dashboard', 'laboratorio-uneq', 'editor-video', 'sub-equipo', 'sub-email', 'estrategias', 'tareas', 'sub-config'];
 
@@ -38,7 +39,7 @@ function htmlAsistente(nombre) {
   return `
     <div class="sub-asistente">
       <div class="dash-hero">
-        <div class="dash-hero__avatar" aria-hidden="true">✨</div>
+        <div class="dash-hero__avatar" id="sub-asistente-avatar" aria-hidden="true">✨</div>
         <div class="sub-asistente__rol">Asistente Estratégico</div>
         <h1 class="dash-hero__titulo">Hola${quien ? ` ${esc(quien)}` : ''}, dime qué estrategia diseñaremos hoy</h1>
         <div class="sub-asistente__mensajes" id="sub-asistente-mensajes" aria-live="polite"></div>
@@ -52,6 +53,7 @@ function htmlAsistente(nombre) {
 
 // Todavía no hay IA detrás: se muestra lo escrito y un aviso. Nada se envía ni se guarda.
 function conectarAsistente(cont) {
+  mostrarFotoAsistente(cont.querySelector('#sub-asistente-avatar'));
   const form = cont.querySelector('#sub-asistente-form');
   if (!form) return;
   form.addEventListener('submit', (ev) => {
@@ -79,12 +81,14 @@ const PANTALLAS = {
     titulo: 'Configuración',
     html: () => `
       ${cabecera('Configuración', 'Los ajustes propios del Laboratorio UNEQ.')}
+      ${htmlConfigAsistente()}
       <div class="sub-grilla">
         ${tarjeta('Roles y permisos', 'Qué puede ver y hacer cada rol.')}
         ${tarjeta('Marca UNEQ', 'Voz, colores y materiales de la marca.')}
         ${tarjeta('Conexiones', 'Redes y herramientas conectadas.')}
         ${tarjeta('Avisos', 'Recordatorios de tareas y publicaciones.')}
-      </div>`
+      </div>`,
+    conectar: conectarConfigAsistente
   }
 };
 
