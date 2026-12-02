@@ -152,3 +152,31 @@ body.tema-staff #sidebar .sidebar-acciones-alumno .btn--ghost { color: #fff; }
   #view-subapp .fi-tarea input[data-campo="tarea"], #view-subapp .fi-tarea input[data-campo="cargo"] { grid-column: 1 / -1; }
   #view-subapp .fi-tarea--titulo { display: none; }
 }
+
+/* Conversación del Asistente Estratégico */
+#view-subapp .sub-asistente { padding-top: 2vh; }
+#view-subapp .sub-asistente__mensajes { max-height: 52vh; padding: 2px; }
+#view-subapp .sub-asistente .dash-composer { margin: 16px auto 0; }
+#view-subapp .sub-asistente .dash-composer input:disabled { cursor: default; }
+#view-subapp .sub-msg { white-space: normal; flex: none; }
+#view-subapp .sub-msg--yo { white-space: pre-wrap; }
+#view-subapp .sub-msg p { margin: 6px 0; }
+#view-subapp .sub-msg blockquote { margin: 8px 0 0; padding: 8px 12px; border-left: 4px solid #009fe3; border-radius: 0 8px 8px 0; background: #f1f6fb; white-space: pre-wrap; }
+#view-subapp .sub-msg ol { margin: 8px 0; padding-left: 20px; }
+#view-subapp .sub-msg li { margin-bottom: 6px; white-space: pre-wrap; }
+#view-subapp .sub-msg__acciones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+#view-subapp .sub-msg__acciones .btn { font-size: 13px; text-align: left; }
+#view-subapp .sub-msg button:disabled { opacity: 0.5; cursor: default; }
+#view-subapp .sub-msg__fecha { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 4px; }
+#view-subapp .sub-msg__fecha input { padding: 8px 10px; border: 1px solid #bcd0ea; border-radius: 9px; font: inherit; }
+#view-subapp .sub-msg__fecha--falta input { border-color: #c0392b; }
+#view-subapp .sub-msg__aviso { color: #8a5300; font-weight: 600; }
+#view-subapp .sub-resumen { margin: 10px 0 0; }
+#view-subapp .sub-resumen > div { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; padding: 9px 0; border-top: 1px solid #dae4f0; }
+#view-subapp .sub-resumen dt { font-size: 11.5px; font-weight: 700; text-transform: uppercase; color: #1d609c; }
+#view-subapp .sub-resumen dd { grid-column: 1; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+#view-subapp .sub-resumen button { grid-column: 2; grid-row: 1 / span 2; padding: 4px 10px; font-size: 12px; }
+#view-subapp .sub-activas { margin-top: 28px; text-align: left; }
+#view-subapp .sub-activas h3 { margin: 0 0 10px; font-size: 15px; color: #184696; }
+#view-subapp .sub-activas details { margin-bottom: 8px; padding: 11px 15px; border-radius: 12px; background: #fff; border: 1px solid #dae4f0; }
+#view-subapp .sub-activas summary { cursor: pointer; font-weight: 700; color: #0f2145; }
