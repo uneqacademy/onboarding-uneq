@@ -439,94 +439,93 @@ async function abrirEstrategiaOpen() {
   }
 }
 
-/* --- Estrategia de UNEQ (solo Laboratorio UNEQ): una sola, compartida por el equipo, que condiciona Encuentro y/o Venta --- */
+/* --- Estrategias activas (solo Laboratorio UNEQ): las confirma el Asistente Estratégico; aquí se elige para cuál crear --- */
 
-const NOMBRE_ETAPA_ESTRATEGIA = { encuentro: 'Encuentro', venta: 'Venta' };
-const textoPrecioUneq = (u) => (u.precio ? `${u.precio} ${u.moneda || 'USD'}` : '');
+const CLAVE_ELEGIDA = 'uneq.lab.estrategia';
+const activasUneq = () => datos.activasUneq || [];
 
-function resumenEstrategiaUneq(u, etapaId) {
-  const condiciona = u.etapas.includes(etapaId);
+// Queda seleccionada la última confirmada; si la persona elige otra, se recuerda hasta que se confirme una más nueva.
+function activaElegida() {
+  const lista = activasUneq();
+  if (!lista.length) return null;
+  let guardada = {};
+  try { guardada = JSON.parse(localStorage.getItem(CLAVE_ELEGIDA) || '{}') || {}; } catch (err) { guardada = {}; }
+  const ultima = lista[0];   // vienen de la más nueva a la más antigua
+  return (guardada.hasta >= ultima.confirmadaEn && lista.find(e => e.id === guardada.id)) || ultima;
+}
+function elegirActiva(id) {
+  try { localStorage.setItem(CLAVE_ELEGIDA, JSON.stringify({ id, hasta: (activasUneq()[0] || {}).confirmadaEn || 0 })); } catch (err) { /* sin almacenamiento: vale la última */ }
+}
+
+function valorActiva(r) {
+  const v = String(r.valor || '');
+  if (r.tipo !== 'fecha' && r.tipo !== 'fechahora') return v;
+  const [f, h] = v.split('T');
+  return `${f.split('-').reverse().join('-')}${h ? ` a las ${h} hrs` : ''}`;
+}
+
+function resumenActiva(e) {
+  const de = (clave) => e.respuestas.find(r => r.clave === clave);
+  const filas = [['Producto', de('producto')], ['Modalidad', de('modalidad')], ['Webinar', de('fechaWebinar')], ['Primera clase', de('fechaClases__1')], ['Captación orgánica', de('captacionOrganica')], ['Captación pagada', de('captacionPagada')]];
+  const lista = activasUneq();
   return `
     <div class="lab-estrategia__resumen">
-      <div><strong>Estrategia de UNEQ:</strong> ${esc(u.nombre)}</div>
-      ${u.eventoNombre ? `<div><strong>Evento:</strong> ${esc(u.eventoNombre)} · <strong>Precio:</strong> ${esc(textoPrecioUneq(u))}</div>` : ''}
-      ${condiciona ? '' : `<div class="text-soft">Esta estrategia solo condiciona ${u.etapas.map(x => NOMBRE_ETAPA_ESTRATEGIA[x]).join(' y ')}: aquí los contenidos son libres.</div>`}
+      ${lista.length > 1
+        ? `<label class="luneq-activa"><strong>Estrategia:</strong> <select data-activa-uneq aria-label="Estrategia para la que se crea contenido">${lista.map(x => `<option value="${esc(x.id)}"${x.id === e.id ? ' selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></label>`
+        : `<div><strong>Estrategia:</strong> ${esc(e.nombre)}</div>`}
+      ${filas.filter(([, r]) => r && r.valor).map(([n, r]) => `<div><strong>${n}:</strong> ${esc(valorActiva(r))}</div>`).join('')}
     </div>`;
 }
 
-function abrirEstrategiaUneq() {
+function abrirRespuestasUneq() {
   const cont = document.getElementById('lab-estrategia');
-  if (!cont) return;
-  if (!alternarPanel('est-uneq')) return;
-  const cat = datos.estrategiasUneq || { lista: [], eventos: [], monedas: [] };
-  const u = datos.estrategiaUneq || null;
-  const memoria = (u && u.preciosEventos) || {};
-  const monedaInicial = (u && u.moneda) || 'USD';
-  const monedaEnLista = cat.monedas.includes(monedaInicial);
+  const e = activaElegida();
+  if (!cont || !e) return;
+  if (!alternarPanel('resp-uneq')) return;
+  const noEditable = (r) => r.bloqueada || r.clave === 'cantidadClases';
+  const campo = (r) => {
+    const attr = `data-resp="${esc(r.clave)}"${noEditable(r) ? ' disabled' : ''}`;
+    if (r.tipo === 'fecha') return `<input type="date" ${attr} value="${esc(r.valor)}">`;
+    if (r.tipo === 'fechahora') return `<input type="datetime-local" ${attr} value="${esc(r.valor)}">`;
+    if (r.tipo === 'texto') return `<textarea rows="3" maxlength="2500" ${attr}>${esc(r.valor)}</textarea>`;
+    return `<input type="text" maxlength="200" ${attr} value="${esc(r.valor)}">`;
+  };
   cont.innerHTML = `
     <div class="lab-estrategia" id="lab-estrategia-panel">
-      <h4>Estrategia de UNEQ</h4>
-      <p class="text-soft">Condiciona los contenidos de Encuentro y de Venta de @somosuneq. Queda guardada para todo el equipo hasta que alguien la cambie.</p>
-      <fieldset class="lab-estrategia__campo"><legend>¿Qué estrategia vamos a trabajar?</legend>
-        ${cat.lista.map(e => `<label class="lab-estrategia__opcion"><input type="radio" name="lab-uneq-estr" value="${esc(e.id)}" ${u && u.id === e.id ? 'checked' : ''}> <span><strong>${esc(e.nombre)}</strong> <span class="text-soft">· ${e.etapas.length === 2 ? 'condiciona Encuentro y Venta' : 'condiciona solo Venta'}</span></span></label>`).join('')}
-      </fieldset>
-      <div id="lab-uneq-evento" class="hidden">
-        <label class="lab-estrategia__campo"><span>¿Qué evento online?</span>
-          <select id="lab-uneq-evento-sel">${cat.eventos.map(ev => `<option value="${esc(ev.id)}" ${u && u.evento === ev.id ? 'selected' : ''}>${esc(ev.nombre)}</option>`).join('')}</select></label>
-        <label class="lab-estrategia__campo"><span>Precio</span>
-          <input type="text" id="lab-uneq-precio" inputmode="decimal" maxlength="20" value="${esc(u ? u.precio : '')}" placeholder="Ej: 97"></label>
-        <label class="lab-estrategia__campo"><span>Moneda</span>
-          <select id="lab-uneq-moneda">${cat.monedas.map(m => `<option value="${esc(m)}" ${monedaEnLista && m === monedaInicial ? 'selected' : ''}>${esc(m)}</option>`).join('')}<option value="OTRA" ${monedaEnLista ? '' : 'selected'}>Otra…</option></select>
-          <input type="text" id="lab-uneq-moneda-otra" class="${monedaEnLista ? 'hidden' : ''}" maxlength="3" value="${monedaEnLista ? '' : esc(monedaInicial)}" placeholder="Código de 3 letras, ej: GBP">
-          <small class="text-soft">Cada evento recuerda el último precio que guardaste.</small></label>
-      </div>
-      <p class="lab-error hidden" id="lab-uneq-error"></p>
+      <h4>${esc(e.nombre)}</h4>
+      <p class="text-soft">Puedes corregir las respuestas. La estrategia, la modalidad y la cantidad de clases quedaron fijas al confirmarla. Cambiar una fecha aquí no mueve las tareas del Checklist.</p>
+      ${e.respuestas.map(r => `<label class="lab-estrategia__campo"><span>${esc(r.pregunta)}${noEditable(r) ? ' · fija' : ''}</span>${campo(r)}</label>`).join('')}
+      <p class="lab-error hidden" id="lab-resp-error"></p>
       <div class="lab-acciones-pieza">
-        <button type="button" class="btn btn--primary" id="lab-uneq-guardar">Guardar estrategia</button>
-        <button type="button" class="btn btn--ghost" id="lab-uneq-cancelar">Cancelar</button>
+        <button type="button" class="btn btn--primary" id="lab-resp-guardar">Guardar cambios</button>
+        <button type="button" class="btn btn--ghost" id="lab-resp-cancelar">Cerrar</button>
       </div>
     </div>`;
   cont.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   const q = (id) => document.getElementById(id);
-  const idElegido = () => (cont.querySelector('input[name="lab-uneq-estr"]:checked') || {}).value || '';
-  const defElegida = () => cat.lista.find(e => e.id === idElegido());
-  const mostrarEvento = () => { const d = defElegida(); q('lab-uneq-evento').classList.toggle('hidden', !(d && d.conEvento)); };
-  const aplicarMemoria = () => {
-    const m = memoria[q('lab-uneq-evento-sel').value];
-    if (!m) return;
-    q('lab-uneq-precio').value = m.precio;
-    const enLista = cat.monedas.includes(m.moneda);
-    q('lab-uneq-moneda').value = enLista ? m.moneda : 'OTRA';
-    q('lab-uneq-moneda-otra').value = enLista ? '' : m.moneda;
-    q('lab-uneq-moneda-otra').classList.toggle('hidden', enLista);
-  };
-  cont.querySelectorAll('input[name="lab-uneq-estr"]').forEach(r => r.addEventListener('change', mostrarEvento));
-  q('lab-uneq-evento-sel').addEventListener('change', aplicarMemoria);
-  q('lab-uneq-moneda').addEventListener('change', () => q('lab-uneq-moneda-otra').classList.toggle('hidden', q('lab-uneq-moneda').value !== 'OTRA'));
-  if (!(u && u.evento)) aplicarMemoria();   // primera vez: si el evento ya tiene un precio guardado, se muestra
-  mostrarEvento();
-  q('lab-uneq-cancelar').addEventListener('click', cerrarPaneles);
-  q('lab-uneq-guardar').addEventListener('click', async () => {
-    const err = q('lab-uneq-error');
+  q('lab-resp-cancelar').addEventListener('click', cerrarPaneles);
+  q('lab-resp-guardar').addEventListener('click', async () => {
+    const err = q('lab-resp-error');
     err.classList.add('hidden');
-    const def = defElegida();
-    if (!def) { err.textContent = 'Elige una estrategia.'; err.classList.remove('hidden'); return; }
-    const datosEvento = def.conEvento
-      ? { evento: q('lab-uneq-evento-sel').value, precio: q('lab-uneq-precio').value, moneda: q('lab-uneq-moneda').value === 'OTRA' ? q('lab-uneq-moneda-otra').value : q('lab-uneq-moneda').value }
-      : {};
-    const btn = q('lab-uneq-guardar');
+    const cambios = {};
+    cont.querySelectorAll('[data-resp]:not(:disabled)').forEach(c => {
+      const r = e.respuestas.find(x => x.clave === c.dataset.resp);
+      if (c.value.trim() !== String(r.valor).trim()) cambios[c.dataset.resp] = c.value.trim();
+    });
+    if (!Object.keys(cambios).length) { cerrarPaneles(); return; }
+    const btn = q('lab-resp-guardar');
     btn.disabled = true;
     btn.textContent = 'Guardando…';
     try {
-      const r = await estrategiaServidor(conFase({ etapa: 'uneq', accion: 'guardar', id: def.id, ...datosEvento }));
-      datos.estrategiaUneq = r.data.estrategia;
+      const r = await estrategiaServidor(conFase({ etapa: 'uneq', accion: 'editar', id: e.id, respuestas: cambios }));
+      datos.activasUneq = r.data.activas;
       cerrarPaneles();
       pintarAlumno();
     } catch (ex) {
-      err.textContent = mensajeError(ex, 'No se pudo guardar la estrategia. Intenta de nuevo.');
+      err.textContent = mensajeError(ex, 'No se pudieron guardar los cambios. Intenta de nuevo.');
       err.classList.remove('hidden');
       btn.disabled = false;
-      btn.textContent = 'Guardar estrategia';
+      btn.textContent = 'Guardar cambios';
     }
   });
 }
@@ -537,10 +536,10 @@ function botonesEtapa(id, e) {
   const etapaFlujo = id === 'venta' ? 'venta' : 'encuentro';
   const hayFlujos = (datos.flujos || []).some(f => f.etapa === etapaFlujo);
   const btnFlujo = hayFlujos ? `<button type="button" class="btn btn--ghost" data-flujo="${etapaFlujo}">Flujo de mensajes para tu grupo</button>` : '';
-  if (modoUneq && (id === 'encuentro' || id === 'venta')) {   // Laboratorio UNEQ: la estrategia de UNEQ condiciona Encuentro y/o Venta
-    const u = datos.estrategiaUneq;
-    if (!u) return `<div class="lab-etapa__acciones"><p class="lab-etapa__estado">Primero elige la estrategia de UNEQ.</p><button type="button" class="btn btn--primary" data-estrategia-uneq>Elegir estrategia</button></div>`;
-    return `${resumenEstrategiaUneq(u, id)}<div class="lab-etapa__acciones"><button type="button" class="btn btn--ghost" data-estrategia-uneq>Cambiar estrategia</button>${btnFlujo}<button type="button" class="btn btn--ghost" data-formatos-libres="${id}">Elegir formatos y cantidad</button><button type="button" class="btn btn--primary" data-generar="${id}">Generar contenidos</button></div>`;
+  if (modoUneq && (id === 'encuentro' || id === 'venta')) {   // Laboratorio UNEQ: se crea para una estrategia activa
+    const u = activaElegida();
+    if (!u) return `<div class="lab-etapa__acciones"><p class="lab-etapa__estado">Primero diseña una estrategia con el Asistente Estratégico.</p><button type="button" class="btn btn--primary" data-ir-asistente>Ir al Dashboard</button></div>`;
+    return `${resumenActiva(u)}<div class="lab-etapa__acciones"><button type="button" class="btn btn--ghost" data-respuestas-uneq>Ver / editar respuestas</button>${btnFlujo}<button type="button" class="btn btn--ghost" data-formatos-libres="${id}">Elegir formatos y cantidad</button><button type="button" class="btn btn--primary" data-generar="${id}">Generar contenidos</button></div>`;
   }
   if (datos.programa === 'open' && id === 'encuentro') {   // Encuentro en OPEN: la comunidad gratuita de WhatsApp
     const o = datos.estrategiaOpen;
@@ -1309,7 +1308,9 @@ async function generarEtapa(etapaId, btn, extra) {
   resultado.innerHTML = '<div class="lab-cargando"><span class="lab-spinner"></span> Creando tus contenidos con tu voz y tu Cliente Soñado… (puede tardar hasta un minuto)</div>';
   resultado.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   try {
-    const r = await generarContenidos(conFase({ etapa: etapaId, emojis: nivelEmojisActual(), emojisFavoritos: emojisFavoritosActual(), ...(extra || {}) }));
+    // UNEQ: Encuentro y Venta se crean para la estrategia activa seleccionada.
+    const activa = modoUneq && (etapaId === 'encuentro' || etapaId === 'venta') ? activaElegida() : null;
+    const r = await generarContenidos(conFase({ etapa: etapaId, emojis: nivelEmojisActual(), emojisFavoritos: emojisFavoritosActual(), ...(activa ? { estrategiaId: activa.id } : {}), ...(extra || {}) }));
     const g = r.data;
     cerrarPaneles();   // el panel desde el que se generó se minimiza; queda solo el resultado
     datos.usosHoy += 1;
@@ -1349,7 +1350,9 @@ function conectarAlumno(el) {
   el.querySelectorAll('[data-generar]').forEach(b => b.addEventListener('click', () => generarEtapa(b.dataset.generar, b)));
   el.querySelectorAll('[data-formatos-libres]').forEach(b => b.addEventListener('click', () => abrirFormatosLibres(b.dataset.formatosLibres)));
   el.querySelectorAll('[data-estrategia]').forEach(b => b.addEventListener('click', () => abrirEstrategia()));
-  el.querySelectorAll('[data-estrategia-uneq]').forEach(b => b.addEventListener('click', () => abrirEstrategiaUneq()));
+  el.querySelectorAll('[data-respuestas-uneq]').forEach(b => b.addEventListener('click', () => abrirRespuestasUneq()));
+  el.querySelectorAll('[data-activa-uneq]').forEach(s => s.addEventListener('change', () => { elegirActiva(s.value); pintarAlumno(); }));
+  el.querySelectorAll('[data-ir-asistente]').forEach(b => b.addEventListener('click', () => document.querySelector('#sidebar .nav-item[data-nav="sub-dashboard"]')?.click()));
   el.querySelectorAll('[data-pagado]').forEach(b => b.addEventListener('click', () => abrirPagado()));
   el.querySelectorAll('[data-organico]').forEach(b => b.addEventListener('click', () => abrirOrganico('encuentro')));
   el.querySelectorAll('[data-flujo]').forEach(b => b.addEventListener('click', () => iniciarFlujo(b.dataset.flujo, b)));
@@ -1495,7 +1498,8 @@ export async function cargarLaboratorioUneq() {
   alumnoIdActual = 'uneq';                 // historial, fichas y estrategias de la marca viven bajo este id
   usarCuentaInstagram('uneq');             // todo el equipo publica en la cuenta compartida
   const titulo = document.getElementById('lab-titulo'); if (titulo) titulo.textContent = 'Laboratorio UNEQ';
-  cargarPanelInstagram({ cuenta: 'uneq' });
+  // En el Laboratorio UNEQ la cuenta de Instagram se conecta en la Configuración de la sub app: aquí no se muestra el panel.
+  const panelIg = document.getElementById('lab-instagram'); if (panelIg) { panelIg.classList.add('hidden'); panelIg.innerHTML = ''; }
   const el = rootEl();
   if (!el) return;
   el.classList.remove('hidden');

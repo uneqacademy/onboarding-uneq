@@ -48,7 +48,6 @@ export function htmlAsistente(nombre) {
         <input type="text" id="sub-asistente-input" placeholder="Escribe aquí…" aria-label="Escribe al Asistente Estratégico" maxlength="2000" disabled>
         <button type="submit" class="dash-composer__enviar" aria-label="Enviar" disabled>${FLECHA}</button>
       </form>
-      <div class="sub-activas" id="sub-asistente-activas"></div>
     </div>`;
 }
 
@@ -87,6 +86,12 @@ export function textoValor(p, valor) {
 
 const tituloPaso = (paso) => (paso.clave === 'estrategia' ? 'Estrategia' : `${paso.p.titulo}${paso.clase ? ` · Clase ${paso.clase}` : ''}`);
 
+// La pregunta tal como la dice el asistente (si no tiene frase propia, su título).
+export function fraseDe(paso, resp) {
+  const base = String(paso.p.frase || '').trim() || `${paso.p.titulo}${paso.clase ? ' (clase {clase})' : ''}`;
+  return base.split('{estrategia}').join(resp.estrategia || '').split('{clase}').join(paso.clase || '');
+}
+
 // Fecha desde la que se cuentan los plazos del checklist.
 export function fechaBase(estrategiaId, resp, hoy) {
   const f = { sdv: resp.fechaWebinar, lzmto: resp.fechaClases__1 || resp.fechaClases, vpc: resp.captacionOrganica, comunidad: hoy }[estrategiaId];
@@ -108,12 +113,13 @@ export function responsableDe(cargo, miembros) {
 /* ---------------- Conversación ---------------- */
 
 export function conectarAsistente(cont) {
-  mostrarFotoAsistente(cont.querySelector('#sub-asistente-avatar'));
+  const caratula = cont.querySelector('#sub-asistente-avatar');
+  const ponerCaras = () => cont.querySelectorAll('.sub-av').forEach((a) => { a.innerHTML = caratula.innerHTML; });
+  mostrarFotoAsistente(caratula).then(ponerCaras);
   const lista = cont.querySelector('#sub-asistente-mensajes');
   const form = cont.querySelector('#sub-asistente-form');
   const input = cont.querySelector('#sub-asistente-input');
   const enviar = form.querySelector('button');
-  const cajaActivas = cont.querySelector('#sub-asistente-activas');
 
   let config = null;
   let resp = {};
@@ -134,19 +140,25 @@ export function conectarAsistente(cont) {
   function decir(quien, html) {
     const d = document.createElement('div');
     d.className = `sub-msg sub-msg--${quien}`;
-    d.innerHTML = html;
+    d.innerHTML = quien === 'ia' ? `<span class="sub-av" aria-hidden="true">${caratula.innerHTML}</span><div class="sub-msg__txt">${html}</div>` : html;
     lista.appendChild(d);
+    // Con la conversación en marcha, el saludo se achica y el chat toma el espacio.
+    cont.querySelector('.sub-asistente').classList.toggle('sub-asistente--chat', quien !== 'centro');
     lista.scrollTop = lista.scrollHeight;
     return d;
   }
   const decirYo = (texto) => decir('yo', esc(texto));
 
   // Mensaje del asistente con botones: al elegir uno, los botones anteriores dejan de servir.
-  function preguntarCon(html, botones, quien = 'ia') {
+  function preguntarCon(html, botones, quien = 'ia', enLista = false) {
     lista.querySelectorAll('.sub-msg button, .sub-msg input').forEach((b) => { b.disabled = true; });
-    const d = decir(quien, `${html}${botones.length ? `<div class="sub-msg__acciones">${botones.map((b, i) => `<button type="button" class="btn ${b.principal ? 'btn--primary' : 'btn--ghost'}" data-b="${i}">${esc(b.texto)}</button>`).join('')}</div>` : ''}`);
+    const acciones = !botones.length ? '' : enLista
+      ? `<ol class="sub-opciones">${botones.map((b, i) => `<li><button type="button" data-b="${i}"><span class="sub-opciones__num">${i + 1}</span>${esc(b.texto)}</button></li>`).join('')}</ol>`
+      : `<div class="sub-msg__acciones">${botones.map((b, i) => `<button type="button" class="btn ${b.principal ? 'btn--primary' : 'btn--ghost'}" data-b="${i}">${esc(b.texto)}</button>`).join('')}</div>`;
+    const d = decir(quien, `${html}${acciones}`);
     d.querySelectorAll('[data-b]').forEach((el) => el.addEventListener('click', () => { if (!ocupado) botones[Number(el.dataset.b)].al(); }));
-    lista.scrollTop = lista.scrollHeight;
+    // Si el mensaje es más alto que el chat, se muestra desde la pregunta.
+    lista.scrollTop += d.getBoundingClientRect().top - lista.getBoundingClientRect().top - 8;
     return d;
   }
 
@@ -202,16 +214,16 @@ export function conectarAsistente(cont) {
     // La primera vez, la estrategia se elige centrada y sin título: el saludo ya la pregunta.
     if (paso.clave === 'estrategia' && !resp.estrategia) { preguntarEstrategia(paso); return; }
     const { p } = paso;
-    const titulo = `<strong>${esc(tituloPaso(paso))}</strong>`;
+    const titulo = `<p>${esc(fraseDe(paso, resp))}</p>`;
     if (p.tipo === 'opcion') {
-      preguntarCon(titulo, p.opciones.map((o) => ({ texto: o, al: () => { decirYo(o); confirmar(paso, o); } })));
+      preguntarCon(titulo, p.opciones.map((o) => ({ texto: o, al: () => { decirYo(o); confirmar(paso, o); } })), 'ia', true);
       componer((t) => {
-        const o = p.opciones.find((x) => sinTildes(x) === sinTildes(t)) || p.opciones.find((x) => sinTildes(x).includes(sinTildes(t)));
+        const o = (/^\d+$/.test(t) && p.opciones[Number(t) - 1]) || p.opciones.find((x) => sinTildes(x) === sinTildes(t)) || p.opciones.find((x) => sinTildes(x).includes(sinTildes(t)));
         decirYo(t);
         if (o) confirmar(paso, o); else { decir('ia', 'No encontré esa opción. Elige una de la lista.'); preguntar(paso); }
-      }, 'Elige una opción o escríbela…');
+      }, 'Elige una opción o escribe su número…');
     } else if (p.tipo === 'numero') {
-      preguntarCon(`${titulo}<br><span class="text-soft">Escribe un número del 1 al ${MAX_CLASES}.</span>`, []);
+      preguntarCon(`${titulo}<span class="text-soft">Escribe un número del 1 al ${MAX_CLASES}.</span>`, []);
       componer((t) => {
         const n = Number(t);
         decirYo(t);
@@ -232,7 +244,7 @@ export function conectarAsistente(cont) {
       } }]);
       componer(null);
     } else {
-      preguntarCon(`${titulo}<br><span class="text-soft">Escribe tu respuesta${p.ia ? ' o pídeme ideas' : ''}.</span>`, p.ia ? [{ texto: '💡 Dame ideas', al: () => { decirYo('Dame ideas'); ideas(paso, ''); } }] : []);
+      preguntarCon(titulo, p.ia ? [{ texto: '💡 Dame ideas', al: () => { decirYo('Dame ideas'); ideas(paso, ''); } }] : []);
       escribirRespuesta(paso);
     }
   }
@@ -246,8 +258,8 @@ export function conectarAsistente(cont) {
     const aviso = paso.clave === 'estrategia' && resp.estrategia && resp.estrategia !== valor
       ? 'Al cambiar la estrategia se borran las demás respuestas.'
       : avisoFechas(paso.clave, valor);
-    const botones = [{ texto: 'Sí, confirmar', principal: true, al: () => {
-      if (inicio) { lista.innerHTML = ''; decirYo(`Estrategia: ${valor}`); } else decirYo('Confirmado');
+    const botones = [{ texto: 'Sí', principal: true, al: () => {
+      if (inicio) { lista.innerHTML = ''; decirYo(`Estrategia: ${valor}`); } else decirYo('Sí');
       resp = guardarRespuesta(resp, paso.clave, valor);
       guardarBorrador();
       siguiente();
@@ -256,7 +268,7 @@ export function conectarAsistente(cont) {
     botones.push({ texto: 'Cambiar', al: () => { if (!inicio) decirYo('Cambiar'); preguntar(paso); } });
     preguntarCon(inicio
       ? `<span class="sub-etiqueta">Encuentro</span><p class="sub-centro__texto">¿Confirmo la estrategia <strong>${esc(valor)}</strong>?</p>`
-      : `¿Confirmo <strong>${esc(tituloPaso(paso))}</strong>?<blockquote>${esc(textoValor(p, valor))}</blockquote>${aviso ? `<p class="sub-msg__aviso">⚠️ ${esc(aviso)}</p>` : ''}`, botones, inicio ? 'centro' : 'ia');
+      : `${p.tipo === 'texto' ? `<p>Así quedaría:</p><blockquote>${esc(textoValor(p, valor))}</blockquote><p>¿Lo confirmo?</p>` : `<p><strong>${esc(textoValor(p, valor))}</strong>, anotado. ¿Lo confirmo?</p>`}${aviso ? `<p class="sub-msg__aviso">⚠️ ${esc(aviso)}</p>` : ''}`, botones, inicio ? 'centro' : 'ia');
     if (p.tipo === 'texto') escribirRespuesta(paso); else componer(null);
   }
 
@@ -305,7 +317,7 @@ export function conectarAsistente(cont) {
 
   function resumen() {
     const pasos = pasosDe(config.preguntas, resp);
-    const d = preguntarCon(`<strong>Resumen de la estrategia</strong><p>Revísalo con calma. Al confirmar, la <strong>estrategia</strong> y la <strong>modalidad</strong> ya no se podrán cambiar.</p>
+    const d = preguntarCon(`<p>Listo, esto es lo que definimos. Revísalo con calma: al confirmar, la <strong>estrategia</strong> y la <strong>modalidad</strong> ya no se podrán cambiar.</p>
       <dl class="sub-resumen">${pasos.map((s, i) => `<div><dt>${esc(tituloPaso(s))}</dt><dd>${esc(textoValor(s.p, resp[s.clave]))}</dd><button type="button" class="btn btn--ghost" data-editar="${i}">Cambiar</button></div>`).join('')}</dl>`,
     [{ texto: 'Confirmar estrategia', principal: true, al: () => confirmarEstrategia(d) }, { texto: 'Empezar de nuevo', al: reiniciar }]);
     d.querySelectorAll('[data-editar]').forEach((b) => b.addEventListener('click', () => {
@@ -359,10 +371,10 @@ export function conectarAsistente(cont) {
       resp = {};
       preguntarCon(`✅ <strong>Estrategia confirmada: ${esc(nombre)}</strong><p>Creé ${tareas.length} tareas en el Checklist.${sinAsignar ? ` ${sinAsignar} quedaron sin responsable porque nadie del equipo tiene ese cargo.` : ''}${pasadas ? ` ⚠️ ${pasadas} quedan con fecha ya pasada: revísalas.` : ''}</p>`, [
         { texto: 'Ver el Checklist', principal: true, al: () => { document.querySelector('#sidebar .nav-item[data-nav="estrategias"]')?.click(); document.querySelector('[data-pestana="seguimiento"]')?.click(); } },
+        { texto: 'Ver el Historial', al: () => document.querySelector('#sidebar .nav-item[data-nav="sub-historial"]')?.click() },
         { texto: 'Diseñar otra estrategia', al: elegirEtapa }
       ]);
       componer(null);
-      pintarActivas();
     } catch (err) {
       console.error('Asistente Estratégico: no se pudo confirmar la estrategia:', err);
       espera.remove();
@@ -379,15 +391,6 @@ export function conectarAsistente(cont) {
     elegirEtapa();
   }
 
-  async function pintarActivas() {
-    try {
-      const todas = Object.values((await get(ref(db, 'estrategias/activas'))).val() || {}).filter((a) => a && a.estado === 'activa')
-        .sort((a, b) => (b.confirmadaEn || 0) - (a.confirmadaEn || 0));
-      cajaActivas.innerHTML = todas.length ? `<h3>Estrategias activas</h3>${todas.map((a) => `
-        <details><summary>${esc(a.nombre)}</summary><dl class="sub-resumen">${Object.values(a.respuestas || {}).map((r) => `<div><dt>${esc(r.pregunta)}</dt><dd>${esc(textoValor(r, r.valor))}</dd></div>`).join('')}</dl></details>`).join('')}` : '';
-    } catch (err) { console.error('No se pudieron leer las estrategias activas:', err); }
-  }
-
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
     const texto = input.value.trim();
@@ -402,7 +405,6 @@ export function conectarAsistente(cont) {
       config = normalizar(c.exists() ? c.val() : PARTIDA.encuentro);
       if (!vivo()) return;
       const guardadas = (b.val() || {}).respuestas;
-      pintarActivas();
       if (!guardadas || !Object.keys(guardadas).length) { elegirEtapa(); return; }
       preguntarCon(`<p class="sub-centro__texto">Tienes una estrategia de <strong>Encuentro</strong> a medias${guardadas.estrategia ? ` (<strong>${esc(guardadas.estrategia)}</strong>)` : ''}. ¿La seguimos?</p>`, [
         { texto: 'Continuar', principal: true, al: () => { lista.innerHTML = ''; resp = guardadas; siguiente(); } },

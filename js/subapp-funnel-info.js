@@ -8,7 +8,7 @@
 import { db } from './firebase-config.js';
 import { escaparHtml } from './util-html.js';
 import { ref, get, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
-import { ESTRATEGIAS, TIPOS_RESPUESTA, CARGOS, PARTIDA } from './subapp-funnel-datos.js';
+import { ESTRATEGIAS, TIPOS_RESPUESTA, CARGOS, PARTIDA, FRASES } from './subapp-funnel-datos.js';
 
 const esc = escaparHtml;
 const lista = (x) => Object.values(x || {}).filter(Boolean);   // la base devuelve listas como arreglo u objeto
@@ -17,7 +17,8 @@ const copia = (x) => JSON.parse(JSON.stringify(x));
 export function normalizar(crudo) {
   const preguntas = lista(crudo && crudo.preguntas).map((p) => ({
     id: String(p.id), titulo: String(p.titulo || ''), tipo: TIPOS_RESPUESTA[p.tipo] ? p.tipo : 'texto',
-    aplica: lista(p.aplica), opciones: lista(p.opciones), porClase: !!p.porClase, ia: !!p.ia, bloqueada: !!p.bloqueada, nota: String(p.nota || '')
+    aplica: lista(p.aplica), opciones: lista(p.opciones), porClase: !!p.porClase, ia: !!p.ia, bloqueada: !!p.bloqueada, nota: String(p.nota || ''),
+    frase: p.frase === undefined ? (FRASES[p.id] || '') : String(p.frase)
   }));
   const checklist = {};
   ESTRATEGIAS.forEach((e) => {
@@ -48,6 +49,7 @@ export function montarInformacion(caja, etapa) {
         <summary><span class="fi-num">${i + 1}</span><span class="fi-titulo">${esc(p.titulo || 'Pregunta sin título')}</span><span class="fi-chips">${chips(p)}</span></summary>
         <div class="fi-cuerpo">
           <label class="fi-campo"><span>Pregunta</span><input type="text" maxlength="150" data-p="${i}" data-campo="titulo" value="${esc(p.titulo)}"></label>
+          ${fija ? '' : `<label class="fi-campo"><span>Cómo lo pregunta el asistente (admite {estrategia} y {clase})</span><textarea rows="2" maxlength="400" data-p="${i}" data-campo="frase">${esc(p.frase)}</textarea></label>`}
           <label class="fi-campo"><span>Tipo de respuesta</span><select data-p="${i}" data-campo="tipo"${fija ? ' disabled' : ''}>${Object.entries(TIPOS_RESPUESTA).map(([k, n]) => `<option value="${k}"${p.tipo === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
           <fieldset class="fi-campo"><legend>Se pregunta en</legend><div class="fi-casillas">${ESTRATEGIAS.map((e) => `<label class="fi-casilla"><input type="checkbox" data-p="${i}" data-aplica="${e.id}"${p.aplica.includes(e.id) ? ' checked' : ''}${fija ? ' disabled' : ''}> ${e.nombre}</label>`).join('')}</div></fieldset>
           ${p.tipo === 'opcion' ? `<label class="fi-campo"><span>Opciones (una por línea)</span><textarea rows="${Math.max(4, p.opciones.length + 1)}" data-p="${i}" data-campo="opciones"${fija ? ' readonly' : ''}>${esc(p.opciones.join('\n'))}</textarea></label>` : ''}
@@ -158,7 +160,7 @@ export function montarInformacion(caja, etapa) {
       datos = normalizar(PARTIDA[etapa]);
     } else if (act === 'agregar') {
       const id = `p${Date.now().toString(36)}`;
-      datos.preguntas.push({ id, titulo: '', tipo: 'texto', aplica: ESTRATEGIAS.map((e) => e.id), opciones: [], porClase: false, ia: true, bloqueada: false, nota: '' });
+      datos.preguntas.push({ id, titulo: '', tipo: 'texto', aplica: ESTRATEGIAS.map((e) => e.id), opciones: [], porClase: false, ia: true, bloqueada: false, nota: '', frase: '' });
       abiertas.add(id);
     } else if (act === 'quitar') {
       if (!confirm(`¿Eliminar la pregunta «${datos.preguntas[i].titulo || 'sin título'}»?`)) return;
