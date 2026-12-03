@@ -527,7 +527,7 @@ function htmlAjustes() {
       ${campo('Correo remitente', `<input id="em-remitenteCorreo" type="email" value="${esc(c.remitenteCorreo || '')}" placeholder="hola@news.somosuneq.com">`, 'Debe ser de un dominio verificado en Amazon SES.')}
       ${campo('Las respuestas llegan a (opcional)', `<input id="em-responderA" type="email" value="${esc(c.responderA || '')}">`)}
       ${campo('Región de Amazon', entrada('em-region', c.region || 'us-east-2', 'maxlength="20"'))}
-      ${campo('Correos por segundo', `<input id="em-porSegundo" type="number" min="1" max="14" value="${Number(c.porSegundo) || 5}">`, 'No pases el límite que te dé Amazon.')}
+      ${campo('Correos por segundo', `<input id="em-porSegundo" type="number" min="1" max="100" value="${Number(c.porSegundo) || 5}">`, 'Usa como máximo el límite que muestra Amazon SES. En pruebas: 1.')}
     </div>
     ${campo('Identificación al pie de cada correo', area('em-identificacion', c.identificacion, 3, 'maxlength="400" placeholder="Nombre de la empresa, dirección y país"'), 'Es obligatoria. El enlace para darse de baja se agrega solo.')}
     <div class="em-acciones">${boton('guardar-ajustes', 'Guardar ajustes', 'btn--primary')}</div>`);
@@ -536,7 +536,7 @@ function htmlAjustes() {
 async function guardarAjustes() {
   const c = {
     remitenteNombre: valor('#em-remitenteNombre'), remitenteCorreo: valor('#em-remitenteCorreo').toLowerCase(), responderA: valor('#em-responderA').toLowerCase(),
-    region: valor('#em-region') || 'us-east-2', porSegundo: Math.max(1, Math.min(14, Number(valor('#em-porSegundo')) || 5)), identificacion: valor('#em-identificacion')
+    region: valor('#em-region') || 'us-east-2', porSegundo: Math.max(1, Math.min(100, Number(valor('#em-porSegundo')) || 5)), identificacion: valor('#em-identificacion')
   };
   if (c.remitenteCorreo && !correoValido(c.remitenteCorreo)) return decir('El correo remitente no es válido.', 'error');
   if (c.responderA && !correoValido(c.responderA)) return decir('El correo de respuestas no es válido.', 'error');
