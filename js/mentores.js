@@ -526,7 +526,7 @@ function pintarMentoriasDirector() {
       <td>${promedio}${entradas.length ? '<br><button type="button" class="btn btn--ghost btn-coment" style="font-size:11px; padding:3px 8px; margin-top:4px;">Ver comentarios</button>' : ''}</td>
       <td>
         ${m.sesion ? '<span class="badge badge--activo" style="font-size:10px;">✓ Publicada</span> ' : ''}
-        ${/^https:\/\//.test(m.resumenUrl || '') ? `<a href="${escaparHtml(m.resumenUrl)}" target="_blank" rel="noopener">Ver Resumen ↗</a> ` : ''}
+        ${/^https:\/\//.test((m.sesion && m.sesion.resumenPdfUrl) || m.resumenUrl || '') ? `<a href="${escaparHtml((m.sesion && m.sesion.resumenPdfUrl) || m.resumenUrl)}" target="_blank" rel="noopener">Ver Resumen ↗</a> ` : ''}
         ${m.estado === 'no_dictada' ? '' : `<button type="button" class="btn btn--ghost btn-sesion" style="font-size:11px; padding:4px 8px;">${m.sesion ? 'Editar sesión' : 'Subir sesión'}</button>`}
       </td>`;
     tbody.appendChild(tr);
@@ -1184,7 +1184,7 @@ async function cargarMentoriasView() {
         <td>${promedioTexto}${entradas.length ? '<br><button class="btn btn--ghost btn-ver-comentarios-nps" style="font-size:11px; padding:4px 8px; margin-top:4px;">Ver comentarios</button>' : ''}</td>
         <td>
           ${m.sesion ? '<span class="badge badge--activo" style="font-size:10px;">✓ Publicada</span><br>' : ''}
-          ${m.resumenUrl ? `<a href="${m.resumenUrl}" target="_blank" rel="noopener">Ver Resumen ↗</a><br>` : ''}
+          ${m.resumenUrl ? `<a href="${(m.sesion && m.sesion.resumenPdfUrl) || m.resumenUrl}" target="_blank" rel="noopener">Ver Resumen ↗</a><br>` : ''}
           ${estadoMentoria === 'no_dictada' ? '—' : `<button class="btn btn--ghost btn-subir-sesion" style="font-size:11px; padding:4px 8px; margin-top:4px;">${m.sesion ? 'Editar sesión' : 'Subir sesión'}</button>`}
         </td>
         <td><button class="btn btn--ghost btn-ver-preguntas-vivo" style="font-size:11px; padding:4px 8px;">Ver Preguntas</button></td>
