@@ -982,7 +982,7 @@ function llamarVturb(accion, datos) {
   const ruta = `vturbSolicitudes/${u.uid}/${nodo.key}`;
   return new Promise((resolve, reject) => {
     let cerrado = false, dejarDeEscuchar = () => {};
-    const cierre = setTimeout(() => fin(new Error('Vturb tardó demasiado en responder. Intenta de nuevo.')), 100000);
+    const cierre = setTimeout(() => fin(new Error('Vturb tardó demasiado en responder. Intenta de nuevo.')), 300000);
     function fin(err, datosRespuesta) {
       if (cerrado) return;
       cerrado = true; clearTimeout(cierre); dejarDeEscuchar();
@@ -1022,6 +1022,17 @@ function subirParteAVturb(url, trozo, alAvanzar) {
 }
 
 // Devuelve { vturb: {elementoId, scriptUrl}, aviso } cuando el video queda listo, o null si se cerró la ventana.
+// Repite un pedido que falló, con una pausa, hasta completar los intentos.
+async function insistir(pedido, veces) {
+  for (let intento = 1; ; intento++) {
+    try { return await pedido(); }
+    catch (err) {
+      if (intento >= veces) throw err;
+      await new Promise(r => setTimeout(r, 5000));
+    }
+  }
+}
+
 export async function subirVideoAVturb(archivo, nombre, msg, vivo, opciones = {}) {
   msg('Preparando la subida…');
   const ini = (await vturbIniciar({ nombre, tipo: archivo.type || 'video/mp4', tamano: archivo.size })).data;
@@ -1050,14 +1061,15 @@ export async function subirVideoAVturb(archivo, nombre, msg, vivo, opciones = {}
   await Promise.all(Array.from({ length: Math.min(4, ini.partes.length) }, trabajador));
   etags.sort((a, b) => a.numero - b.numero);
   msg('Confirmando la subida…');
-  const conf = (await vturbConfirmar({ videoId: ini.videoId, partes: etags })).data;
+  // El archivo ya está arriba: un aviso lento no debe obligar a subirlo otra vez (confirmar se puede repetir).
+  const conf = (await insistir(() => vturbConfirmar({ videoId: ini.videoId, partes: etags }), 3)).data;
   const c = conf.configuracion || {};
   const aviso = c.sinModelo ? 'Aún no eliges un video modelo: queda con la configuración básica de Vturb.' : '';
   if (opciones.esperar === false) return { videoId: ini.videoId, aviso };   // subida en masa: no se espera el procesamiento
   const limite = Date.now() + 60 * 60 * 1000;
   while (Date.now() < limite) {
     if (!vivo()) return null;
-    const e = (await vturbEstado({ videoId: ini.videoId })).data;
+    const e = (await insistir(() => vturbEstado({ videoId: ini.videoId }), 5)).data;
     if (e.status === 'ready' && e.vturb) return { vturb: e.vturb, aviso };
     if (e.fallo || /fail|error/i.test(e.status)) throw new Error(`Vturb no pudo procesar el video${e.fallo ? `: ${e.fallo}` : ''}.`);
     msg(`Procesando en Vturb… ${e.progreso || 0} %`);
