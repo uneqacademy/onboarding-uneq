@@ -934,6 +934,39 @@
       "config": {
         ".write": "auth != null && ((root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')) || (auth.token.email != null && root.child('equipoTareas').child('miembros').child(auth.token.email.toLowerCase().replace('.', ',')).child('activo').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))"
       },
+      "campos": {
+        "$id": {
+          ".write": "auth != null && ((root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')) || (auth.token.email != null && root.child('equipoTareas').child('miembros').child(auth.token.email.toLowerCase().replace('.', ',')).child('activo').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))",
+          ".validate": "newData.hasChildren(['nombre', 'tipo'])"
+        }
+      },
+      "formularios": {
+        "$token": {
+          ".write": "auth != null && ((root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')) || (auth.token.email != null && root.child('equipoTareas').child('miembros').child(auth.token.email.toLowerCase().replace('.', ',')).child('activo').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))",
+          ".validate": "newData.hasChildren(['nombre', 'listaId', 'activo'])"
+        }
+      },
+      "formulariosVistos": {
+        "$token": { ".write": "(auth != null && ((root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')) || (auth.token.email != null && root.child('equipoTareas').child('miembros').child(auth.token.email.toLowerCase().replace('.', ',')).child('activo').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))) && !newData.exists()" }
+      },
+      "formulariosEstado": {
+        "$token": { ".write": "(auth != null && ((root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')) || (auth.token.email != null && root.child('equipoTareas').child('miembros').child(auth.token.email.toLowerCase().replace('.', ',')).child('activo').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))) && !newData.exists()" }
+      },
+      "pendientes": {
+        "$token": { ".write": "(auth != null && ((root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')) || (auth.token.email != null && root.child('equipoTareas').child('miembros').child(auth.token.email.toLowerCase().replace('.', ',')).child('activo').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))) && !newData.exists()" }
+      },
+      "entradas": {
+        "$token": {
+          "$id": {
+            ".write": "!data.exists() && newData.exists() && root.child('emailMarketing').child('formularios').child($token).child('activo').val() === true",
+            ".validate": "newData.hasChildren()",
+            "$campo": {
+              ".validate": "newData.isBoolean() || newData.isNumber() || (newData.isString() && newData.val().length <= 2000) || newData.hasChildren()",
+              "$sub": { ".validate": "newData.isBoolean() || newData.isNumber() || (newData.isString() && newData.val().length <= 2000)" }
+            }
+          }
+        }
+      },
       "listas": {
         "$listaId": {
           ".write": "auth != null && ((root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')) || (auth.token.email != null && root.child('equipoTareas').child('miembros').child(auth.token.email.toLowerCase().replace('.', ',')).child('activo').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))",
