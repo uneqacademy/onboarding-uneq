@@ -32,7 +32,7 @@ function pedirAlServidor(accion, datos) {
       cerrado = true; clearTimeout(cierre); dejarDeEscuchar();
       if (err) reject(err); else resolve(ok);
     };
-    const cierre = setTimeout(() => fin(new Error('El servidor tardó demasiado en responder. Intenta de nuevo.')), 130000);
+    const cierre = setTimeout(() => fin(new Error('El servidor tardó demasiado en responder. Intenta de nuevo.')), 300000);
     set(nodo, { accion, datos, creada: Date.now() }).then(() => {
       dejarDeEscuchar = onValue(ref(db, `${ruta}/respuesta`), s => {
         if (!s.exists()) return;
