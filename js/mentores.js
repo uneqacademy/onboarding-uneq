@@ -561,9 +561,12 @@ async function cargarAccesosRapidosDashboardMentor() {
     preguntas.sort((a, b) => b.createdAt - a.createdAt);
     if (preguntas.length) {
       const ultima = preguntas[0];
-      textoUltima.textContent = `"${(ultima.texto || '').slice(0, 90)}${(ultima.texto || '').length > 90 ? '…' : ''}"`;
-      const yaRespondida = !!ultima.respuesta;
-      subUltima.textContent = yaRespondida ? 'Ya respondida — toca para revisarla →' : '⏳ Sin respuesta todavía — toca para verla →';
+      const texto = String(ultima.pregunta || '').replace(/s+/g, ' ').trim();
+      textoUltima.textContent = texto ? `"${texto.slice(0, 90)}${texto.length > 90 ? '…' : ''}"` : 'Pregunta sin texto (revisa los adjuntos)';
+      const porRevisar = preguntas.filter(p => p.respuesta && (p.respuesta.estadoRevision || 'sin_revisar') === 'sin_revisar').length;
+      if (!ultima.respuesta) subUltima.textContent = '⏳ Sin respuesta todavía — toca para verla →';
+      else if (porRevisar) subUltima.textContent = `⏳ ${porRevisar === 1 ? '1 respuesta' : `${porRevisar} respuestas`} por revisar — toca para verlas →`;
+      else subUltima.textContent = 'Ya revisada — toca para verla →';
     } else {
       textoUltima.textContent = 'Todavía no te han preguntado nada';
       subUltima.textContent = '';
