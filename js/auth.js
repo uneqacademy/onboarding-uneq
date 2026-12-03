@@ -19,7 +19,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
 import { ref, get, set } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { applyRole, showLogin, restaurarEstadoGuardado, terminarRestauracion, marcarSubdirectora, mostrarPausaAlumno } from './main.js';
-import { NOMBRES_ROL, esRolAgendamiento, ROLES_APP, PRIORIDAD_ROLES, leerRolElegido, guardarRolElegido, rolesDePerfil, leerStaffAgendamiento, rolesElegibles, leerEsDelEquipoDeTareas } from './roles-cuenta.js';
+import { NOMBRES_ROL, esRolAgendamiento, ROLES_APP, PRIORIDAD_ROLES, leerRolElegido, guardarRolElegido, rolesDePerfil, leerStaffAgendamiento, rolesElegibles, leerEsDelEquipoDeTareas, ROLES_LABORATORIO } from './roles-cuenta.js';
 
 // Un enlace a un hito (WhatsApp) manda sobre la sección recordada.
 async function abrirDestinoInicial() {
@@ -44,7 +44,8 @@ import './laboratorio-ia-config.js';
 import './laboratorio-ia-guia.js';
 import './pagos-consolidado.js';
 import './estrategias.js';
-import './director-estrategico.js';
+import './equipo-trabajo.js';
+import './dashboard-general.js';
 import './tareas.js';
 import './soporte-chat.js';
 import { marcarEntradaDelDia } from './puntos-marcas.js';
@@ -355,9 +356,16 @@ onAuthStateChanged(auth, async (user) => {
       return;
     }
 
-    // Closer o Director Comercial que además recibe tareas: como sus vistas no tienen el menú de la app,
-    // se le ofrece "Tareas" como una vista más.
-    if (staff && !rolesApp.includes('colaborador') && await leerEsDelEquipoDeTareas(db, user.email)) rolesApp.push('colaborador');
+    // Equipo del Director Estratégico: quien está en él (con cualquier cuenta del equipo) puede entrar además como
+    // «Equipo Estratégico». La dirección estratégica no lo necesita: su vista ya incluye todo.
+    if ((perfil || staff) && !rolesApp.includes('directorEstrategico')) {
+      const enEquipo = await leerEsDelEquipoDeTareas(db, user.email);
+      const i = rolesApp.indexOf('colaborador');
+      if (enEquipo && i === -1) rolesApp.push('colaborador');
+      if (!enEquipo && i !== -1 && rolesApp.length > 1) rolesApp.splice(i, 1);
+    }
+    // El Director General siempre puede entrar al Laboratorio UNEQ como su dirección.
+    if (rolesApp.includes('directorGeneral') && !rolesApp.includes('directorEstrategico')) rolesApp.push('directorEstrategico');
 
     // Sub-directora: en pantalla es "director" con restricciones (ver main.js). Si la cuenta es además
     // director pleno, manda el director.
@@ -408,7 +416,7 @@ onAuthStateChanged(auth, async (user) => {
     applyRole(rolActivo, nombre, roles);
     await initAlumnosModule();
     // El Director Estratégico solo tiene Estrategias: no se le abren enlaces ni secciones recordadas.
-    if (['directorEstrategico', 'colaborador'].includes(rolActivo)) terminarRestauracion();
+    if (ROLES_LABORATORIO.includes(rolActivo)) terminarRestauracion();
     else await abrirDestinoInicial();
   } catch (err) {
     mostrarError('Error al cargar tu perfil. Intenta de nuevo.');

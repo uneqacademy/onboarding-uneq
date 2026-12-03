@@ -1,18 +1,17 @@
 /* ============================================================
    editor-video.js — "Editor de Video" del equipo UNEQ: se sube el video grabado y vuelve editado
    (cortes de pausas, subtítulos, zooms, textos, música y cierre) para usarlo como anuncio u orgánico.
-   Acceso: Director/a, Sub-directora y Director Estratégico siempre; el resto del equipo, solo si le
-   asignan acceso (videoEditor/acceso/{claveCorreo}). No lo ven los alumnos.
+   Acceso: el Director Estratégico y su equipo (Laboratorio UNEQ).
    La edición la hace el servidor (repo de funciones: editor-video.js y video-worker/). Aquí se sube el
    archivo a Storage y se crea videoEditor/trabajos/{id}; el servidor va escribiendo el avance.
    ============================================================ */
+import { ROLES_LABORATORIO } from './roles-cuenta.js';
 import { db, auth, app } from './firebase-config.js';
 import { ref, get, set, push, remove, onValue, query, orderByChild, limitToLast, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { getStorage, ref as storageRef, uploadBytesResumable, getDownloadURL, deleteObject }
   from "https://www.gstatic.com/firebasejs/12.17.1/firebase-storage.js";
 import { escaparHtml } from './util-html.js';
-import { claveCorreo } from './tareas-comun.js';
 
 const esc = escaparHtml;
 const storage = getStorage(app);
@@ -29,7 +28,6 @@ const PREAJUSTES = {
 };
 
 let acceso = false;
-let puedeAsignar = false;
 let dejarDeEscuchar = null;
 let trabajos = {};
 let base = null;          // trabajo que se está «ajustando» (reutiliza su video y música)
@@ -41,15 +39,10 @@ const nav = () => document.querySelector('.nav-item[data-nav="editor-video"]');
 
 /* ---------------- Quién ve la sección ---------------- */
 
-window.addEventListener('uneq:rol-aplicado', async (e) => {
+window.addEventListener('uneq:rol-aplicado', (e) => {
   const role = e.detail && e.detail.role;
   cerrar();
-  acceso = role === 'director' || role === 'directorEstrategico';
-  puedeAsignar = acceso;
-  const usuario = auth.currentUser;
-  if (!acceso && role !== 'alumno' && usuario && usuario.email) {
-    try { acceso = (await get(ref(db, `videoEditor/acceso/${claveCorreo(usuario.email)}`))).val() === true; } catch (err) { acceso = false; }
-  }
+  acceso = ROLES_LABORATORIO.includes(role);   // Director Estratégico y su equipo
   if (nav()) nav().classList.toggle('hidden', !acceso);
 });
 
@@ -333,45 +326,6 @@ async function conectarTarjeta(el, t) {
   }
 }
 
-/* ---------------- Quién tiene acceso ---------------- */
-
-async function pintarEquipo() {
-  const cont = $('ev-equipo');
-  if (!cont || !puedeAsignar) return;
-  cont.innerHTML = '<details class="panel mb-24"><summary class="panel__header"><strong>Equipo con acceso al editor</strong></summary><div class="panel__body" id="ev-equipo-lista"><p class="text-soft">Cargando…</p></div></details>';
-  const caja = $('ev-equipo-lista');
-  let miembros = {}, asignados = {};
-  try {
-    const [m, a] = await Promise.all([get(ref(db, 'equipoTareas/miembros')), get(ref(db, 'videoEditor/acceso'))]);
-    miembros = m.val() || {}; asignados = a.val() || {};
-  } catch (err) {
-    console.error(err);
-    caja.innerHTML = '<p class="text-soft">No se pudo cargar el equipo.</p>';
-    return;
-  }
-  const gente = Object.entries(miembros).filter(([, p]) => p && p.activo !== false)
-    .sort((a, b) => String(a[1].nombre).localeCompare(String(b[1].nombre), 'es'));
-  caja.innerHTML = `
-    <p class="text-soft">La dirección y el Director Estratégico siempre tienen acceso. Marca a quién más del equipo se lo das. Para agregar personas: Estrategias › Equipo.</p>
-    ${gente.length ? `<ul class="ev-equipo">${gente.map(([clave, p]) => `
-      <li><label><input type="checkbox" data-acceso="${esc(clave)}"${asignados[clave] === true ? ' checked' : ''}>
-        <span><strong>${esc(p.nombre)}</strong> <span class="text-soft">${esc(p.cargo || '')} · ${esc(p.correo)}</span></span></label></li>`).join('')}</ul>`
-      : '<p class="text-soft">Todavía no hay personas en el equipo.</p>'}
-    <p class="text-soft" id="ev-equipo-estado" aria-live="polite"></p>`;
-  caja.querySelectorAll('[data-acceso]').forEach(chk => chk.addEventListener('change', async () => {
-    chk.disabled = true;
-    try {
-      await set(ref(db, `videoEditor/acceso/${chk.dataset.acceso}`), chk.checked ? true : null);
-      $('ev-equipo-estado').textContent = chk.checked ? 'Acceso dado ✓ (lo verá la próxima vez que entre a la app).' : 'Acceso quitado ✓';
-    } catch (err) {
-      console.error(err);
-      chk.checked = !chk.checked;
-      $('ev-equipo-estado').textContent = 'No se pudo cambiar el acceso. Intenta de nuevo.';
-    }
-    chk.disabled = false;
-  }));
-}
-
 /* ---------------- Entrada ---------------- */
 
 function entrar() {
@@ -381,13 +335,11 @@ function entrar() {
   // Si ya está armada (o hay una subida en curso) no se redibuja.
   if ($('ev-formulario')) return;
   cont.innerHTML = `
-    <div id="ev-equipo"></div>
     <div id="ev-formulario"></div>
     <h3>Videos del equipo</h3>
     <p class="text-soft" id="ev-vacio">Todavía no hay videos.</p>
     <div id="ev-lista" class="ev-lista"></div>`;
   pintarFormulario(ajustesIniciales());
-  pintarEquipo();
   if (dejarDeEscuchar) dejarDeEscuchar();
   dejarDeEscuchar = onValue(query(ref(db, 'videoEditor/trabajos'), orderByChild('creadoEn'), limitToLast(20)),
     (snap) => { trabajos = snap.val() || {}; pintarLista(); },

@@ -13,6 +13,7 @@
    Cada módulo decide quién ve su entrada del menú; este archivo solo decide las que son propias de la sub app. */
 
 import { escaparHtml } from './util-html.js';
+import { ROLES_LABORATORIO, leerRolElegido, irAVistaDeRol } from './roles-cuenta.js';
 import { htmlConfigAsistente, conectarConfigAsistente } from './subapp-asistente.js';
 import { htmlAsistente, conectarAsistente } from './subapp-asistente-chat.js';
 import { htmlHistorial, conectarHistorial } from './subapp-historial.js';
@@ -91,6 +92,7 @@ function pintarPestanas() {
     b.setAttribute('aria-selected', String(si));
   });
   barra.querySelector('[data-tab-contenido="editor"]')?.classList.toggle('hidden', !puede('editor-video'));
+  barra.querySelector('[data-tab-contenido="instrucciones"]')?.classList.toggle('hidden', esEquipo);   // fichas: solo la dirección
   const vista = document.getElementById('view-laboratorio-ia');
   if (vista) {
     vista.classList.toggle('luneq-crear', seccionActual === 'laboratorio-uneq' && pestanaContenido === 'crear');
@@ -124,13 +126,12 @@ export function aplicarModoSubapp(seccion) {
 
 const item = (seccion) => document.querySelector(`#sidebar .nav-item[data-nav="${seccion}"]`);
 const menu = document.querySelector('#sidebar .nav-subapp');
-const visibles = () => (menu ? [...menu.querySelectorAll('.nav-item:not(.hidden)')] : []);
 
 // Los menús de Editor de Video y Mis tareas se muestran más tarde (cada módulo consulta su permiso): el botón de entrada
 // y las etiquetas se ajustan cada vez que cambia el menú.
 function ajustarMenu() {
   const boton = document.getElementById('btn-entrar-lab-uneq');
-  if (boton) boton.classList.toggle('hidden', !visibles().length);
+  if (boton) boton.classList.toggle('hidden', !destino);
   // Sin Checklist (no es de la dirección), «Mis tareas» ocupa su lugar.
   const tareas = item('tareas');
   const conChecklist = item('estrategias') && !item('estrategias').classList.contains('hidden');
@@ -156,20 +157,35 @@ if (menu) {
   }).observe(menu, { subtree: true, attributes: true, attributeFilter: ['class'] });
 }
 
-// La llama laboratorio-uneq.js cuando ya sabe el rol y si la persona tiene acceso al Laboratorio UNEQ.
-export function configurarSubapp({ role, accesoLab }) {
-  const direccion = role === 'director' || role === 'directorEstrategico';
-  const ver = { 'sub-dashboard': direccion || accesoLab, 'sub-historial': direccion, 'laboratorio-uneq': accesoLab, 'sub-equipo': direccion, 'sub-email': direccion, 'sub-config': direccion };
+// La llama laboratorio-uneq.js con el rol de la vista y todos los de la cuenta.
+// · Director Estratégico: toda la sub app. · Equipo (colaborador): Generación de Contenido, Email Marketing y Checklist.
+// · En cualquier otra vista, el botón «Accede al Laboratorio UNEQ» cambia a la vista que lo tenga (si la cuenta la tiene).
+const CLAVE_ROL_ANTES = 'uneqRolAntesLab';
+let destino = null;       // vista del Laboratorio a la que lleva el botón
+let rolDeVuelta = null;   // vista de la escuela a la que lleva «Volver»
+let esEquipo = false;
+
+export function configurarSubapp({ role, roles }) {
+  const direccion = role === 'directorEstrategico';
+  esEquipo = role === 'colaborador';
+  const dentro = direccion || esEquipo;
+  const ver = { 'sub-dashboard': direccion, 'sub-historial': direccion, 'laboratorio-uneq': dentro, 'sub-equipo': direccion, 'sub-email': dentro, 'sub-config': direccion };
   if (direccion) ver.estrategias = true;
   Object.entries(ver).forEach(([s, si]) => { const el = item(s); if (el) el.classList.toggle('hidden', !si); });
-  // Estos roles trabajan solo en la sub app: no tienen menú de escuela al que volver.
+  destino = dentro ? null : ROLES_LABORATORIO.find(r => roles.includes(r)) || null;
+  const escuela = roles.filter(r => !ROLES_LABORATORIO.includes(r));
+  let antes = null;
+  try { antes = sessionStorage.getItem(CLAVE_ROL_ANTES); } catch (err) { /* nada */ }
+  rolDeVuelta = dentro ? (escuela.includes(antes) ? antes : escuela[0] || null) : null;
   const volver = document.getElementById('btn-salir-lab-uneq');
-  if (volver) volver.classList.toggle('sub-sin-escuela', ['gestoraContenidos', 'directorEstrategico', 'colaborador'].includes(role));
+  if (volver) volver.classList.toggle('sub-sin-escuela', !rolDeVuelta);
   ajustarMenu();
 }
 
-document.getElementById('btn-entrar-lab-uneq')?.addEventListener('click', () => visibles()[0]?.click());
-// Volver a la escuela: la primera sección visible de su menú.
-document.getElementById('btn-salir-lab-uneq')?.addEventListener('click', () => {
-  document.querySelector('#sidebar .nav-escuela .nav-item[data-nav]:not(.hidden)')?.click();
+document.getElementById('btn-entrar-lab-uneq')?.addEventListener('click', () => {
+  if (!destino) return;
+  try { sessionStorage.setItem(CLAVE_ROL_ANTES, leerRolElegido() || ''); } catch (err) { /* nada */ }
+  irAVistaDeRol(destino);
 });
+// Volver a la escuela: la vista desde la que se entró.
+document.getElementById('btn-salir-lab-uneq')?.addEventListener('click', () => { if (rolDeVuelta) irAVistaDeRol(rolDeVuelta); });

@@ -698,7 +698,7 @@ async function cargarPreguntasLibres() {
   activarInteraccionPreguntasLibres();
   const role = getCurrentRole();
   const esAlumno = role === 'alumno';
-  const esDirector = role === 'director';
+  const esDirector = role === 'director' || role === 'directorGeneral';
   const uid = auth.currentUser ? auth.currentUser.uid : null;
   if (!uid) return;
 
@@ -799,7 +799,7 @@ async function cargarPresentacion() {
   const role = getCurrentRole();
   const esAlumno = role === 'alumno';
   const esStaff = !esAlumno;
-  const esDirector = role === 'director';
+  const esDirector = role === 'director' || role === 'directorGeneral';
   const esCoach = role === 'coach';
   const uid = auth.currentUser ? auth.currentUser.uid : null;
   if (!uid) return;
@@ -990,7 +990,7 @@ async function cargarHistoriasReales() {
   const role = getCurrentRole();
   const esAlumno = role === 'alumno';
   const esStaff = !esAlumno;
-  const esDirector = role === 'director';
+  const esDirector = role === 'director' || role === 'directorGeneral';
   const uid = auth.currentUser ? auth.currentUser.uid : null;
   if (!uid) return;
 
