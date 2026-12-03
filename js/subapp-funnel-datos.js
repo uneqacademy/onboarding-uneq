@@ -49,7 +49,7 @@ const [ESTRATEGIA, VENTAS, OPERACIONES, COPY, DISENO, WEB, REDES, AUTOMATIZA, PA
 const ENCUENTRO = {
   preguntas: [
     pregunta('estrategia', 'Selección de Estrategia', 'opcion', TODAS, { opciones: ESTRATEGIAS.map((e) => e.nombre), bloqueada: true, nota: 'Es la primera pregunta: según la respuesta se hacen las demás.' }),
-    pregunta('producto', 'Selección de Producto de Venta Final', 'opcion', TODAS, { opciones: ['Efecto 2E', 'Emprende Consciente', 'Maratón Digital', 'Membresía ONE', 'Sinergia on Stage', 'Sinergia', 'OPEN', 'BEGIN', 'Next', 'eXIT'] }),
+    pregunta('producto', 'Selección de Producto de Venta Final', 'opcion', ['sdv', 'lzmto', 'vpc'], { opciones: ['Efecto 2E', 'Emprende Consciente', 'Maratón Digital', 'Membresía ONE', 'Sinergia on Stage', 'Sinergia', 'OPEN', 'BEGIN', 'Next', 'eXIT'] }),
     pregunta('promesa', 'Definición de Promesa', 'texto', TODAS, { ia: true }),
     pregunta('cantidadClases', 'Selección de Cantidad de Clases', 'numero', ['lzmto']),
     pregunta('nombreClases', 'Definición del Nombre de las Clases', 'texto', ['lzmto'], { ia: true, porClase: true }),

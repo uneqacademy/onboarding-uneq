@@ -89,7 +89,7 @@ async function cargarHistorial(alumnoId, contenedor, nombresFormato, editable) {
   if (!lista.length) { contenedor.innerHTML = '<p class="text-soft">Aún no hay contenidos generados.</p>'; return; }
   contenedor.innerHTML = lista.map((g, n) => `
     <details class="lab-historial__item lab-acordeon">
-      <summary><strong>${esc(g.etapaNombre || g.etapa || '')}${g.flujoNombre ? ` · Flujo: ${esc(g.flujoNombre)}` : g.tipoContenido === 'ideas' ? ' · Ideas para tu grupo' : ''}</strong> · ${esc(fechaLegible(g.creadoEn))} · ${(g.piezas || []).length} ${g.flujoNombre ? 'mensajes' : g.tipoContenido === 'ideas' ? 'ideas' : 'propuestas'}</summary>
+      <summary><strong>${esc(g.etapaNombre || g.etapa || '')}${g.flujoNombre ? ` · Flujo: ${esc(g.flujoNombre)}` : g.tipoContenido === 'ideas' ? ' · Ideas para tu grupo' : ''}${nombreTipoUneq(g.tipoContenido)}</strong> · ${esc(fechaLegible(g.creadoEn))} · ${(g.piezas || []).length} ${g.flujoNombre ? 'mensajes' : g.tipoContenido === 'ideas' ? 'ideas' : 'propuestas'}</summary>
       <div class="lab-historial__cuerpo" data-g="${n}">${htmlPiezas(g.piezas, nombresFormato, { editable, flujo: g.flujoNombre || '' })}</div>
     </details>`).join('');
   contenedor.querySelectorAll('[data-g]').forEach(div => {
@@ -444,17 +444,20 @@ async function abrirEstrategiaOpen() {
 const CLAVE_ELEGIDA = 'uneq.lab.estrategia';
 const activasUneq = () => datos.activasUneq || [];
 
-// Queda seleccionada la última confirmada; si la persona elige otra, se recuerda hasta que se confirme una más nueva.
-function activaElegida() {
-  const lista = activasUneq();
+// Las que sirven para esa etapa (la estrategia Comunidad es solo de Encuentro).
+const activasDe = (etapaId) => activasUneq().filter(e => !e.etapas || e.etapas.includes(etapaId));
+
+// En cada etapa queda seleccionada la última confirmada; si la persona elige otra, se recuerda hasta que haya una más nueva.
+function activaElegida(etapaId) {
+  const lista = activasDe(etapaId);
   if (!lista.length) return null;
   let guardada = {};
-  try { guardada = JSON.parse(localStorage.getItem(CLAVE_ELEGIDA) || '{}') || {}; } catch (err) { guardada = {}; }
+  try { guardada = JSON.parse(localStorage.getItem(`${CLAVE_ELEGIDA}.${etapaId}`) || '{}') || {}; } catch (err) { guardada = {}; }
   const ultima = lista[0];   // vienen de la más nueva a la más antigua
   return (guardada.hasta >= ultima.confirmadaEn && lista.find(e => e.id === guardada.id)) || ultima;
 }
-function elegirActiva(id) {
-  try { localStorage.setItem(CLAVE_ELEGIDA, JSON.stringify({ id, hasta: (activasUneq()[0] || {}).confirmadaEn || 0 })); } catch (err) { /* sin almacenamiento: vale la última */ }
+function elegirActiva(id, etapaId) {
+  try { localStorage.setItem(`${CLAVE_ELEGIDA}.${etapaId}`, JSON.stringify({ id, hasta: (activasDe(etapaId)[0] || {}).confirmadaEn || 0 })); } catch (err) { /* sin almacenamiento: vale la última */ }
 }
 
 function valorActiva(r) {
@@ -464,24 +467,24 @@ function valorActiva(r) {
   return `${f.split('-').reverse().join('-')}${h ? ` a las ${h} hrs` : ''}`;
 }
 
-function resumenActiva(e) {
+function resumenActiva(e, etapaId) {
   const de = (clave) => e.respuestas.find(r => r.clave === clave);
   const filas = [['Producto', de('producto')], ['Modalidad', de('modalidad')], ['Webinar', de('fechaWebinar')], ['Primera clase', de('fechaClases__1')], ['Captación orgánica', de('captacionOrganica')], ['Captación pagada', de('captacionPagada')]];
-  const lista = activasUneq();
+  const lista = activasDe(etapaId);
   return `
     <div class="lab-estrategia__resumen">
       ${lista.length > 1
-        ? `<label class="luneq-activa"><strong>Estrategia:</strong> <select data-activa-uneq aria-label="Estrategia para la que se crea contenido">${lista.map(x => `<option value="${esc(x.id)}"${x.id === e.id ? ' selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></label>`
+        ? `<label class="luneq-activa"><strong>Estrategia:</strong> <select data-activa-uneq="${etapaId}" aria-label="Estrategia para la que se crea contenido">${lista.map(x => `<option value="${esc(x.id)}"${x.id === e.id ? ' selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></label>`
         : `<div><strong>Estrategia:</strong> ${esc(e.nombre)}</div>`}
       ${filas.filter(([, r]) => r && r.valor).map(([n, r]) => `<div><strong>${n}:</strong> ${esc(valorActiva(r))}</div>`).join('')}
     </div>`;
 }
 
-function abrirRespuestasUneq() {
+function abrirRespuestasUneq(etapaId) {
   const cont = document.getElementById('lab-estrategia');
-  const e = activaElegida();
+  const e = activaElegida(etapaId);
   if (!cont || !e) return;
-  if (!alternarPanel('resp-uneq')) return;
+  if (!alternarPanel('resp-uneq-' + etapaId)) return;
   const noEditable = (r) => r.bloqueada || r.clave === 'cantidadClases';
   const campo = (r) => {
     const attr = `data-resp="${esc(r.clave)}"${noEditable(r) ? ' disabled' : ''}`;
@@ -537,9 +540,9 @@ function botonesEtapa(id, e) {
   const hayFlujos = (datos.flujos || []).some(f => f.etapa === etapaFlujo);
   const btnFlujo = hayFlujos ? `<button type="button" class="btn btn--ghost" data-flujo="${etapaFlujo}">Flujo de mensajes para tu grupo</button>` : '';
   if (modoUneq && (id === 'encuentro' || id === 'venta')) {   // Laboratorio UNEQ: se crea para una estrategia activa
-    const u = activaElegida();
-    if (!u) return `<div class="lab-etapa__acciones"><p class="lab-etapa__estado">Primero diseña una estrategia con el Asistente Estratégico.</p><button type="button" class="btn btn--primary" data-ir-asistente>Ir al Dashboard</button></div>`;
-    return `${resumenActiva(u)}<div class="lab-etapa__acciones"><button type="button" class="btn btn--ghost" data-respuestas-uneq>Ver / editar respuestas</button>${btnFlujo}<button type="button" class="btn btn--ghost" data-formatos-libres="${id}">Elegir formatos y cantidad</button><button type="button" class="btn btn--primary" data-generar="${id}">Generar contenidos</button></div>`;
+    const u = activaElegida(id);
+    if (!u) return `<div class="lab-etapa__acciones"><p class="lab-etapa__estado">${activasUneq().length ? 'La estrategia Comunidad es solo para Encuentro. Para Venta diseña una SDV, LZMTO o VPC.' : 'Primero diseña una estrategia con el Asistente Estratégico.'}</p><button type="button" class="btn btn--primary" data-ir-asistente>Ir al Dashboard</button></div>`;
+    return `${resumenActiva(u, id)}<div class="lab-etapa__acciones"><button type="button" class="btn btn--ghost" data-respuestas-uneq="${id}">Ver / editar respuestas</button>${btnFlujo}<button type="button" class="btn btn--ghost" data-formatos-libres="${id}">Elegir formatos y cantidad</button><button type="button" class="btn btn--primary" data-generar="${id}">Generar contenidos</button></div>`;
   }
   if (datos.programa === 'open' && id === 'encuentro') {   // Encuentro en OPEN: la comunidad gratuita de WhatsApp
     const o = datos.estrategiaOpen;
@@ -1295,11 +1298,45 @@ function conectarEditor(editor, seccion) {
 
 /* --- Generar --- */
 
+/* Laboratorio UNEQ: antes de generar se pregunta si el contenido es orgánico o pagado (cada uno tendrá sus Skills).
+   Devuelve 'organico', 'pagado' o '' si se cancela. */
+function preguntarTipoUneq() {
+  return new Promise((resolver) => {
+    const fondo = document.createElement('div');
+    fondo.className = 'luneq-tipo';
+    fondo.innerHTML = `
+      <div class="luneq-tipo__caja" role="dialog" aria-modal="true" aria-labelledby="luneq-tipo-titulo">
+        <h4 id="luneq-tipo-titulo">¿Estos contenidos serán orgánicos o pagados?</h4>
+        <div class="luneq-tipo__opciones">
+          <button type="button" class="luneq-tipo__opcion" data-tipo="organico"><strong>🌱 Orgánico</strong><span>Para publicar sin publicidad</span></button>
+          <button type="button" class="luneq-tipo__opcion" data-tipo="pagado"><strong>📣 Pagado</strong><span>Anuncios</span></button>
+        </div>
+        <button type="button" class="btn btn--ghost" data-tipo="">Cancelar</button>
+      </div>`;
+    const cerrar = (tipo) => { fondo.remove(); document.removeEventListener('keydown', tecla); resolver(tipo); };
+    const tecla = (ev) => { if (ev.key === 'Escape') cerrar(''); };
+    fondo.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-tipo]');
+      if (b) cerrar(b.dataset.tipo); else if (ev.target === fondo) cerrar('');
+    });
+    document.addEventListener('keydown', tecla);
+    (document.getElementById('view-laboratorio-ia') || document.body).appendChild(fondo);
+    fondo.querySelector('[data-tipo="organico"]').focus();
+  });
+}
+
+const nombreTipoUneq = (t) => (modoUneq ? ({ organico: ' · Orgánico', pagado: ' · Pagado' }[t] || '') : '');
+
 async function generarEtapa(etapaId, btn, extra) {
   const raiz = rootEl();
   if (hayEdicionesSinGuardar(raiz)) {
     if (!confirm('Tienes cambios sin guardar en una propuesta. Si generas ahora se perderán. ¿Continuar?')) return;
     descartarEdiciones(raiz);
+  }
+  if (modoUneq && !(extra && (extra.flujo || extra.ideas || extra.tipo))) {   // los flujos de mensajes no son ni orgánicos ni pagados
+    const tipo = await preguntarTipoUneq();
+    if (!tipo) return;
+    extra = { ...(extra || {}), tipo };
   }
   const resultado = document.getElementById('lab-resultado');
   document.querySelectorAll('[data-generar], [data-generar-pagado]').forEach(b => { b.disabled = true; });
@@ -1309,7 +1346,7 @@ async function generarEtapa(etapaId, btn, extra) {
   resultado.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   try {
     // UNEQ: Encuentro y Venta se crean para la estrategia activa seleccionada.
-    const activa = modoUneq && (etapaId === 'encuentro' || etapaId === 'venta') ? activaElegida() : null;
+    const activa = modoUneq && (etapaId === 'encuentro' || etapaId === 'venta') ? activaElegida(etapaId) : null;
     const r = await generarContenidos(conFase({ etapa: etapaId, emojis: nivelEmojisActual(), emojisFavoritos: emojisFavoritosActual(), ...(activa ? { estrategiaId: activa.id } : {}), ...(extra || {}) }));
     const g = r.data;
     cerrarPaneles();   // el panel desde el que se generó se minimiza; queda solo el resultado
@@ -1318,7 +1355,7 @@ async function generarEtapa(etapaId, btn, extra) {
     if (contador) contador.textContent = `Generaciones de hoy: ${datos.usosHoy}/${datos.limiteDia}`;
     resultado.innerHTML = `
       <details class="lab-historial__item lab-acordeon lab-acordeon--nuevo" open>
-        <summary><strong>${esc(g.etapaNombre)}${g.flujoNombre ? ` · Flujo: ${esc(g.flujoNombre)}` : g.tipoContenido === 'ideas' ? ': ideas para tu grupo' : ': tus propuestas'}</strong><span class="lab-acordeon__nuevo">Nuevo</span></summary>
+        <summary><strong>${esc(g.etapaNombre)}${g.flujoNombre ? ` · Flujo: ${esc(g.flujoNombre)}` : g.tipoContenido === 'ideas' ? ': ideas para tu grupo' : ': tus propuestas'}${nombreTipoUneq(g.tipoContenido)}</strong><span class="lab-acordeon__nuevo">Nuevo</span></summary>
         <div class="lab-historial__cuerpo">
           <p class="lab-acordeon__sub">Edítalas con tu estilo o llévalas a tus mentores para pulirlas.</p>
           ${g.tareaId ? `<p class="lab-aviso">${g.tareaActualizada ? 'Quedó copiado en la tarea' : 'No se pudo copiar en la tarea'} «${esc(g.tareaTitulo || '')}». Lo que edites aquí no cambia la copia de la tarea.</p>` : ''}
@@ -1350,8 +1387,8 @@ function conectarAlumno(el) {
   el.querySelectorAll('[data-generar]').forEach(b => b.addEventListener('click', () => generarEtapa(b.dataset.generar, b)));
   el.querySelectorAll('[data-formatos-libres]').forEach(b => b.addEventListener('click', () => abrirFormatosLibres(b.dataset.formatosLibres)));
   el.querySelectorAll('[data-estrategia]').forEach(b => b.addEventListener('click', () => abrirEstrategia()));
-  el.querySelectorAll('[data-respuestas-uneq]').forEach(b => b.addEventListener('click', () => abrirRespuestasUneq()));
-  el.querySelectorAll('[data-activa-uneq]').forEach(s => s.addEventListener('change', () => { elegirActiva(s.value); pintarAlumno(); }));
+  el.querySelectorAll('[data-respuestas-uneq]').forEach(b => b.addEventListener('click', () => abrirRespuestasUneq(b.dataset.respuestasUneq)));
+  el.querySelectorAll('[data-activa-uneq]').forEach(s => s.addEventListener('change', () => { elegirActiva(s.value, s.dataset.activaUneq); pintarAlumno(); }));
   el.querySelectorAll('[data-ir-asistente]').forEach(b => b.addEventListener('click', () => document.querySelector('#sidebar .nav-item[data-nav="sub-dashboard"]')?.click()));
   el.querySelectorAll('[data-pagado]').forEach(b => b.addEventListener('click', () => abrirPagado()));
   el.querySelectorAll('[data-organico]').forEach(b => b.addEventListener('click', () => abrirOrganico('encuentro')));

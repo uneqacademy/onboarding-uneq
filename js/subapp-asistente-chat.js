@@ -376,7 +376,7 @@ export function conectarAsistente(cont) {
       espera.remove();
       ocupado = false;
       resp = {};
-      preguntarCon(`✅ <strong>Estrategia confirmada: ${esc(nombre)}</strong><p>Creé ${tareas.length} tareas en el Checklist.${sinAsignar ? ` ${sinAsignar} quedaron sin responsable porque nadie del equipo tiene ese cargo.` : ''}${pasadas ? ` ⚠️ ${pasadas} quedan con fecha ya pasada: revísalas.` : ''}</p>`, [
+      preguntarCon(`✅ <strong>Estrategia confirmada: ${esc(nombre)}</strong>${estrategia.id === 'comunidad' ? '<p>Queda solo para Encuentro.</p>' : ''}<p>Creé ${tareas.length} tareas en el Checklist.${sinAsignar ? ` ${sinAsignar} quedaron sin responsable porque nadie del equipo tiene ese cargo.` : ''}${pasadas ? ` ⚠️ ${pasadas} quedan con fecha ya pasada: revísalas.` : ''}</p>`, [
         { texto: 'Ver el Checklist', principal: true, al: () => { document.querySelector('#sidebar .nav-item[data-nav="estrategias"]')?.click(); document.querySelector('[data-pestana="seguimiento"]')?.click(); } },
         { texto: 'Ver el Historial', al: () => document.querySelector('#sidebar .nav-item[data-nav="sub-historial"]')?.click() },
         { texto: 'Diseñar otra estrategia', al: elegirEtapa }
