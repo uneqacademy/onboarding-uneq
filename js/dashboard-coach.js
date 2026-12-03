@@ -8,12 +8,12 @@
    /preguntasVivoBegin/{coachId}/{sesionId}/{preguntaId}.
    ============================================================ */
 
-import { db, auth, storage } from './firebase-config.js';
+import { db, auth } from './firebase-config.js';
 import { escaparHtml, textoAlumnoAHtml } from './util-html.js';
 import { renderAdjuntosMentor } from './adjuntos.js';
 import { botonAsistenciaHtml, abrirAsistenciaVivo, textoAsistentes } from './asistencia-vivo.js';
 import { ref, get, set, update, push } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
-import { ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-storage.js";
+import { abrirSubirSesion } from './sesion-mentor.js';
 import { getCurrentRole } from './main.js';
 import { renderEntradasNps } from './panel-sesiones.js';
 
@@ -133,9 +133,9 @@ async function cargarSesionesBeginTabla(uid) {
         <td>${s.link ? `<a href="${s.link}" target="_blank" rel="noopener">Ir al link</a>` : '—'}</td>
         <td>${promedioTexto}${entradas.length ? '<br><button class="btn btn--ghost btn-ver-comentarios-nps-begin" style="font-size:11px; padding:4px 8px; margin-top:4px;">Ver comentarios</button>' : ''}</td>
         <td>
-          ${s.resumenUrl ? `<a href="${s.resumenUrl}" target="_blank" rel="noopener">Ver Resumen ↗</a><br>` : ''}
-          <button class="btn btn--ghost btn-subir-resumen-begin" style="font-size:11px; padding:4px 8px; margin-top:4px;">${s.resumenUrl ? 'Reemplazar' : 'Subir Resumen'}</button>
-          <input type="file" class="input-resumen-sesion-begin hidden" accept=".doc,.docx">
+          ${s.sesion ? '<span class="badge badge--activo" style="font-size:10px;">✓ Publicada</span><br>' : ''}
+          ${s.resumenUrl ? `<a href="${(s.sesion && s.sesion.resumenPdfUrl) || s.resumenUrl}" target="_blank" rel="noopener">Ver Resumen ↗</a><br>` : ''}
+          ${estadoSesion === 'no_dictada' ? '—' : `<button class="btn btn--ghost btn-subir-sesion-begin" style="font-size:11px; padding:4px 8px; margin-top:4px;">${s.sesion ? 'Editar sesión' : 'Subir sesión'}</button>`}
         </td>
         <td><button class="btn btn--ghost btn-ver-preguntas-begin" style="font-size:11px; padding:4px 8px;">Ver Preguntas</button></td>
         <td>${botonAsistenciaHtml(Object.keys(asistencias[sesionId] || {}).length)}</td>
@@ -227,27 +227,9 @@ async function cargarSesionesBeginTabla(uid) {
         });
       });
 
-      const btnSubirResumen = tr.querySelector('.btn-subir-resumen-begin');
-      const inputResumen = tr.querySelector('.input-resumen-sesion-begin');
-      btnSubirResumen.addEventListener('click', () => inputResumen.click());
-      inputResumen.addEventListener('change', async () => {
-        const file = inputResumen.files[0];
-        if (!file) return;
-        const textoOriginal = btnSubirResumen.textContent;
-        btnSubirResumen.disabled = true;
-        btnSubirResumen.textContent = 'Subiendo...';
-        try {
-          const archivoRef = storageRef(storage, `resumenes-sesiones-begin/${uid}/${sesionId}`);
-          await uploadBytes(archivoRef, file);
-          const url = await getDownloadURL(archivoRef);
-          await update(ref(db, `sesionesBegin/${uid}/${sesionId}`), { resumenUrl: url });
-          await cargarSesionesBeginTabla(uid);
-        } catch (err) {
-          alert('No se pudo subir el resumen. Intenta de nuevo.');
-          btnSubirResumen.disabled = false;
-          btnSubirResumen.textContent = textoOriginal;
-        }
-      });
+      tr.querySelector('.btn-subir-sesion-begin')?.addEventListener('click', () => abrirSubirSesion({
+        tipo: 'grupal', mentoriaId: sesionId, mentoria: s, alPublicar: () => cargarSesionesBeginTabla(uid)
+      }));
     });
 }
 

@@ -58,7 +58,8 @@ service firebase.storage {
     }
     match /resumenes-sesiones-begin/{coachId}/{sesionId} {
       allow read: if perfil();
-      allow create, update: if esDe(coachId) && tamanoOk();
+      // También Dirección Académica, cuando sube la sesión a nombre de la copiloto.
+      allow create, update: if (esDe(coachId) || direccion()) && tamanoOk();
       allow delete: if esDe(coachId);
     }
 
