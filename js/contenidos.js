@@ -208,7 +208,7 @@ function formatoTiempo(seg) {
   return [h ? `${h} h` : '', m ? `${m} min` : '', s ? `${s} s` : ''].filter(Boolean).join(' ');
 }
 // Duración del archivo de video elegido (en segundos), leída en el navegador antes de subirlo; 0 si no se puede leer.
-function duracionDeArchivo(archivo) {
+export function duracionDeArchivo(archivo) {
   return new Promise(resolve => {
     const v = document.createElement('video');
     const url = URL.createObjectURL(archivo);
@@ -863,7 +863,7 @@ function siguienteOrden(obj) {
 }
 
 /* --- Portada horizontal 16:9: la imagen elegida se recorta al centro y se reduce a 1280×720 --- */
-function recortar16x9(archivo) {
+export function recortar16x9(archivo) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(archivo);
     const img = new Image();
@@ -1022,7 +1022,7 @@ function subirParteAVturb(url, trozo, alAvanzar) {
 }
 
 // Devuelve { vturb: {elementoId, scriptUrl}, aviso } cuando el video queda listo, o null si se cerró la ventana.
-async function subirVideoAVturb(archivo, nombre, msg, vivo, opciones = {}) {
+export async function subirVideoAVturb(archivo, nombre, msg, vivo, opciones = {}) {
   msg('Preparando la subida…');
   const ini = (await vturbIniciar({ nombre, tipo: archivo.type || 'video/mp4', tamano: archivo.size })).data;
   // Varias partes a la vez: una sola conexión hacia el almacenamiento de Vturb rinde muy poco.

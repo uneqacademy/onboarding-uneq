@@ -514,9 +514,9 @@
     },
     "vturbSolicitudes": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid && (((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true)) || (root.child('usuarios').child(auth.uid).child('editaContenidos').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))",
+        ".read": "auth != null && auth.uid === $uid && ((((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true)) || (root.child('usuarios').child(auth.uid).child('editaContenidos').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false)) || ((root.child('usuarios').child(auth.uid).child('roles').child('mentor').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'mentor') && root.child('usuarios').child(auth.uid).child('activo').val() !== false))",
         "$solicitudId": {
-          ".write": "auth != null && auth.uid === $uid && (((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true)) || (root.child('usuarios').child(auth.uid).child('editaContenidos').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))",
+          ".write": "auth != null && auth.uid === $uid && ((((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true)) || (root.child('usuarios').child(auth.uid).child('editaContenidos').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false)) || ((root.child('usuarios').child(auth.uid).child('roles').child('mentor').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'mentor') && root.child('usuarios').child(auth.uid).child('activo').val() !== false))",
           ".validate": "newData.hasChild('accion')",
           "accion": {
             ".validate": "newData.isString() && newData.val().length <= 30"
@@ -947,13 +947,19 @@
         }
       },
       "formulariosVistos": {
-        "$token": { ".write": "(auth != null && ((root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')) || (auth.token.email != null && root.child('equipoTareas').child('miembros').child(auth.token.email.toLowerCase().replace('.', ',')).child('activo').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))) && !newData.exists()" }
+        "$token": {
+          ".write": "(auth != null && ((root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')) || (auth.token.email != null && root.child('equipoTareas').child('miembros').child(auth.token.email.toLowerCase().replace('.', ',')).child('activo').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))) && !newData.exists()"
+        }
       },
       "formulariosEstado": {
-        "$token": { ".write": "(auth != null && ((root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')) || (auth.token.email != null && root.child('equipoTareas').child('miembros').child(auth.token.email.toLowerCase().replace('.', ',')).child('activo').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))) && !newData.exists()" }
+        "$token": {
+          ".write": "(auth != null && ((root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')) || (auth.token.email != null && root.child('equipoTareas').child('miembros').child(auth.token.email.toLowerCase().replace('.', ',')).child('activo').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))) && !newData.exists()"
+        }
       },
       "pendientes": {
-        "$token": { ".write": "(auth != null && ((root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')) || (auth.token.email != null && root.child('equipoTareas').child('miembros').child(auth.token.email.toLowerCase().replace('.', ',')).child('activo').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))) && !newData.exists()" }
+        "$token": {
+          ".write": "(auth != null && ((root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')) || (auth.token.email != null && root.child('equipoTareas').child('miembros').child(auth.token.email.toLowerCase().replace('.', ',')).child('activo').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))) && !newData.exists()"
+        }
       },
       "entradas": {
         "$token": {
@@ -962,7 +968,9 @@
             ".validate": "newData.hasChildren()",
             "$campo": {
               ".validate": "newData.isBoolean() || newData.isNumber() || (newData.isString() && newData.val().length <= 2000) || newData.hasChildren()",
-              "$sub": { ".validate": "newData.isBoolean() || newData.isNumber() || (newData.isString() && newData.val().length <= 2000)" }
+              "$sub": {
+                ".validate": "newData.isBoolean() || newData.isNumber() || (newData.isString() && newData.val().length <= 2000)"
+              }
             }
           }
         }
@@ -1082,6 +1090,51 @@
         "reacciones": {
           "$uid": {
             ".write": "auth != null && auth.uid === $uid"
+          }
+        }
+      }
+    },
+    "sesionesMentor": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true || (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))",
+        ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true || (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))",
+        "titulo": {
+          ".validate": "newData.isString() && newData.val().length <= 120"
+        },
+        "portadaUrl": {
+          ".validate": "newData.isString() && newData.val().length <= 600 && newData.val().beginsWith('https://firebasestorage.googleapis.com/')"
+        },
+        "portadaRuta": {
+          ".validate": "newData.isString() && newData.val().length <= 300"
+        },
+        "actualizadoEn": {
+          ".validate": "newData.isNumber()"
+        },
+        "$otro": {
+          ".validate": false
+        }
+      }
+    },
+    "sesionSolicitudes": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && ((root.child('usuarios').child(auth.uid).child('roles').child('mentor').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'mentor') && root.child('usuarios').child(auth.uid).child('activo').val() !== false)",
+        "$solicitudId": {
+          ".write": "auth != null && auth.uid === $uid && !data.exists() && ((root.child('usuarios').child(auth.uid).child('roles').child('mentor').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'mentor') && root.child('usuarios').child(auth.uid).child('activo').val() !== false)",
+          ".validate": "newData.hasChild('accion')",
+          "accion": {
+            ".validate": "newData.isString() && newData.val().length <= 30"
+          },
+          "datos": {
+            ".validate": true
+          },
+          "creada": {
+            ".validate": "newData.isNumber()"
+          },
+          "respuesta": {
+            ".validate": false
+          },
+          "$otro": {
+            ".validate": false
           }
         }
       }
