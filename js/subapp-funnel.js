@@ -35,7 +35,12 @@ const htmlPagina = (e) => `
       <button type="button" class="sub-pestana" role="tab" aria-selected="false" data-tab-etapa="skills">🧠 Skills</button>
     </div>
     <div data-panel-etapa="info">${tieneInformacion(e.id) ? '' : '<div class="sub-pagina__vacio">Aquí irán las preguntas de esta etapa.</div>'}</div>
-    <div data-panel-etapa="skills" class="hidden"><div class="sub-pagina__vacio">Aquí irán las instrucciones de cómo deben ser los contenidos, las secuencias y los flujos.</div></div>
+    <div data-panel-etapa="skills" class="hidden">
+      <h3 class="sub-funnel__titulo">🌱 Skills para contenido orgánico</h3>
+      <div class="sub-pagina__vacio sub-pagina__vacio--corto">Aquí irán las instrucciones de cómo deben ser los contenidos, las secuencias y los flujos orgánicos.</div>
+      <h3 class="sub-funnel__titulo">📣 Skills para contenido pagado</h3>
+      <div class="sub-pagina__vacio sub-pagina__vacio--corto">Aquí irán las instrucciones de los anuncios.</div>
+    </div>
   </div>`;
 
 const titulo = (texto) => { const t = document.getElementById('topbar-title'); if (t) t.textContent = texto; };
