@@ -13,6 +13,7 @@ import { getStorage, ref as sref, uploadBytes, getDownloadURL } from "https://ww
 import { iniciarSesionStaff } from './staff-auth.js';
 import { abrirFichaLead } from './ficha-lead.js';
 import { activarSelectoresTelefono } from '../../js/telefono-pais.js';
+import { iniciarSetters } from './setters.js';
 
 const authInstance = getAuth();
 const storageInstance = getStorage();
@@ -905,3 +906,5 @@ iniciarSesionStaff('directorComercial', async (uid) => {
 
 // Selector de código de país (bandera) en los campos de teléfono.
 activarSelectoresTelefono();
+
+iniciarSetters({ app, db });

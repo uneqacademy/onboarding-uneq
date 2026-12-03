@@ -1,13 +1,13 @@
 /* ============================================================
    tareas.js — menú "Tareas": el checklist propio de cada persona del equipo de trabajo.
-   Se muestra a cualquier cuenta (equipo o alumno) cuyo correo esté en equipoTareas/miembros.
+   Vive en el Laboratorio UNEQ: vistas «Equipo Estratégico» y Director Estratégico.
    Quien hace la tarea marca pasos, deja su entrega y la pasa a "En revisión"; aprobar o pedir
    correcciones lo hace quien lleva el seguimiento.
    ============================================================ */
 import { db, auth } from './firebase-config.js';
 import { escaparHtml } from './util-html.js';
-import { getCurrentUserNombre, esModoDemo } from './main.js';
-import { leerEsDelEquipoDeTareas } from './roles-cuenta.js';
+import { getCurrentUserNombre } from './main.js';
+import { leerEsDelEquipoDeTareas, ROLES_LABORATORIO } from './roles-cuenta.js';
 import { claveCorreo, ESTADOS, ESTADOS_RESPONSABLE, NOMBRE_ETAPA, fechaCorta, ordenarTareas, insignias, htmlContenido } from './tareas-comun.js';
 import { ref, get, update, query, orderByChild, equalTo, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 
@@ -26,7 +26,8 @@ window.addEventListener('uneq:rol-aplicado', async (e) => {
   if (!item) return;
   const soloTareas = role === 'colaborador';
   item.classList.toggle('hidden', !soloTareas);
-  if (!auth.currentUser || (role === 'alumno' && esModoDemo())) return;
+  // Las tareas viven en el Laboratorio UNEQ: el equipo las ve como su Checklist; el Director Estratégico, si además tiene propias.
+  if (!auth.currentUser || !ROLES_LABORATORIO.includes(role)) return;
   const miembro = await leerEsDelEquipoDeTareas(db, auth.currentUser.email);
   item.classList.toggle('hidden', !(miembro || soloTareas));
   if (soloTareas) abrir();

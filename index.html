@@ -23,7 +23,7 @@
 <script src="js/version-check.js?v=20261001a"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Nunito:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=20261202a">
+<link rel="stylesheet" href="css/styles.css?v=20261203a">
 <link rel="stylesheet" href="css/telefono-pais.css?v=1">
 <link rel="stylesheet" href="css/laboratorio-ia.css?v=18">
 <link rel="stylesheet" href="css/instagram.css?v=3">
@@ -200,6 +200,7 @@
         <li class="nav-item" data-role="director" data-nav="coaches">Copilotos</li>
         <li class="nav-item" data-role="director" data-nav="mentores">Mentores</li>
         <li class="nav-item hidden" data-nav="mis-datos">Mis Datos</li>
+        <li class="nav-item hidden" data-nav="equipo-trabajo">Equipo de Trabajo</li>
         <li class="nav-item" data-role="director" data-nav="rendimiento-ia">Rendimiento IA</li>
         <li class="nav-item solo-director-pleno" data-role="director" data-nav="configuracion">Configuración</li>
         <li class="nav-item" data-role="alumno" data-nav="ficha-alumno-propia">Mi Ficha Personal</li>
@@ -358,6 +359,10 @@
       <!-- ======================================================
            DASHBOARD — COPILOTO
            ====================================================== -->
+      <section id="view-dashboard-general" class="view hidden"></section>
+
+      <section id="view-equipo-trabajo" class="view hidden"></section>
+
       <section id="view-dashboard-coach" class="view hidden">
         <div class="kpi-grid">
           <div class="kpi-card">
@@ -2318,8 +2323,6 @@
       </section>
 
       <section id="view-configuracion" class="view hidden">
-        <div class="panel mb-24 hidden" id="panel-subdirectora"></div>
-        <div class="panel mb-24 hidden" id="panel-director-estrategico"></div>
         <div class="panel mb-24" data-config-seccion="metodologia">
           <div class="panel__header flex-between">
             <h3>Metodología Base para Mentores IA</h3>
@@ -2611,6 +2614,6 @@
   </div>
 </div>
 
-<script type="module" src="js/auth.js?v=20261202e"></script>
+<script type="module" src="js/auth.js?v=20261203a"></script>
 </body>
 </html>
