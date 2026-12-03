@@ -159,5 +159,6 @@
   .dash-composer { padding-left: 16px; }
   .dash-kpis { gap: 10px; }
   .dash-kpi__valor { font-size: 28px; }
+  .dash-kpi__valor--largo { font-size: 17px; }
   .dash-demo { flex-direction: column; align-items: stretch; }
 }

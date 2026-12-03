@@ -2147,3 +2147,10 @@ body.vista-ranking .content .ranking-premio .panel__body p[style*="font-weight:6
 .dg-caja strong { display: block; color: var(--color-primary); margin-bottom: 8px; }
 .dg-caja .dg-valor { font-family: var(--font-display); font-size: 30px; color: #8A93A1; }
 .dg-caja p { margin: 6px 0 0; font-size: 12.5px; color: var(--color-ink-soft); }
+/* Dashboard del Director General: ventas y marketing */
+.dg-grilla--abajo { margin-top: 14px; }
+.dg-caja--datos { border-style: solid; }
+.dg-ventas { display: grid; gap: 4px; margin-bottom: 10px; }
+.dg-ventas .dg-valor { color: var(--color-primary); font-size: 26px; }
+.dg-ventas dl { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; font-size: 12.5px; color: var(--color-ink-soft); }
+.dg-ventas dd { display: inline; margin: 0 0 0 4px; font-weight: 600; color: var(--color-ink); }

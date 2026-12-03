@@ -65,6 +65,7 @@ import './mis-datos.js';
 import './informe-ia.js';
 import './asistente-uneq.js';
 import './dashboard-director.js';
+import { calcularKpisAlumnos } from './kpis-alumnos.js';
 import './clon-entrenamiento.js';
 
 let coachesMap = {};       // uid -> nombre, solo se llena para el director
@@ -356,20 +357,6 @@ function getTelefono() {
 }
 
 
-function parsearMontoCLP(valor) {
-  if (typeof valor === 'number') return valor;
-  if (!valor) return 0;
-  const limpio = valor.toString().replace(/\./g, '').replace(',', '.');
-  return parseFloat(limpio) || 0;
-}
-
-function formatMontoPorMoneda(totalesPorMoneda) {
-  const partes = Object.entries(totalesPorMoneda)
-    .filter(([, monto]) => monto > 0)
-    .map(([moneda, monto]) => `${monto.toLocaleString('es-CL')} ${moneda}`);
-  return partes.length ? partes.join(' · ') : '$0';
-}
-
 function poblarSelectCoaches(selectEl, selectedCoachId) {
   selectEl.innerHTML = '';
   Object.entries(coachesMap).forEach(([uid, nombre]) => {
@@ -618,58 +605,8 @@ export async function cargarListasAlumnos() {
   const setTexto = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
 
   if (role === 'director') {
-    let activos = 0, open = 0, begin = 0, next = 0, exit = 0, pendientesFirma = 0;
-    const porCobrarPorMoneda = {};
-    const atrasadoPorMoneda = {};
-    const gruposContadosKpi = new Set();
-    let totalProyectos = 0;
-
-    Object.entries(alumnos).forEach(([alumnoId, alumno]) => {
-      if (alumno.esDemo) return;
-
-      // "Socias" comparten ciclo — cuentan como 1 solo proyecto, no 2.
-      // Si no tiene ciclo todavía, se cuenta igual (como antes), cada
-      // uno por su cuenta.
-      const claveKpi = alumno.cicloActualId || alumnoId;
-      if (gruposContadosKpi.has(claveKpi)) return;
-      gruposContadosKpi.add(claveKpi);
-      totalProyectos++;
-
-      const ciclo = alumno.cicloActualId ? ciclos[alumno.cicloActualId] : null;
-      const acuerdo = alumno.cicloActualId ? acuerdos[alumno.cicloActualId] : null;
-      if (!ciclo) return;
-
-      if (ciclo.estadoAlumno === 'activo') {
-        activos++;
-        if (ciclo.programa === 'open') open++;
-        else if (ciclo.programa === 'begin') begin++;
-        else if (ciclo.programa === 'next') next++;
-        else if (ciclo.programa === 'exit') exit++;
-      }
-      if (ciclo.estadoAlumno !== 'pausado' && (ciclo.estadoProceso === 'enviado_firma' || ciclo.estadoProceso === 'en_revision')) pendientesFirma++;
-
-      if (acuerdo) {
-        const moneda = acuerdo.moneda || 'CLP';
-        const montoTotal = parsearMontoCLP(acuerdo.montoTotal);
-        const descuento = parsearMontoCLP(acuerdo.descuento);
-        const abono = parsearMontoCLP(acuerdo.abono);
-        const saldoBase = montoTotal - descuento - abono;
-
-        const cuotas = acuerdo.cuotas ? Object.values(acuerdo.cuotas) : [];
-        const pagado = cuotas.filter(c => c.estado === 'pagada').reduce((s, c) => s + parsearMontoCLP(c.monto), 0);
-        const impago = cuotas.filter(c => c.estado === 'impaga').reduce((s, c) => s + parsearMontoCLP(c.monto), 0);
-
-        const porCobrar = Math.max(saldoBase - pagado, 0);
-        if (porCobrar > 0) porCobrarPorMoneda[moneda] = (porCobrarPorMoneda[moneda] || 0) + porCobrar;
-        if (impago > 0) atrasadoPorMoneda[moneda] = (atrasadoPorMoneda[moneda] || 0) + impago;
-      }
-    });
-
     // Las 4 cajas del Dashboard (js/dashboard-director.js) leen estos números.
-    window.uneqKpisDirector = {
-      activos, total: totalProyectos, open, begin, next, exit, pendFirma: pendientesFirma,
-      porCobrar: formatMontoPorMoneda(porCobrarPorMoneda), atrasado: formatMontoPorMoneda(atrasadoPorMoneda)
-    };
+    window.uneqKpisDirector = calcularKpisAlumnos(alumnos, ciclos, acuerdos);
     window.dispatchEvent(new CustomEvent('uneq:kpis-director'));
   } else if (role === 'coach') {
     let activos = 0, enOnboarding = 0, esperandoDirector = 0;
