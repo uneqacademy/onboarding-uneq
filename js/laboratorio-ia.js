@@ -21,6 +21,7 @@ import { EMOJIS_POR_CATEGORIA } from './emojis-todos.js';
 import { getCurrentRole, esModoDemo } from './main.js';
 import { pintarTareasLaboratorio } from './laboratorio-tareas.js';
 import { cargarPanelInstagram } from './instagram-panel.js';
+import { conectarVideoReels } from './video-reel.js';
 import { usarCuentaInstagram } from './instagram-carrusel.js';
 import { getFaseDemo, getH2F4Demo } from './demo.js';
 import { htmlPiezas, conectarPiezas, fijarContextoVista, fijarWhatsappVenta, fijarImagenesVista, enlazarAcordeon, cerrarOtrasPeticiones, hayEdicionesSinGuardar, descartarEdiciones } from './laboratorio-ia-vista.js';
@@ -95,6 +96,7 @@ async function cargarHistorial(alumnoId, contenedor, nombresFormato, editable) {
   contenedor.querySelectorAll('[data-g]').forEach(div => {
     const gen = lista[Number(div.dataset.g)];
     conectarPiezas(div, gen.piezas || [], { editable, guardar: (i, cambios) => guardarEdicion(alumnoId, gen.id, i, cambios) });
+    if (modoUneq) conectarVideoReels(div, gen.piezas || [], { generacionId: gen.id, etapa: gen.etapa, tipoContenido: gen.tipoContenido });
   });
   enlazarAcordeon(rootEl());
 }
@@ -1364,6 +1366,7 @@ async function generarEtapa(etapaId, btn, extra) {
         </div>
       </details>`;
     conectarPiezas(resultado, g.piezas, { editable: true, guardar: (i, cambios) => guardarEdicion(alumnoIdActual, g.id, i, cambios) });
+    if (modoUneq) conectarVideoReels(resultado, g.piezas, { generacionId: g.id, etapa: g.etapa || etapaId, tipoContenido: g.tipoContenido });   // «Subir video» en cada Reel
     enlazarAcordeon(raiz);
     cerrarOtrasPeticiones(raiz, resultado.querySelector('details'));   // el nuevo queda abierto y los demás se cierran
     const hist = document.getElementById('lab-historial');
