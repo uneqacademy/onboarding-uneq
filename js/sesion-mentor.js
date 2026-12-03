@@ -1,0 +1,243 @@
+/* ============================================================
+   sesion-mentor.js
+   «Subir sesión»: el mentor sube a mano el video y el resumen (Word);
+   la portada, el título, la fecha y la descripción se llenan solos.
+   Al aceptar, la función sesionMentorProcesar publica la sesión en el
+   módulo «Grabaciones Mentorías» de los niveles elegidos.
+   La portada y el título de cada mentor los define el Director Académico.
+   ============================================================ */
+import { db, auth, storage } from './firebase-config.js';
+import { escaparHtml } from './util-html.js';
+import { ref, get, set, update, push, onValue } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
+import { ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-storage.js";
+import { subirVideoAVturb, duracionDeArchivo, recortar16x9 } from './contenidos.js';
+import { programaLabel } from './ciclos.js';
+
+const NIVELES = ['open', 'begin', 'next', 'exit'];
+const TIPO_WORD = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const urlSegura = u => /^https:\/\//.test(String(u || ''));
+const fechaCorta = f => /^\d{4}-\d{2}-\d{2}$/.test(String(f || '')) ? String(f).split('-').reverse().join('-') : '';
+
+function pedirAlServidor(accion, datos) {
+  const uid = auth.currentUser ? auth.currentUser.uid : null;
+  if (!uid) return Promise.reject(new Error('Tu sesión se cerró. Vuelve a entrar.'));
+  const nodo = push(ref(db, `sesionSolicitudes/${uid}`));
+  const ruta = `sesionSolicitudes/${uid}/${nodo.key}`;
+  return new Promise((resolve, reject) => {
+    let cerrado = false, dejarDeEscuchar = () => {};
+    const fin = (err, ok) => {
+      if (cerrado) return;
+      cerrado = true; clearTimeout(cierre); dejarDeEscuchar();
+      if (err) reject(err); else resolve(ok);
+    };
+    const cierre = setTimeout(() => fin(new Error('El servidor tardó demasiado en responder. Intenta de nuevo.')), 130000);
+    set(nodo, { accion, datos, creada: Date.now() }).then(() => {
+      dejarDeEscuchar = onValue(ref(db, `${ruta}/respuesta`), s => {
+        if (!s.exists()) return;
+        const r = s.val();
+        if (r.ok) fin(null, r.datos || {}); else fin(new Error(r.mensaje || 'No se pudo completar.'));
+      }, err => fin(err));
+    }).catch(err => fin(err));
+  });
+}
+
+/* ---------- Mentor: ventana «Subir sesión» ---------- */
+export async function abrirSubirSesion({ mentoriaId, mentoria, alPublicar }) {
+  const uid = auth.currentUser ? auth.currentUser.uid : null;
+  if (!uid || document.getElementById('sesion-modal')) return;
+  let cfg = {}, nombre = '';
+  try {
+    const [c, n] = await Promise.all([get(ref(db, `sesionesMentor/${uid}`)), get(ref(db, `usuarios/${uid}/nombre`))]);
+    cfg = c.exists() ? c.val() : {};
+    nombre = n.exists() ? n.val() : '';
+  } catch (err) { console.warn('No se pudo leer la portada del mentor:', err); }
+
+  const publicada = mentoria.sesion || null;
+  const titulo = [cfg.titulo || `Mentoría con ${nombre || 'el mentor'}`, fechaCorta(mentoria.fecha)].filter(Boolean).join(' · ');
+  const exclusiva = mentoria.exclusivaPrograma || (mentoria.exclusivaBegin ? 'begin' : '');
+  const marcado = n => publicada ? !!(publicada.niveles && publicada.niveles[n]) : n === exclusiva;
+
+  const ov = document.createElement('div');
+  ov.className = 'modal-overlay is-visible';
+  ov.id = 'sesion-modal';
+  ov.innerHTML = `
+    <div class="modal-card" style="max-width:560px;">
+      <div class="modal-card__header"><h3 style="margin:0;">${publicada ? 'Editar sesión' : 'Subir sesión'}</h3>
+        <button type="button" class="btn btn--ghost" data-cerrar style="padding:8px 14px; line-height:1;">✕</button></div>
+      <div class="modal-card__body">
+        <div class="field mb-16"><label>Portada</label>
+          <div class="ct-portada-prev">${urlSegura(cfg.portadaUrl) ? `<img src="${escaparHtml(cfg.portadaUrl)}" alt="">` : '<span>Sin portada: pídesela al Director Académico</span>'}</div></div>
+        <div class="field mb-16"><label>Título</label><input value="${escaparHtml(titulo)}" readonly></div>
+        <div class="field mb-16"><label>Fecha</label><input value="${escaparHtml(fechaCorta(mentoria.fecha))}" readonly></div>
+        <div class="field mb-16"><label>1. Video de la sesión</label>
+          <button type="button" class="btn btn--ghost" id="ses-video-btn" style="font-size:12.5px;">⬆ ${publicada ? 'Cambiar el video…' : 'Elegir video…'}</button>
+          <input type="file" id="ses-video" accept="video/*" class="hidden">
+          <p id="ses-video-msg" class="text-soft" style="font-size:12.5px; margin:6px 0 0;">${publicada ? '✓ Ya tiene video.' : 'No cierres esta ventana mientras sube.'}</p></div>
+        <div class="field mb-16"><label>2. Resumen de la sesión (Word .docx)</label>
+          <button type="button" class="btn btn--ghost" id="ses-word-btn" style="font-size:12.5px;">📝 ${mentoria.resumenUrl ? 'Cambiar el Word…' : 'Elegir Word…'}</button>
+          <input type="file" id="ses-word" accept=".docx" class="hidden">
+          <p id="ses-word-msg" class="text-soft" style="font-size:12.5px; margin:6px 0 0;">${mentoria.resumenUrl ? '✓ Ya tiene resumen.' : 'Los alumnos también podrán descargarlo.'}</p></div>
+        <div class="field mb-16"><label>Descripción (se escribe sola desde el Word)</label>
+          <textarea id="ses-desc" maxlength="2000" style="min-height:150px;">${escaparHtml(publicada ? publicada.descripcion || '' : '')}</textarea></div>
+        <div class="field mb-16"><label>¿En qué niveles se verá?</label>
+          <div style="display:flex; gap:16px; flex-wrap:wrap; font-size:13.5px;">${NIVELES.map(n => `<label style="display:flex; gap:6px; align-items:center;"><input type="checkbox" class="ses-nivel" value="${n}" ${marcado(n) ? 'checked' : ''}> ${escaparHtml(programaLabel(n))}</label>`).join('')}</div></div>
+        <p id="ses-error" class="hidden" style="color:#C0392B; margin:0; font-size:13px;"></p>
+        <div style="display:flex; gap:8px; margin-top:16px;"><button type="button" class="btn btn--primary" id="ses-aceptar">Aceptar y publicar</button>
+          <button type="button" class="btn btn--ghost" data-cerrar>Cancelar</button></div>
+      </div>
+    </div>`;
+  document.body.appendChild(ov);
+
+  const $ = sel => ov.querySelector(sel);
+  let video = null, segundos = 0, resumenUrl = mentoria.resumenUrl || '';
+  const ocupado = { video: false, word: false, publicando: false };
+  const refrescar = () => {
+    $('#ses-aceptar').disabled = ocupado.video || ocupado.word || ocupado.publicando;
+    $('#ses-video-btn').disabled = ocupado.video || ocupado.publicando;
+    $('#ses-word-btn').disabled = ocupado.word || ocupado.publicando;
+  };
+  const mensaje = (sel, texto, esError) => { const p = $(sel); p.textContent = texto; p.style.color = esError ? '#C0392B' : ''; };
+  const error = texto => { const p = $('#ses-error'); p.textContent = texto; p.classList.toggle('hidden', !texto); };
+
+  ov.querySelectorAll('[data-cerrar]').forEach(b => b.addEventListener('click', () => {
+    if (ocupado.video && !confirm('El video todavía se está subiendo. Si cierras, se pierde la subida. ¿Cerrar?')) return;
+    ov.remove();
+  }));
+
+  async function describir() {
+    ocupado.word = true; refrescar();
+    mensaje('#ses-word-msg', 'La IA está leyendo el resumen y escribiendo la descripción…');
+    try {
+      const r = await pedirAlServidor('resumir', { mentoriaId });
+      $('#ses-desc').value = r.descripcion || '';
+      mensaje('#ses-word-msg', '✓ Resumen listo. Revisa la descripción.');
+    } catch (err) {
+      console.error(err);
+      mensaje('#ses-word-msg', `${err.message} También puedes escribir la descripción a mano.`, true);
+    }
+    ocupado.word = false; refrescar();
+  }
+
+  $('#ses-video-btn').addEventListener('click', () => $('#ses-video').click());
+  $('#ses-video').addEventListener('change', async () => {
+    const f = $('#ses-video').files[0];
+    $('#ses-video').value = '';
+    if (!f) return;
+    if (!/^video\//.test(f.type)) return mensaje('#ses-video-msg', 'Ese archivo no es un video.', true);
+    ocupado.video = true; video = null; refrescar(); error('');
+    const seg = duracionDeArchivo(f);
+    try {
+      const r = await subirVideoAVturb(f, titulo, t => mensaje('#ses-video-msg', t), () => ov.isConnected);
+      if (!r) return;
+      video = r.vturb; segundos = await seg;
+      mensaje('#ses-video-msg', '✓ Video listo.');
+    } catch (err) {
+      console.error(err);
+      mensaje('#ses-video-msg', err.message || 'No se pudo subir el video. Intenta de nuevo.', true);
+    }
+    ocupado.video = false; refrescar();
+  });
+
+  $('#ses-word-btn').addEventListener('click', () => $('#ses-word').click());
+  $('#ses-word').addEventListener('change', async () => {
+    const f = $('#ses-word').files[0];
+    $('#ses-word').value = '';
+    if (!f) return;
+    if (!/\.docx$/i.test(f.name)) return mensaje('#ses-word-msg', 'Debe ser un Word .docx.', true);
+    if (f.size >= 25 * 1024 * 1024) return mensaje('#ses-word-msg', 'El Word pesa más de 25 MB.', true);
+    ocupado.word = true; refrescar(); error('');
+    mensaje('#ses-word-msg', 'Subiendo el resumen…');
+    try {
+      const destino = storageRef(storage, `resumenes-mentorias/${uid}/${mentoriaId}`);
+      await uploadBytes(destino, f, { contentType: TIPO_WORD });
+      resumenUrl = await getDownloadURL(destino);
+      await update(ref(db, `mentorias/${uid}/${mentoriaId}`), { resumenUrl });
+    } catch (err) {
+      console.error(err);
+      ocupado.word = false; refrescar();
+      return mensaje('#ses-word-msg', 'No se pudo subir el resumen. Intenta de nuevo.', true);
+    }
+    await describir();
+  });
+
+  $('#ses-aceptar').addEventListener('click', async () => {
+    const niveles = [...ov.querySelectorAll('.ses-nivel:checked')].map(x => x.value);
+    const descripcion = $('#ses-desc').value.trim();
+    if (!video && !(publicada && publicada.vturb)) return error('Falta subir el video.');
+    if (!resumenUrl) return error('Falta subir el resumen (Word).');
+    if (!descripcion) return error('Falta la descripción.');
+    if (!niveles.length) return error('Marca en qué niveles se verá la sesión.');
+    ocupado.publicando = true; refrescar(); error('');
+    $('#ses-aceptar').textContent = 'Publicando…';
+    try {
+      const datos = { mentoriaId, niveles, descripcion };
+      if (video) { datos.vturb = video; datos.duracionSeg = segundos || 0; }
+      await pedirAlServidor('publicar', datos);
+      ov.remove();
+      alert('Sesión publicada en Grabaciones Mentorías.');
+      if (alPublicar) await alPublicar();
+    } catch (err) {
+      console.error(err);
+      ocupado.publicando = false; refrescar();
+      $('#ses-aceptar').textContent = 'Aceptar y publicar';
+      error(err.message || 'No se pudo publicar. Intenta de nuevo.');
+    }
+  });
+
+  // Ya había un Word subido y la sesión aún no se publica: la descripción se escribe al abrir.
+  if (resumenUrl && !publicada) await describir();
+}
+
+/* ---------- Director Académico: portada y título de las sesiones de un mentor ---------- */
+export async function pintarPortadaSesiones(mentorUid, contenedor) {
+  const snap = await get(ref(db, `sesionesMentor/${mentorUid}`));
+  const cfg = snap.exists() ? snap.val() : {};
+  contenedor.innerHTML = `
+    <div style="max-width:420px;">
+      <div class="field mb-16"><label>Título de sus sesiones</label><input class="ses-cfg-titulo" maxlength="120" placeholder="Ej: Mentoría de Ventas" value="${escaparHtml(cfg.titulo || '')}"></div>
+      <div class="field mb-16"><label>Foto de portada (horizontal 16:9)</label>
+        <div class="ct-portada-prev">${urlSegura(cfg.portadaUrl) ? `<img src="${escaparHtml(cfg.portadaUrl)}" alt="">` : '<span>Sin portada</span>'}</div>
+        <button type="button" class="btn btn--ghost ses-cfg-elegir" style="font-size:12px; margin-top:6px;">Elegir imagen</button>
+        <input type="file" class="ses-cfg-file hidden" accept="image/*"></div>
+      <button type="button" class="btn btn--primary ses-cfg-guardar" style="font-size:12px; padding:5px 12px;">Guardar</button>
+      <span class="ses-cfg-msg text-soft" style="font-size:12px; margin-left:8px;"></span>
+    </div>`;
+  const $ = sel => contenedor.querySelector(sel);
+  let imagen = null;
+  $('.ses-cfg-elegir').addEventListener('click', () => $('.ses-cfg-file').click());
+  $('.ses-cfg-file').addEventListener('change', async () => {
+    const f = $('.ses-cfg-file').files[0];
+    $('.ses-cfg-file').value = '';
+    if (!f) return;
+    try {
+      imagen = await recortar16x9(f);
+      const im = document.createElement('img');
+      im.src = URL.createObjectURL(imagen);
+      $('.ct-portada-prev').replaceChildren(im);
+      $('.ses-cfg-msg').textContent = 'Falta guardar.';
+    } catch (err) { $('.ses-cfg-msg').textContent = 'No se pudo leer esa imagen.'; }
+  });
+  $('.ses-cfg-guardar').addEventListener('click', async () => {
+    const boton = $('.ses-cfg-guardar');
+    boton.disabled = true;
+    $('.ses-cfg-msg').textContent = 'Guardando…';
+    try {
+      const campos = { titulo: $('.ses-cfg-titulo').value.trim(), actualizadoEn: Date.now() };
+      if (imagen) {
+        // La portada anterior no se borra: las sesiones ya publicadas la siguen usando.
+        const ruta = `contenidos-portadas/mentores/${mentorUid}_${Date.now()}.jpg`;
+        const destino = storageRef(storage, ruta);
+        await uploadBytes(destino, imagen, { contentType: 'image/jpeg' });
+        campos.portadaUrl = await getDownloadURL(destino);
+        campos.portadaRuta = ruta;
+      }
+      await update(ref(db, `sesionesMentor/${mentorUid}`), campos);
+      imagen = null;
+      $('.ses-cfg-msg').textContent = '✓ Guardado.';
+    } catch (err) {
+      console.error(err);
+      $('.ses-cfg-msg').textContent = 'No se pudo guardar. Intenta de nuevo.';
+    }
+    boton.disabled = false;
+  });
+}

@@ -19,6 +19,7 @@ import { ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gsta
 import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signOut as signOutSecundaria, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
 import { aplicarClampTexto } from './texto-clamp.js';
+import { abrirSubirSesion, pintarPortadaSesiones } from './sesion-mentor.js';
 import { getCurrentRole, setNav } from './main.js';
 import { programaLabel } from './ciclos.js';
 import { textoPrograma } from './etiqueta-programa.js';
@@ -126,6 +127,7 @@ async function cargarMentoresView() {
         <td title="Promedio de las evaluaciones de los últimos 60 días">${npsTexto}</td>
         <td style="display:flex; gap:6px; flex-wrap:wrap;">
           <button class="btn btn--ghost btn-mentorias-mentor" style="font-size:11px; padding:4px 8px;">Mentorías</button>
+          <button class="btn btn--ghost btn-portada-sesiones" style="font-size:11px; padding:4px 8px;">Portada y título</button>
           <button class="btn btn--ghost btn-gestionar-roles-mentor" style="font-size:11px; padding:4px 8px;">Roles</button>
           <button class="btn btn--ghost btn-editar-datos-mentor" style="font-size:11px; padding:4px 8px;">Editar Datos</button>
           <button class="btn btn--ghost btn-restablecer-password-mentor" style="font-size:11px; padding:4px 8px;">Restablecer Contraseña</button>
@@ -196,6 +198,17 @@ async function cargarMentoresView() {
           await update(ref(db, `usuarios/${uid}`), { roles: nuevosRoles, rol: null });
           await cargarMentoresView();
         });
+      });
+
+      let filaPortadaSesiones = null;
+      tr.querySelector('.btn-portada-sesiones').addEventListener('click', async () => {
+        if (filaPortadaSesiones) { filaPortadaSesiones.remove(); filaPortadaSesiones = null; return; }
+        filaPortadaSesiones = document.createElement('tr');
+        filaPortadaSesiones.innerHTML = '<td colspan="6" style="background:#F7F8FA; padding:14px 16px;"><p class="text-soft" style="font-size:13px; margin:0;">Cargando...</p></td>';
+        tr.insertAdjacentElement('afterend', filaPortadaSesiones);
+        const celda = filaPortadaSesiones.querySelector('td');
+        try { await pintarPortadaSesiones(uid, celda); }
+        catch (err) { console.error(err); celda.textContent = 'No se pudo cargar. Intenta de nuevo.'; }
       });
 
       let filaMentoriasMentor = null;
@@ -1091,9 +1104,9 @@ async function cargarMentoriasView() {
         <td>${m.link ? `<a href="${m.link}" target="_blank" rel="noopener">Ir al link</a>` : '—'}</td>
         <td>${promedioTexto}${entradas.length ? '<br><button class="btn btn--ghost btn-ver-comentarios-nps" style="font-size:11px; padding:4px 8px; margin-top:4px;">Ver comentarios</button>' : ''}</td>
         <td>
+          ${m.sesion ? '<span class="badge badge--activo" style="font-size:10px;">✓ Publicada</span><br>' : ''}
           ${m.resumenUrl ? `<a href="${m.resumenUrl}" target="_blank" rel="noopener">Ver Resumen ↗</a><br>` : ''}
-          <button class="btn btn--ghost btn-subir-resumen" style="font-size:11px; padding:4px 8px; margin-top:4px;">${m.resumenUrl ? 'Reemplazar' : 'Subir Resumen'}</button>
-          <input type="file" class="input-resumen-mentoria hidden" accept=".doc,.docx">
+          ${estadoMentoria === 'no_dictada' ? '—' : `<button class="btn btn--ghost btn-subir-sesion" style="font-size:11px; padding:4px 8px; margin-top:4px;">${m.sesion ? 'Editar sesión' : 'Subir sesión'}</button>`}
         </td>
         <td><button class="btn btn--ghost btn-ver-preguntas-vivo" style="font-size:11px; padding:4px 8px;">Ver Preguntas</button></td>
         <td>${botonAsistenciaHtml(Object.keys(asistencias[mentoriaId] || {}).length)}</td>
@@ -1174,27 +1187,8 @@ async function cargarMentoriasView() {
         });
       });
 
-      const btnSubirResumen = tr.querySelector('.btn-subir-resumen');
-      const inputResumen = tr.querySelector('.input-resumen-mentoria');
-      btnSubirResumen.addEventListener('click', () => inputResumen.click());
-      inputResumen.addEventListener('change', async () => {
-        const file = inputResumen.files[0];
-        if (!file) return;
-        const textoOriginal = btnSubirResumen.textContent;
-        btnSubirResumen.disabled = true;
-        btnSubirResumen.textContent = 'Subiendo...';
-        try {
-          const archivoRef = storageRef(storage, `resumenes-mentorias/${uid}/${mentoriaId}`);
-          await uploadBytes(archivoRef, file);
-          const url = await getDownloadURL(archivoRef);
-          await update(ref(db, `mentorias/${uid}/${mentoriaId}`), { resumenUrl: url });
-          await cargarMentoriasView();
-        } catch (err) {
-          alert('No se pudo subir el resumen. Intenta de nuevo.');
-          btnSubirResumen.disabled = false;
-          btnSubirResumen.textContent = textoOriginal;
-        }
-      });
+      const btnSubirSesion = tr.querySelector('.btn-subir-sesion');
+      if (btnSubirSesion) btnSubirSesion.addEventListener('click', () => abrirSubirSesion({ mentoriaId, mentoria: m, alPublicar: cargarMentoriasView }));
 
       tr.querySelector('.btn-copiar-link-nps-mentoria').addEventListener('click', () => {
         const url = construirLinkNpsMentoria(uid, mentoriaId, '');
