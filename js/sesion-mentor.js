@@ -123,7 +123,7 @@ export async function abrirSubirSesion({ mentorId, mentoriaId, mentoria, alPubli
         <div class="field mb-16"><label>2. Resumen de la sesión (Word .docx)</label>
           <button type="button" class="btn btn--ghost" id="ses-word-btn" style="font-size:12.5px;">📝 ${mentoria && mentoria.resumenUrl ? 'Cambiar el Word…' : 'Elegir Word…'}</button>
           <input type="file" id="ses-word" accept=".docx" class="hidden">
-          <p id="ses-word-msg" class="text-soft" style="font-size:12.5px; margin:6px 0 0;">${mentoria && mentoria.resumenUrl ? '✓ Ya tiene resumen.' : 'Los alumnos también podrán descargarlo.'}</p></div>
+          <p id="ses-word-msg" class="text-soft" style="font-size:12.5px; margin:6px 0 0;">${mentoria && mentoria.resumenUrl ? '✓ Ya tiene resumen.' : 'Los alumnos lo descargarán en PDF.'}</p></div>
         <div class="field mb-16"><label>Descripción (se escribe sola desde el Word)</label>
           <textarea id="ses-desc" maxlength="2000" style="min-height:150px;">${escaparHtml(publicada ? publicada.descripcion || '' : '')}</textarea></div>
         <div class="field mb-16"><label>¿En qué niveles se verá?</label>
@@ -204,7 +204,7 @@ export async function abrirSubirSesion({ mentorId, mentoriaId, mentoria, alPubli
     mensaje('#ses-word-msg', 'Subiendo el resumen…');
     try {
       const destino = storageRef(storage, `resumenes-mentorias/${uid}/${mentoriaId}`);
-      await uploadBytes(destino, f, { contentType: TIPO_WORD });
+      await uploadBytes(destino, f, { contentType: TIPO_WORD, contentDisposition: 'attachment; filename="Resumen de la sesion.docx"' });
       resumenUrl = await getDownloadURL(destino);
       await update(ref(db, `mentorias/${uid}/${mentoriaId}`), { resumenUrl });
     } catch (err) {
@@ -227,9 +227,9 @@ export async function abrirSubirSesion({ mentorId, mentoriaId, mentoria, alPubli
     try {
       const datos = { mentorId: uid, mentoriaId, niveles, descripcion };
       if (video) { datos.vturb = video; datos.duracionSeg = segundos || 0; }
-      await pedirAlServidor('publicar', datos);
+      const r = await pedirAlServidor('publicar', datos);
       ov.remove();
-      alert('Sesión publicada en Grabaciones Mentorías.');
+      alert((r && r.aviso) || 'Sesión publicada en Grabaciones Mentorías.');
       if (alPublicar) await alPublicar();
     } catch (err) {
       console.error(err);
