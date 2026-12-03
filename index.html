@@ -364,64 +364,77 @@
 
       <section id="view-equipo-trabajo" class="view hidden"></section>
 
-      <section id="view-dashboard-coach" class="view hidden">
-        <div class="kpi-grid">
-          <div class="kpi-card">
-            <div class="kpi-card__label">Mis Alumnos Activos</div>
-            <div class="kpi-card__value" id="kpi-coach-alumnos-activos">—</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-card__label">En Onboarding</div>
-            <div class="kpi-card__value accent" id="kpi-coach-en-onboarding">—</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-card__label">Esperando al Director</div>
-            <div class="kpi-card__value warning" id="kpi-coach-esperando-director">—</div>
-          </div>
-          <div class="kpi-card hidden" id="kpi-card-mi-evaluacion">
-            <div class="kpi-card__label">Mi Evaluación</div>
-            <div class="kpi-card__value accent" id="kpi-mi-evaluacion-valor">—</div>
-          </div>
-        </div>
+      <section id="view-dashboard-coach" class="view dash-dir hidden">
+        <div id="dash-inicio-coach" class="dash-inicio">
+          <div class="dash-hero">
+            <div id="asistente-avatar-coach" class="dash-hero__avatar" aria-hidden="true">✨</div>
+            <h1 class="dash-hero__titulo">Hola <span id="dash-saludo-nombre-coach">equipo</span>, ¿cómo te ayudo?</h1>
+            <p class="dash-hero__sub">Pregúntame por tus alumnos, dudas repetidas, ranking o el Test Brújula. <span class="dash-hero__nota">No puedo ver pagos ni acuerdos.</span></p>
 
-        <div class="panel mb-24">
-          <div class="panel__header" style="display:flex; align-items:center; gap:10px;">
-            <div id="asistente-avatar-coach" style="width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg, var(--color-primary), var(--color-accent)); display:flex; align-items:center; justify-content:center; color:#fff; font-size:15px; flex-shrink:0; overflow:hidden;">✨</div>
-            <div style="flex:1;"><h3 style="margin:0;" id="asistente-nombre-coach">Director IA</h3></div>
-            <button type="button" class="btn btn--ghost hidden" id="asistente-borrar-coach" style="font-size:11px; padding:4px 10px;">Borrar conversación</button>
-          </div>
-          <div class="panel__body" style="padding:0;">
-            <div id="asistente-chat-mensajes-coach" style="min-height:260px; max-height:260px; overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:14px; background:var(--color-surface-alt);">
-              <button type="button" class="btn btn--ghost hidden" id="asistente-ver-mas-coach" style="font-size:11px; padding:4px 10px; align-self:center;">Ver mensajes anteriores</button>
-              <div id="asistente-bienvenida-coach">
-              <div style="display:flex; gap:10px; align-items:flex-start;">
-                <div style="width:28px; height:28px; border-radius:50%; background:var(--color-primary); flex-shrink:0; display:flex; align-items:center; justify-content:center; color:#fff; font-size:13px;">✨</div>
-                <div style="background:#fff; padding:12px 16px; border-radius:14px; border-top-left-radius:4px; max-width:82%; box-shadow:0 1px 2px rgba(0,0,0,0.06);">
-                  <p style="margin:0; font-size:13.5px; line-height:1.5;">¡Hola! Pregúntame sobre tus alumnos, dudas repetidas, resultados del Test Brújula y más — siempre alineado con la metodología UNEQ. (No puedo ver datos de pagos ni acuerdos.)</p>
-                </div>
-              </div>
-              </div>
+            <form class="dash-composer" id="dash-hero-form-coach" autocomplete="off">
+              <input type="text" id="dash-hero-input-coach" placeholder="Pregunta lo que quieras sobre tus alumnos…" aria-label="Pregúntale al Director IA" maxlength="2000">
+              <button type="submit" class="dash-composer__enviar" aria-label="Enviar pregunta">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </form>
+
+            <div class="dash-chips" id="dash-chips-coach">
+              <button type="button" class="dash-chip" data-pregunta="Dame un resumen de mis alumnos activos">Resumen de mis alumnos</button>
+              <button type="button" class="dash-chip" data-pregunta="¿Cuáles son las dudas más repetidas de los alumnos?">Dudas más repetidas</button>
+              <button type="button" class="dash-chip" data-pregunta="¿Qué dicen los resultados del Test Brújula de mis alumnos?">Resultados del Test Brújula</button>
+              <button type="button" class="dash-chip" data-pregunta="¿Quién va primero en el ranking de este mes?">¿Quién va primero en el ranking?</button>
             </div>
-            <div style="display:flex; gap:10px; padding:14px 16px; border-top:1px solid var(--color-border); align-items:center;">
-              <input type="text" id="asistente-chat-input-coach" placeholder="Escribe tu pregunta..." style="flex:1; border:1px solid var(--color-border); border-radius:20px; padding:10px 16px; font-size:13.5px; background:#fff;">
-              <button type="button" id="asistente-chat-enviar-coach" style="width:38px; height:38px; border-radius:50%; background:var(--color-accent); border:none; display:flex; align-items:center; justify-content:center; color:#fff; cursor:pointer; flex-shrink:0; font-size:14px;">➤</button>
+            <button type="button" id="dash-ver-conversacion-coach" class="dash-link hidden">Ver mi conversación anterior</button>
+          </div>
+
+          <div class="dash-kpis dash-kpis--auto" aria-label="Datos principales">
+            <div class="dash-kpi">
+              <div class="dash-kpi__titulo">Mis alumnos activos</div>
+              <div class="dash-kpi__fila">
+                <div class="dash-kpi__valor" id="kpi-coach-alumnos-activos">—</div>
+                <span class="dash-kpi__icono"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19M10 11a3.2 3.2 0 1 0 0-6.4A3.2 3.2 0 0 0 10 11zM20 19v-1.2a3 3 0 0 0-2.2-2.9M15.8 4.8a3.2 3.2 0 0 1 0 6.1"/></svg></span>
+              </div>
+              <div class="dash-kpi__pie">con acceso vigente</div>
+            </div>
+            <div class="dash-kpi">
+              <div class="dash-kpi__titulo">En onboarding</div>
+              <div class="dash-kpi__fila">
+                <div class="dash-kpi__valor" id="kpi-coach-en-onboarding">—</div>
+                <span class="dash-kpi__icono"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg></span>
+              </div>
+              <div class="dash-kpi__pie">partiendo su proceso</div>
+            </div>
+            <div class="dash-kpi dash-kpi--warning">
+              <div class="dash-kpi__titulo">Esperando al Director</div>
+              <div class="dash-kpi__fila">
+                <div class="dash-kpi__valor" id="kpi-coach-esperando-director">—</div>
+                <span class="dash-kpi__icono"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>
+              </div>
+              <div class="dash-kpi__pie">pendientes de revisión</div>
+            </div>
+            <div class="dash-kpi hidden" id="kpi-card-mi-evaluacion">
+              <div class="dash-kpi__titulo">Mi evaluación</div>
+              <div class="dash-kpi__fila">
+                <div class="dash-kpi__valor" id="kpi-mi-evaluacion-valor">—</div>
+                <span class="dash-kpi__icono"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4 2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.6-4.8 2.6 1-5.4-4-3.8 5.4-.7z"/></svg></span>
+              </div>
+              <div class="dash-kpi__pie">promedio de tus evaluaciones</div>
             </div>
           </div>
-        </div>
 
-        <div class="panel">
-          <div class="panel__header"><h3>Mis alumnos asignados</h3></div>
-          <div class="panel__body" style="padding:0;">
-            <table class="data-table">
-              <thead>
-                <tr><th>Alumno</th><th>Programa</th><th>Estado Proceso</th><th>Estado Alumno</th><th>Onboarding</th><th>Fase</th><th>Fecha Ingreso</th><th>Fecha Egreso</th><th>Días Activo</th><th>Días Restantes</th></tr>
-              </thead>
-              <tbody id="tabla-alumnos-dashboard-coach"></tbody>
-            </table>
+          <div class="panel dash-panel">
+            <div class="panel__header"><h3>Mis alumnos asignados</h3></div>
+            <div class="panel__body dash-tabla" style="padding:0;">
+              <table class="data-table">
+                <thead>
+                  <tr><th>Alumno</th><th>Programa</th><th>Estado Proceso</th><th>Estado Alumno</th><th>Onboarding</th><th>Fase</th><th>Fecha Ingreso</th><th>Fecha Egreso</th><th>Días Activo</th><th>Días Restantes</th></tr>
+                </thead>
+                <tbody id="tabla-alumnos-dashboard-coach"></tbody>
+              </table>
+            </div>
           </div>
-        </div>
 
-        <div class="panel hidden" id="panel-sesiones-begin" style="margin-top:24px;">
+        <div class="panel hidden dash-panel" id="panel-sesiones-begin">
           <div class="panel__header"><h3>Sesiones Grupales BEGIN y OPEN</h3></div>
           <div class="panel__body">
             <p class="text-soft mb-16" style="font-size:13px;">Como Copiloto de Cabecera, tus sesiones grupales las ven los alumnos del nivel que elijas (BEGIN, OPEN o ambos), sin importar quién sea su copiloto.</p>
@@ -447,11 +460,44 @@
           </div>
         </div>
 
-        <div class="panel" style="margin-top:24px;">
-          <div class="panel__header"><h3>🎭 Ver como Alumno (Demo)</h3></div>
-          <div class="panel__body">
-            <p class="text-soft mb-16" style="font-size:13px;">Mira la app como la ve un alumno, para presentarla. Es un alumno ficticio: no cuenta en ninguna estadística y <strong>nada de lo que hagas ahí lo ven los alumnos</strong>. Entra en OPEN; dentro del modo demo puedes saltar a BEGIN, NEXT o eXIT desde la barra amarilla de arriba.</p>
+          <div class="dash-demo">
+            <div class="dash-demo__texto">
+              <strong>🎭 Ver como Alumno (Demo)</strong>
+              <span>Prueba la experiencia real de un alumno sin crear datos falsos: no cuenta en ninguna estadística y nada de lo que hagas ahí lo ven los alumnos. Entras en OPEN; dentro del modo demo puedes saltar a BEGIN, NEXT o eXIT desde la barra amarilla de arriba.</span>
+            </div>
             <button type="button" class="btn btn--accent btn-ver-demo" data-programa="open">Ver como Alumno (Demo)</button>
+          </div>
+        </div>
+
+        <!-- Conversación ampliada (aparece al enviar la primera pregunta) -->
+        <div id="dash-chat-coach" class="dash-chat hidden">
+          <div class="dash-chat__barra">
+            <button type="button" class="dash-volver" id="dash-volver-coach">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m15 6-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Volver al Dashboard
+            </button>
+            <div class="dash-chat__quien">
+              <div id="asistente-avatar-coach-chat" class="dash-chat__avatar" aria-hidden="true">✨</div>
+              <div>
+                <div class="dash-chat__nombre" id="asistente-nombre-coach">Director IA</div>
+                <div class="dash-chat__rol">Asistente de UNEQ</div>
+              </div>
+            </div>
+            <button type="button" class="dash-link hidden" id="asistente-borrar-coach">Empezar de nuevo</button>
+          </div>
+
+          <div class="dash-chat__mensajes" id="asistente-chat-mensajes-coach">
+            <button type="button" class="btn btn--ghost hidden" id="asistente-ver-mas-coach" style="font-size:11px; padding:4px 10px; align-self:center;">Ver mensajes anteriores</button>
+          </div>
+
+          <div class="dash-chat__pie">
+            <div class="dash-composer dash-composer--chat">
+              <textarea id="asistente-chat-input-coach" rows="1" placeholder="Pregúntale al Director IA lo que quieras…" aria-label="Escribe tu pregunta" maxlength="2000" enterkeyhint="send"></textarea>
+              <button type="button" id="asistente-chat-enviar-coach" class="dash-composer__enviar" aria-label="Enviar pregunta">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+            <p class="dash-chat__aviso">El Director IA puede equivocarse. Revisa lo importante antes de actuar.</p>
           </div>
         </div>
       </section>
@@ -1155,93 +1201,137 @@
       <!-- ======================================================
            DASHBOARD — MENTOR
            ====================================================== -->
-      <section id="view-dashboard-mentor" class="view hidden">
-        <div class="kpi-grid" id="kpi-grid-mentor">
-          <div class="kpi-card">
-            <div class="kpi-card__label">Activos · Open</div>
-            <div class="kpi-card__value" id="kpi-mentor-open">—</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-card__label">Activos · Begin</div>
-            <div class="kpi-card__value" id="kpi-mentor-begin">—</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-card__label">Activos · Next</div>
-            <div class="kpi-card__value" id="kpi-mentor-next">—</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-card__label">Activos · eXIT</div>
-            <div class="kpi-card__value" id="kpi-mentor-exit">—</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-card__label">Total Alumnos Activos</div>
-            <div class="kpi-card__value accent" id="kpi-mentor-total">—</div>
-          </div>
-        </div>
+      <section id="view-dashboard-mentor" class="view dash-dir hidden">
+        <div id="dash-inicio-mentor" class="dash-inicio">
+          <div class="dash-hero">
+            <div id="asistente-avatar-mentor" class="dash-hero__avatar" aria-hidden="true">✨</div>
+            <h1 class="dash-hero__titulo">Hola <span id="dash-saludo-nombre-mentor">equipo</span>, ¿cómo te ayudo?</h1>
+            <p class="dash-hero__sub">Pregúntame por tus alumnos, dudas repetidas, ranking o el Test Brújula. <span class="dash-hero__nota">No puedo ver pagos ni acuerdos.</span></p>
 
-        <!-- Accesos rápidos: próxima sesión + última pregunta BOX -->
-        <div class="mb-24" id="dashboard-accesos-rapidos-grid" style="display:grid; grid-template-columns: 1fr 1fr; gap:14px;">
-          <div class="panel" id="card-dashboard-proxima-sesion" style="cursor:pointer;">
-            <div class="panel__body">
-              <p class="text-soft" style="font-size:10.5px; text-transform:uppercase; letter-spacing:0.5px; margin:0 0 8px;">📅 Próxima Sesión en Vivo</p>
-              <p id="dashboard-proxima-sesion-texto" style="font-weight:700; margin:0; font-size:14px;">—</p>
-              <p id="dashboard-proxima-sesion-sub" class="text-soft" style="margin:4px 0 0; font-size:12px;"></p>
-            </div>
-          </div>
-          <div class="panel" id="card-dashboard-ultima-pregunta" style="cursor:pointer;">
-            <div class="panel__body">
-              <p class="text-soft" style="font-size:10.5px; text-transform:uppercase; letter-spacing:0.5px; margin:0 0 8px;">💬 Última Pregunta BOX Inteligente</p>
-              <p id="dashboard-ultima-pregunta-texto" style="font-weight:700; margin:0; font-size:14px; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">—</p>
-              <p id="dashboard-ultima-pregunta-sub" class="text-soft" style="margin:4px 0 0; font-size:12px;"></p>
-            </div>
-          </div>
-        </div>
+            <form class="dash-composer" id="dash-hero-form-mentor" autocomplete="off">
+              <input type="text" id="dash-hero-input-mentor" placeholder="Pregunta lo que quieras sobre los alumnos…" aria-label="Pregúntale al Director IA" maxlength="2000">
+              <button type="submit" class="dash-composer__enviar" aria-label="Enviar pregunta">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </form>
 
-        <!-- Director IA -->
-        <div class="panel mb-24">
-          <div class="panel__header" style="display:flex; align-items:center; gap:10px;">
-            <div id="asistente-avatar-mentor" style="width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg, var(--color-primary), var(--color-accent)); display:flex; align-items:center; justify-content:center; color:#fff; font-size:15px; flex-shrink:0; overflow:hidden;">✨</div>
-            <div style="flex:1;">
-              <h3 style="margin:0;" id="asistente-nombre-mentor">Director IA</h3>
+            <div class="dash-chips" id="dash-chips-mentor">
+              <button type="button" class="dash-chip" data-pregunta="¿Cuáles son las dudas más repetidas de los alumnos?">Dudas más repetidas</button>
+              <button type="button" class="dash-chip" data-pregunta="Dame un resumen de los alumnos activos de cada programa">Resumen de alumnos activos</button>
+              <button type="button" class="dash-chip" data-pregunta="¿Qué dicen los resultados del Test Brújula de los alumnos?">Resultados del Test Brújula</button>
+              <button type="button" class="dash-chip" data-pregunta="¿Quién va primero en el ranking de este mes?">¿Quién va primero en el ranking?</button>
             </div>
-            <button type="button" class="btn btn--ghost hidden" id="asistente-borrar-mentor" style="font-size:11px; padding:4px 10px;">Borrar conversación</button>
+            <button type="button" id="dash-ver-conversacion-mentor" class="dash-link hidden">Ver mi conversación anterior</button>
           </div>
-          <div class="panel__body" style="padding:0;">
-            <div id="asistente-chat-mensajes-mentor" style="min-height:260px; max-height:260px; overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:14px; background:var(--color-surface-alt);">
-              <button type="button" class="btn btn--ghost hidden" id="asistente-ver-mas-mentor" style="font-size:11px; padding:4px 10px; align-self:center;">Ver mensajes anteriores</button>
-              <div id="asistente-bienvenida-mentor">
-              <div style="display:flex; gap:10px; align-items:flex-start;">
-                <div style="width:28px; height:28px; border-radius:50%; background:var(--color-primary); flex-shrink:0; display:flex; align-items:center; justify-content:center; color:#fff; font-size:13px;">✨</div>
-                <div style="background:#fff; padding:12px 16px; border-radius:14px; border-top-left-radius:4px; max-width:82%; box-shadow:0 1px 2px rgba(0,0,0,0.06);">
-                  <p style="margin:0; font-size:13.5px; line-height:1.5;">¡Hola! Pregúntame sobre tus alumnos, dudas repetidas, resultados del Test Brújula y más — siempre alineado con la metodología UNEQ. (No puedo ver datos de pagos ni acuerdos.)</p>
-                </div>
+
+          <div class="dash-kpis dash-kpis--cinco" id="kpi-grid-mentor" aria-label="Alumnos activos">
+            <div class="dash-kpi dash-kpi--total">
+              <div class="dash-kpi__titulo">Alumnos activos</div>
+              <div class="dash-kpi__fila">
+                <div class="dash-kpi__valor" id="kpi-mentor-total">—</div>
+                <span class="dash-kpi__icono"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19M10 11a3.2 3.2 0 1 0 0-6.4A3.2 3.2 0 0 0 10 11zM20 19v-1.2a3 3 0 0 0-2.2-2.9M15.8 4.8a3.2 3.2 0 0 1 0 6.1"/></svg></span>
               </div>
+              <div class="dash-kpi__pie">en todos los programas</div>
+            </div>
+            <div class="dash-kpi">
+              <div class="dash-kpi__titulo">Activos · Open</div>
+              <div class="dash-kpi__fila">
+                <div class="dash-kpi__valor" id="kpi-mentor-open">—</div>
+                <span class="dash-kpi__icono"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19M10 11a3.2 3.2 0 1 0 0-6.4A3.2 3.2 0 0 0 10 11zM20 19v-1.2a3 3 0 0 0-2.2-2.9M15.8 4.8a3.2 3.2 0 0 1 0 6.1"/></svg></span>
               </div>
+              <div class="dash-kpi__pie">con acceso vigente</div>
             </div>
-            <div style="display:flex; gap:10px; padding:14px 16px; border-top:1px solid var(--color-border); align-items:center;">
-              <input type="text" id="asistente-chat-input-mentor" placeholder="Escribe tu pregunta..." style="flex:1; border:1px solid var(--color-border); border-radius:20px; padding:10px 16px; font-size:13.5px; background:#fff;">
-              <button type="button" id="asistente-chat-enviar-mentor" style="width:38px; height:38px; border-radius:50%; background:var(--color-accent); border:none; display:flex; align-items:center; justify-content:center; color:#fff; cursor:pointer; flex-shrink:0; font-size:14px;">➤</button>
+            <div class="dash-kpi">
+              <div class="dash-kpi__titulo">Activos · Begin</div>
+              <div class="dash-kpi__fila">
+                <div class="dash-kpi__valor" id="kpi-mentor-begin">—</div>
+                <span class="dash-kpi__icono"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19M10 11a3.2 3.2 0 1 0 0-6.4A3.2 3.2 0 0 0 10 11zM20 19v-1.2a3 3 0 0 0-2.2-2.9M15.8 4.8a3.2 3.2 0 0 1 0 6.1"/></svg></span>
+              </div>
+              <div class="dash-kpi__pie">con acceso vigente</div>
+            </div>
+            <div class="dash-kpi">
+              <div class="dash-kpi__titulo">Activos · Next</div>
+              <div class="dash-kpi__fila">
+                <div class="dash-kpi__valor" id="kpi-mentor-next">—</div>
+                <span class="dash-kpi__icono"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19M10 11a3.2 3.2 0 1 0 0-6.4A3.2 3.2 0 0 0 10 11zM20 19v-1.2a3 3 0 0 0-2.2-2.9M15.8 4.8a3.2 3.2 0 0 1 0 6.1"/></svg></span>
+              </div>
+              <div class="dash-kpi__pie">con acceso vigente</div>
+            </div>
+            <div class="dash-kpi">
+              <div class="dash-kpi__titulo">Activos · eXIT</div>
+              <div class="dash-kpi__fila">
+                <div class="dash-kpi__valor" id="kpi-mentor-exit">—</div>
+                <span class="dash-kpi__icono"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19M10 11a3.2 3.2 0 1 0 0-6.4A3.2 3.2 0 0 0 10 11zM20 19v-1.2a3 3 0 0 0-2.2-2.9M15.8 4.8a3.2 3.2 0 0 1 0 6.1"/></svg></span>
+              </div>
+              <div class="dash-kpi__pie">con acceso vigente</div>
             </div>
           </div>
-        </div>
 
-        <div class="panel mb-24">
-          <div class="panel__header"><h3>Mi Perfil</h3></div>
-          <div class="panel__body" style="display:flex; align-items:center; gap:20px; flex-wrap:wrap;">
-            <div>
-              <p style="margin:0 0 4px;">Mi NPS resumido</p>
-              <p class="kpi-card__value accent" style="margin:0;" id="mentor-nps-resumen">—</p>
-              <p class="text-soft" style="margin:4px 0 0; font-size:12px;">Promedio de todas las evaluaciones de tus mentorías en vivo.</p>
+          <div class="dash-kpis dash-kpis--tres" id="dashboard-accesos-rapidos-grid">
+            <div class="dash-kpi dash-kpi--acceso" id="card-dashboard-proxima-sesion" role="button" tabindex="0">
+              <div class="dash-kpi__titulo">Próxima sesión en vivo</div>
+              <div class="dash-kpi__fila">
+                <p class="dash-kpi__texto" id="dashboard-proxima-sesion-texto">—</p>
+                <span class="dash-kpi__icono"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg></span>
+              </div>
+              <p class="dash-kpi__pie" id="dashboard-proxima-sesion-sub"></p>
+            </div>
+            <div class="dash-kpi dash-kpi--acceso" id="card-dashboard-ultima-pregunta" role="button" tabindex="0">
+              <div class="dash-kpi__titulo">Última pregunta de BOX</div>
+              <div class="dash-kpi__fila">
+                <p class="dash-kpi__texto" id="dashboard-ultima-pregunta-texto">—</p>
+                <span class="dash-kpi__icono"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v11H10l-5 4z"/><path d="M9.5 9h5M9.5 12h3"/></svg></span>
+              </div>
+              <p class="dash-kpi__pie" id="dashboard-ultima-pregunta-sub"></p>
+            </div>
+            <div class="dash-kpi">
+              <div class="dash-kpi__titulo">Mi NPS resumido</div>
+              <div class="dash-kpi__fila">
+                <div class="dash-kpi__valor" id="mentor-nps-resumen">—</div>
+                <span class="dash-kpi__icono"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4 2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.6-4.8 2.6 1-5.4-4-3.8 5.4-.7z"/></svg></span>
+              </div>
+              <div class="dash-kpi__pie">promedio de las evaluaciones de tus mentorías</div>
             </div>
           </div>
-        </div>
 
-
-        <div class="panel" style="margin-top:24px;">
-          <div class="panel__header"><h3>🎭 Ver como Alumno (Demo)</h3></div>
-          <div class="panel__body">
-            <p class="text-soft mb-16" style="font-size:13px;">Mira la app como la ve un alumno, para presentarla. Es un alumno ficticio: no cuenta en ninguna estadística y <strong>nada de lo que hagas ahí lo ven los alumnos</strong>. Entra en OPEN; dentro del modo demo puedes saltar a BEGIN, NEXT o eXIT desde la barra amarilla de arriba.</p>
+          <div class="dash-demo">
+            <div class="dash-demo__texto">
+              <strong>🎭 Ver como Alumno (Demo)</strong>
+              <span>Prueba la experiencia real de un alumno sin crear datos falsos: no cuenta en ninguna estadística y nada de lo que hagas ahí lo ven los alumnos. Entras en OPEN; dentro del modo demo puedes saltar a BEGIN, NEXT o eXIT desde la barra amarilla de arriba.</span>
+            </div>
             <button type="button" class="btn btn--accent btn-ver-demo" data-programa="open">Ver como Alumno (Demo)</button>
+          </div>
+        </div>
+
+        <!-- Conversación ampliada (aparece al enviar la primera pregunta) -->
+        <div id="dash-chat-mentor" class="dash-chat hidden">
+          <div class="dash-chat__barra">
+            <button type="button" class="dash-volver" id="dash-volver-mentor">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m15 6-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Volver al Dashboard
+            </button>
+            <div class="dash-chat__quien">
+              <div id="asistente-avatar-mentor-chat" class="dash-chat__avatar" aria-hidden="true">✨</div>
+              <div>
+                <div class="dash-chat__nombre" id="asistente-nombre-mentor">Director IA</div>
+                <div class="dash-chat__rol">Asistente de UNEQ</div>
+              </div>
+            </div>
+            <button type="button" class="dash-link hidden" id="asistente-borrar-mentor">Empezar de nuevo</button>
+          </div>
+
+          <div class="dash-chat__mensajes" id="asistente-chat-mensajes-mentor">
+            <button type="button" class="btn btn--ghost hidden" id="asistente-ver-mas-mentor" style="font-size:11px; padding:4px 10px; align-self:center;">Ver mensajes anteriores</button>
+          </div>
+
+          <div class="dash-chat__pie">
+            <div class="dash-composer dash-composer--chat">
+              <textarea id="asistente-chat-input-mentor" rows="1" placeholder="Pregúntale al Director IA lo que quieras…" aria-label="Escribe tu pregunta" maxlength="2000" enterkeyhint="send"></textarea>
+              <button type="button" id="asistente-chat-enviar-mentor" class="dash-composer__enviar" aria-label="Enviar pregunta">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+            <p class="dash-chat__aviso">El Director IA puede equivocarse. Revisa lo importante antes de actuar.</p>
           </div>
         </div>
       </section>
