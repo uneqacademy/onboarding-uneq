@@ -10,6 +10,7 @@
 
 import { db } from './firebase-config.js';
 import { ref, get, set } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
+import { abrirSesionComoDireccion, pintarPortadaSesiones } from './sesion-mentor.js';
 
 export function escaparHtml(texto) {
   return String(texto == null ? '' : texto)
@@ -72,6 +73,7 @@ export async function renderPanelSesionesDirector(coachUid, contenedor) {
         <div style="flex:1; min-width:200px;">${titulo}</div>
         <div>${extraHtml}</div>
         <div>NPS: <strong>${promedioDe(entradas)}</strong></div>
+        ${puedeEliminar && sesiones[id] && sesiones[id].estado !== 'no_dictada' ? `<button type="button" class="btn btn--ghost btn-sesion-grupal-dir" style="font-size:11px; padding:3px 8px;">${sesiones[id].sesion ? 'Editar sesión' : 'Subir sesión'}</button>` : ''}
         <button type="button" class="btn btn--ghost btn-ver-coment-sesion" style="font-size:11px; padding:3px 8px;" ${entradas.length ? '' : 'disabled'}>Ver comentarios</button>
         ${puedeEliminar ? '<button type="button" class="btn btn--ghost btn-eliminar-sesion-dir" style="font-size:11px; padding:3px 8px; color:#C0392B;">Eliminar</button>' : ''}
       </div>
@@ -79,7 +81,11 @@ export async function renderPanelSesionesDirector(coachUid, contenedor) {
     </div>`;
 
   contenedor.innerHTML = `
-    <strong style="font-size:13px;">Sesiones Grupales BEGIN y OPEN</strong>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+      <strong style="font-size:13px;">Sesiones Grupales BEGIN y OPEN</strong>
+      <button type="button" class="btn btn--ghost btn-portada-grupal" style="font-size:11px; padding:3px 8px;">Portada y título</button>
+    </div>
+    <div class="portada-grupal hidden" style="margin:10px 0; padding:12px; background:#fff; border-radius:8px;"></div>
     ${activas.length ? activas.map(([id, s]) => fila(
       id,
       `${formatFecha(s.fecha)} · ${formatHora(s)}${s.audiencia === 'open' ? ' <span class="badge badge--activo" style="font-size:9px;">OPEN</span>' : (s.audiencia === 'ambos' ? ' <span class="badge badge--activo" style="font-size:9px;">BEGIN + OPEN</span>' : '')}`,
@@ -95,8 +101,19 @@ export async function renderPanelSesionesDirector(coachUid, contenedor) {
         return fila(x.sesionId, `Sesión eliminada · ${rango}`, '<span class="text-soft" style="font-size:11px;">Eliminada</span>', x.entradas, false);
       }).join('')}` : ''}`;
 
+  contenedor.querySelector('.btn-portada-grupal').addEventListener('click', async () => {
+    const caja = contenedor.querySelector('.portada-grupal');
+    if (!caja.classList.toggle('hidden')) {
+      try { await pintarPortadaSesiones(coachUid, caja); }
+      catch (err) { console.error(err); caja.textContent = 'No se pudo cargar. Intenta de nuevo.'; }
+    }
+  });
+
   contenedor.querySelectorAll('.sesion-director-item').forEach(item => {
     const id = item.dataset.sesionId;
+    item.querySelector('.btn-sesion-grupal-dir')?.addEventListener('click', () => abrirSesionComoDireccion({
+      tipo: 'grupal', mentorId: coachUid, mentoriaId: id, alPublicar: () => renderPanelSesionesDirector(coachUid, contenedor)
+    }));
     const btnComent = item.querySelector('.btn-ver-coment-sesion');
     const cajaComent = item.querySelector('.coment-sesion');
     if (btnComent) btnComent.addEventListener('click', () => cajaComent.classList.toggle('hidden'));

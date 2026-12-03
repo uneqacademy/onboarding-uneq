@@ -1,12 +1,13 @@
 /* ============================================================
    sesion-mentor.js
-   «Subir sesión»: el mentor sube a mano el video y el resumen (Word);
-   la portada, el título, la fecha y la descripción se llenan solos.
+   «Subir sesión»: el mentor (o la copiloto de cabecera) sube a mano el
+   video y el resumen (Word); la portada, el título, la fecha, la
+   descripción y los niveles se llenan solos.
    Al aceptar, la función sesionMentorProcesar publica la sesión en el
-   módulo «Grabaciones Mentorías» de los niveles elegidos.
-   La portada y el título de cada mentor los define el Director Académico.
-   El Director Académico y la Sub-directora pueden subirla a nombre de un
-   mentor: solo ellos ven los selectores de titular y de mentoría.
+   módulo de grabaciones de cada nivel que corresponde.
+   La portada y el título de cada titular los define el Director Académico.
+   El Director Académico y la Sub-directora pueden subirla a nombre de otro:
+   solo ellos ven los selectores y pueden cambiar los niveles.
    ============================================================ */
 import { db, auth, storage } from './firebase-config.js';
 import { escaparHtml } from './util-html.js';
@@ -16,6 +17,18 @@ import { subirVideoAVturb, duracionDeArchivo, recortar16x9 } from './contenidos.
 import { programaLabel } from './ciclos.js';
 
 const NIVELES = ['open', 'begin', 'next', 'exit'];
+// Tipo de sesión: mentoría (mentorias/{uid}) o grupal de copiloto de cabecera (sesionesBegin/{uid}).
+const TIPOS = {
+  mentoria: { raiz: 'mentorias', carpeta: 'resumenes-mentorias', nombre: 'Mentoría con', titular: 'el mentor' },
+  grupal: { raiz: 'sesionesBegin', carpeta: 'resumenes-sesiones-begin', nombre: 'Sesión grupal con', titular: 'la copiloto' }
+};
+// A quién iba la sesión (el servidor aplica la misma regla).
+function nivelesDeSesion(tipo, m) {
+  if (!m) return [];
+  if (tipo === 'grupal') return m.audiencia === 'ambos' ? ['open', 'begin'] : m.audiencia === 'open' ? ['open'] : ['begin'];
+  const exclusiva = m.exclusivaPrograma || (m.exclusivaBegin ? 'begin' : '');
+  return NIVELES.includes(exclusiva) ? [exclusiva] : ['begin', 'next', 'exit'];
+}
 const TIPO_WORD = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const urlSegura = u => /^https:\/\//.test(String(u || ''));
 const fechaCorta = f => /^\d{4}-\d{2}-\d{2}$/.test(String(f || '')) ? String(f).split('-').reverse().join('-') : '';
@@ -43,18 +56,23 @@ function pedirAlServidor(accion, datos) {
   });
 }
 
-/* ---------- Dirección Académica: elegir el titular y la mentoría ---------- */
-export async function abrirSesionComoDireccion({ mentorId = '', mentoriaId = '', alPublicar } = {}) {
+/* ---------- Dirección Académica: elegir el titular y la sesión ---------- */
+export async function abrirSesionComoDireccion({ tipo = 'mentoria', mentorId = '', mentoriaId = '', alPublicar } = {}) {
   if (document.getElementById('sesion-modal')) return;
   let mentores = [], mentorias = [];
   try {
     const u = await get(ref(db, 'usuarios'));
-    mentores = Object.entries(u.exists() ? u.val() : {})
-      .filter(([, x]) => x.activo !== false && ((x.roles && x.roles.mentor) || x.rol === 'mentor'))
-      .map(([id, x]) => [id, x.nombre || x.email || 'Mentor'])
-      .sort((a, b) => a[1].localeCompare(b[1], 'es'));
+    const activos = Object.entries(u.exists() ? u.val() : {}).filter(([, x]) => x.activo !== false);
+    const nombreDe = x => x.nombre || x.email || 'Sin nombre';
+    const porNombre = (a, b) => a[1].localeCompare(b[1], 'es');
+    // El valor de cada opción es «tipo|uid».
+    mentores = [
+      ...activos.filter(([, x]) => (x.roles && x.roles.mentor) || x.rol === 'mentor').map(([id, x]) => [`mentoria|${id}`, nombreDe(x)]).sort(porNombre),
+      ...activos.filter(([, x]) => ((x.roles && x.roles.coach) || x.rol === 'coach') && x.coachCabeceraBegin === true)
+        .map(([id, x]) => [`grupal|${id}`, `${nombreDe(x)} (copiloto de cabecera)`]).sort(porNombre)
+    ];
     if (mentorId) {
-      const s = await get(ref(db, `mentorias/${mentorId}`));
+      const s = await get(ref(db, `${TIPOS[tipo].raiz}/${mentorId}`));
       mentorias = Object.entries(s.exists() ? s.val() : {})
         .filter(([, m]) => m.estado !== 'no_dictada')
         .sort((a, b) => (b[1].fecha || '').localeCompare(a[1].fecha || ''));
@@ -70,22 +88,23 @@ export async function abrirSesionComoDireccion({ mentorId = '', mentoriaId = '',
     || mentorias.find(([, m]) => !m.sesion && (m.fecha || '') <= hoy)
     || mentorias[0];
   await abrirSubirSesion({
-    mentorId, mentoriaId: elegida ? elegida[0] : '', mentoria: elegida ? elegida[1] : null, alPublicar,
+    tipo, mentorId, mentoriaId: elegida ? elegida[0] : '', mentoria: elegida ? elegida[1] : null, alPublicar,
     direccion: { mentores, mentorias }
   });
 }
 
-function htmlTitular(direccion, mentorId, mentoriaId) {
+function htmlTitular(direccion, titular, mentorId, mentoriaId) {
   const opcion = (valor, texto, actual) => `<option value="${escaparHtml(valor)}" ${valor === actual ? 'selected' : ''}>${escaparHtml(texto)}</option>`;
   return `<div class="field mb-16"><label>Titular de la sesión</label>
-      <select id="ses-titular">${opcion('', 'Elige el mentor…', mentorId)}${direccion.mentores.map(([id, n]) => opcion(id, n, mentorId)).join('')}</select></div>
+      <select id="ses-titular">${opcion('', 'Elige quién la dictó…', mentorId ? titular : '')}${direccion.mentores.map(([id, n]) => opcion(id, n, titular)).join('')}</select></div>
     ${direccion.mentorias.length ? `<div class="field mb-16"><label>Mentoría que se sube</label>
       <select id="ses-mentoria">${direccion.mentorias.map(([id, m]) => opcion(id, [fechaCorta(m.fecha), m.hora, m.sesion ? '(ya publicada)' : ''].filter(Boolean).join(' '), mentoriaId)).join('')}</select></div>`
-    : mentorId ? '<p class="text-soft" style="font-size:13px;">Este mentor no tiene mentorías agendadas.</p>' : ''}`;
+    : mentorId ? '<p class="text-soft" style="font-size:13px;">No tiene sesiones agendadas.</p>' : ''}`;
 }
 
 /* ---------- Ventana «Subir sesión» ---------- */
-export async function abrirSubirSesion({ mentorId, mentoriaId, mentoria, alPublicar, direccion = null }) {
+export async function abrirSubirSesion({ tipo = 'mentoria', mentorId, mentoriaId, mentoria, alPublicar, direccion = null }) {
+  const t = TIPOS[tipo];
   const yo = auth.currentUser ? auth.currentUser.uid : null;
   if (!yo || document.getElementById('sesion-modal')) return;
   const uid = direccion ? mentorId : yo;   // titular de la sesión
@@ -98,9 +117,11 @@ export async function abrirSubirSesion({ mentorId, mentoriaId, mentoria, alPubli
 
   const publicada = (mentoria && mentoria.sesion) || null;
   const lista = !!(uid && mentoria);   // falta elegir titular o mentoría
-  const titulo = [cfg.titulo || `Mentoría con ${nombre || 'el mentor'}`, fechaCorta(mentoria && mentoria.fecha)].filter(Boolean).join(' · ');
-  const exclusiva = mentoria ? mentoria.exclusivaPrograma || (mentoria.exclusivaBegin ? 'begin' : '') : '';
-  const marcado = n => publicada ? !!(publicada.niveles && publicada.niveles[n]) : n === exclusiva;
+  const titulo = [cfg.titulo || `${t.nombre} ${nombre || t.titular}`, fechaCorta(mentoria && mentoria.fecha)].filter(Boolean).join(' · ');
+  // Los niveles salen de a quién iba la sesión; solo Dirección los cambia (y se respeta lo que haya fijado).
+  const propios = nivelesDeSesion(tipo, mentoria);
+  const usarPublicados = publicada && publicada.niveles && (direccion || publicada.nivelesManual);
+  const marcado = n => usarPublicados ? !!publicada.niveles[n] : propios.includes(n);
 
   const ov = document.createElement('div');
   ov.className = 'modal-overlay is-visible';
@@ -110,10 +131,10 @@ export async function abrirSubirSesion({ mentorId, mentoriaId, mentoria, alPubli
       <div class="modal-card__header"><h3 style="margin:0;">${publicada ? 'Editar sesión' : 'Subir sesión'}</h3>
         <button type="button" class="btn btn--ghost" data-cerrar style="padding:8px 14px; line-height:1;">✕</button></div>
       <div class="modal-card__body">
-        ${direccion ? htmlTitular(direccion, uid, mentoriaId) : ''}
+        ${direccion ? htmlTitular(direccion, uid ? `${tipo}|${uid}` : '', uid, mentoriaId) : ''}
         <div class="${lista ? '' : 'hidden'}">
         <div class="field mb-16"><label>Portada</label>
-          <div class="ct-portada-prev">${urlSegura(cfg.portadaUrl) ? `<img src="${escaparHtml(cfg.portadaUrl)}" alt="">` : `<span>Sin portada: ${direccion ? 'cárgala en Mentores > Portada y título' : 'pídesela al Director Académico'}</span>`}</div></div>
+          <div class="ct-portada-prev">${urlSegura(cfg.portadaUrl) ? `<img src="${escaparHtml(cfg.portadaUrl)}" alt="">` : `<span>Sin portada: ${direccion ? (tipo === 'grupal' ? 'cárgala en Copilotos > Sesiones BEGIN' : 'cárgala en Mentores > Portada y título') : 'pídesela al Director Académico'}</span>`}</div></div>
         <div class="field mb-16"><label>Título</label><input value="${escaparHtml(titulo)}" readonly></div>
         <div class="field mb-16"><label>Fecha</label><input value="${escaparHtml(fechaCorta(mentoria && mentoria.fecha))}" readonly></div>
         <div class="field mb-16"><label>1. Video de la sesión</label>
@@ -126,8 +147,9 @@ export async function abrirSubirSesion({ mentorId, mentoriaId, mentoria, alPubli
           <p id="ses-word-msg" class="text-soft" style="font-size:12.5px; margin:6px 0 0;">${mentoria && mentoria.resumenUrl ? '✓ Ya tiene resumen.' : 'Los alumnos lo descargarán en PDF.'}</p></div>
         <div class="field mb-16"><label>Descripción (se escribe sola desde el Word)</label>
           <textarea id="ses-desc" maxlength="2000" style="min-height:150px;">${escaparHtml(publicada ? publicada.descripcion || '' : '')}</textarea></div>
-        <div class="field mb-16"><label>¿En qué niveles se verá?</label>
-          <div style="display:flex; gap:16px; flex-wrap:wrap; font-size:13.5px;">${NIVELES.map(n => `<label style="display:flex; gap:6px; align-items:center;"><input type="checkbox" class="ses-nivel" value="${n}" ${marcado(n) ? 'checked' : ''}> ${escaparHtml(programaLabel(n))}</label>`).join('')}</div></div>
+        <div class="field mb-16"><label>Niveles donde se verá</label>
+          <div style="display:flex; gap:16px; flex-wrap:wrap; font-size:13.5px;">${NIVELES.map(n => `<label style="display:flex; gap:6px; align-items:center;"><input type="checkbox" class="ses-nivel" value="${n}" ${marcado(n) ? 'checked' : ''} ${direccion ? '' : 'disabled'}> ${escaparHtml(programaLabel(n))}</label>`).join('')}</div>
+          <p class="text-soft" style="font-size:12px; margin:6px 0 0;">${direccion ? 'Vienen marcados según a quién iba la sesión; puedes cambiarlos.' : 'Se asignan solos según a quién iba la sesión.'}</p></div>
         <p id="ses-error" class="hidden" style="color:#C0392B; margin:0; font-size:13px;"></p>
         <div style="display:flex; gap:8px; margin-top:16px;"><button type="button" class="btn btn--primary" id="ses-aceptar">Aceptar y publicar</button>
           <button type="button" class="btn btn--ghost" data-cerrar>Cancelar</button></div>
@@ -155,15 +177,15 @@ export async function abrirSubirSesion({ mentorId, mentoriaId, mentoria, alPubli
   }));
 
   // Al cambiar el titular o la mentoría, la ventana se vuelve a llenar sola.
-  const cambiar = (nuevoMentor, nuevaMentoria) => { ov.remove(); abrirSesionComoDireccion({ mentorId: nuevoMentor, mentoriaId: nuevaMentoria, alPublicar }); };
-  if ($('#ses-titular')) $('#ses-titular').addEventListener('change', e => cambiar(e.target.value, ''));
-  if ($('#ses-mentoria')) $('#ses-mentoria').addEventListener('change', e => cambiar(uid, e.target.value));
+  const cambiar = (nuevoTipo, nuevoMentor, nuevaMentoria) => { ov.remove(); abrirSesionComoDireccion({ tipo: nuevoTipo, mentorId: nuevoMentor, mentoriaId: nuevaMentoria, alPublicar }); };
+  if ($('#ses-titular')) $('#ses-titular').addEventListener('change', e => { const [nuevoTipo, id] = e.target.value.split('|'); cambiar(nuevoTipo || 'mentoria', id || '', ''); });
+  if ($('#ses-mentoria')) $('#ses-mentoria').addEventListener('change', e => cambiar(tipo, uid, e.target.value));
 
   async function describir() {
     ocupado.word = true; refrescar();
     mensaje('#ses-word-msg', 'La IA está leyendo el resumen y escribiendo la descripción…');
     try {
-      const r = await pedirAlServidor('resumir', { mentorId: uid, mentoriaId });
+      const r = await pedirAlServidor('resumir', { tipo, mentorId: uid, mentoriaId });
       $('#ses-desc').value = r.descripcion || '';
       mensaje('#ses-word-msg', '✓ Resumen listo. Revisa la descripción.');
     } catch (err) {
@@ -203,10 +225,10 @@ export async function abrirSubirSesion({ mentorId, mentoriaId, mentoria, alPubli
     ocupado.word = true; refrescar(); error('');
     mensaje('#ses-word-msg', 'Subiendo el resumen…');
     try {
-      const destino = storageRef(storage, `resumenes-mentorias/${uid}/${mentoriaId}`);
+      const destino = storageRef(storage, `${t.carpeta}/${uid}/${mentoriaId}`);
       await uploadBytes(destino, f, { contentType: TIPO_WORD, contentDisposition: 'attachment; filename="Resumen de la sesion.docx"' });
       resumenUrl = await getDownloadURL(destino);
-      await update(ref(db, `mentorias/${uid}/${mentoriaId}`), { resumenUrl });
+      await update(ref(db, `${t.raiz}/${uid}/${mentoriaId}`), { resumenUrl });
     } catch (err) {
       console.error(err);
       ocupado.word = false; refrescar();
@@ -225,11 +247,11 @@ export async function abrirSubirSesion({ mentorId, mentoriaId, mentoria, alPubli
     ocupado.publicando = true; refrescar(); error('');
     $('#ses-aceptar').textContent = 'Publicando…';
     try {
-      const datos = { mentorId: uid, mentoriaId, niveles, descripcion };
+      const datos = { tipo, mentorId: uid, mentoriaId, niveles, descripcion };
       if (video) { datos.vturb = video; datos.duracionSeg = segundos || 0; }
       const r = await pedirAlServidor('publicar', datos);
       ov.remove();
-      alert((r && r.aviso) || 'Sesión publicada en Grabaciones Mentorías.');
+      alert((r && r.aviso) || `Sesión publicada en las grabaciones de ${((r && r.niveles) || niveles).map(programaLabel).join(', ')}.`);
       if (alPublicar) await alPublicar();
     } catch (err) {
       console.error(err);
