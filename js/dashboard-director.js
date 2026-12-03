@@ -1,6 +1,7 @@
 /* ============================================================
    dashboard-director.js
-   Dashboard del Director/a (y Sub-directora):
+   Dashboard del Director/a (y Sub-directora). El saludo y el chat ampliado también los usan
+   los dashboards de Mentor y Copiloto (sus cajas de datos las llenan mentores.js y alumnos.js):
    - Saludo con el nombre de la sesión.
    - Caja de pregunta al Director IA: al enviar (o tocar una pregunta sugerida) la conversación se
      amplía y aparece "Volver al Dashboard". El chat en sí vive en asistente-uneq.js (mismos ids
@@ -118,26 +119,32 @@ export function pintarCajasKpi(cont, d, clave) {
 
 /* ---------- Saludo ---------- */
 function actualizarSaludo() {
-  const el = document.getElementById('dash-saludo-nombre');
   const fuente = document.querySelector('#sidebar-user-info strong');
-  if (!el || !fuente) return;
+  if (!fuente) return;
   const primero = (fuente.textContent || '').trim().split(/\s+/)[0];
-  if (primero && primero !== '—') el.textContent = primero;
+  if (!primero || primero === '—') return;
+  ['', '-mentor', '-coach'].forEach((p) => {
+    const el = document.getElementById(`dash-saludo-nombre${p}`);
+    if (el) el.textContent = primero;
+  });
 }
 
 /* ---------- Chat ampliado ---------- */
-function iniciarChat() {
-  const inicio = document.getElementById('dash-inicio');
-  const chat = document.getElementById('dash-chat');
-  const heroForm = document.getElementById('dash-hero-form');
-  const heroInput = document.getElementById('dash-hero-input');
-  const chatInput = document.getElementById('asistente-chat-input-director');
-  const chatEnviar = document.getElementById('asistente-chat-enviar-director');
-  const mensajes = document.getElementById('asistente-chat-mensajes-director');
-  const verConv = document.getElementById('dash-ver-conversacion');
+// El mismo inicio + chat ampliado sirve para Director, Mentor y Copiloto (los ids del Director van sin sufijo).
+function iniciarChat(rol) {
+  const p = rol === 'director' ? '' : `-${rol}`;
+  const inicio = document.getElementById(`dash-inicio${p}`);
+  const chat = document.getElementById(`dash-chat${p}`);
+  const heroForm = document.getElementById(`dash-hero-form${p}`);
+  const heroInput = document.getElementById(`dash-hero-input${p}`);
+  const chatInput = document.getElementById(`asistente-chat-input-${rol}`);
+  const chatEnviar = document.getElementById(`asistente-chat-enviar-${rol}`);
+  const mensajes = document.getElementById(`asistente-chat-mensajes-${rol}`);
+  const verConv = document.getElementById(`dash-ver-conversacion${p}`);
   if (!inicio || !chat || !heroForm || !chatInput || !chatEnviar) return;
 
   let hayHistorial = false;
+  let fondoBloqueado = false; // solo quien bloqueó el desplazamiento de fondo lo libera
   const esMovil = () => window.matchMedia('(max-width: 900px)').matches;
 
   // La caja de escribir crece con el texto pero con un tope de alto (después se desplaza por dentro).
@@ -168,10 +175,11 @@ function iniciarChat() {
       chat.style.top = (vv ? vv.offsetTop : 0) + 'px';
       chat.style.height = (vv ? vv.height : window.innerHeight) + 'px';
       document.body.style.overflow = 'hidden';
+      fondoBloqueado = true;
     } else {
       chat.style.top = '';
       chat.style.height = '';
-      document.body.style.overflow = '';
+      if (fondoBloqueado) { document.body.style.overflow = ''; fondoBloqueado = false; }
     }
   }
   window.visualViewport?.addEventListener('resize', () => { ajustarVisor(); if (!chat.classList.contains('hidden')) irAlFinal(); });
@@ -207,16 +215,16 @@ function iniciarChat() {
     heroInput.value = '';
     preguntar(t);
   });
-  document.getElementById('dash-chips')?.addEventListener('click', (ev) => {
+  document.getElementById(`dash-chips${p}`)?.addEventListener('click', (ev) => {
     const chip = ev.target.closest('.dash-chip');
     if (chip) preguntar(chip.dataset.pregunta);
   });
-  document.getElementById('dash-volver')?.addEventListener('click', mostrarInicio);
+  document.getElementById(`dash-volver${p}`)?.addEventListener('click', mostrarInicio);
   verConv?.addEventListener('click', mostrarChat);
 
   // asistente-uneq.js avisa cuántos mensajes hay guardados.
   window.addEventListener('uneq:asistente-historial', (ev) => {
-    if (!ev.detail || ev.detail.sufijo !== 'director') return;
+    if (!ev.detail || ev.detail.sufijo !== rol) return;
     hayHistorial = ev.detail.cantidad > 0;
     if (!chat.classList.contains('hidden')) irAlFinal();
     verConv?.classList.toggle('hidden', !hayHistorial || !chat.classList.contains('hidden'));
@@ -240,6 +248,15 @@ window.addEventListener('uneq:rol-aplicado', () => { pintarCajas(); actualizarSa
 const infoSesion = document.getElementById('sidebar-user-info');
 if (infoSesion) new MutationObserver(actualizarSaludo).observe(infoSesion, { childList: true, subtree: true, characterData: true });
 
-iniciarChat();
+['director', 'mentor', 'coach'].forEach(iniciarChat);
+
+// Cajas que abren otra sección: también con el teclado.
+document.querySelectorAll('.dash-kpi--acceso').forEach((caja) => {
+  caja.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    ev.preventDefault();
+    caja.click();
+  });
+});
 pintarCajas();
 actualizarSaludo();

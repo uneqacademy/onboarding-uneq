@@ -162,3 +162,23 @@
   .dash-kpi__valor--largo { font-size: 17px; }
   .dash-demo { flex-direction: column; align-items: stretch; }
 }
+/* ---------- Mentor y Copiloto: mismas cajas, con título fijo ---------- */
+.dash-kpi__titulo { font-size: 12.5px; font-weight: 600; color: var(--color-ink-soft); padding: 6px 0; }
+.dash-kpis--cinco { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.dash-kpis--tres { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: -12px; }
+.dash-kpis--auto { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.dash-kpi--acceso { cursor: pointer; }
+.dash-kpi--acceso:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.dash-kpi__texto {
+  margin: 0; min-width: 0; font-family: var(--font-display); font-weight: 700; font-size: 16px; line-height: 1.35;
+  color: var(--color-primary); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere;
+}
+p.dash-kpi__pie { margin: 0; }
+.dash-panel { margin: 0 0 22px; }
+.dash-tabla { overflow-x: auto; }
+@media (max-width: 900px) {
+  .dash-kpis--cinco { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-kpis--cinco .dash-kpi--total { grid-column: 1 / -1; }
+  .dash-kpis--tres { grid-template-columns: 1fr; margin-top: -12px; }
+  .dash-kpis--auto { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
