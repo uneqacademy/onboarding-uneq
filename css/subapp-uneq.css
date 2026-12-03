@@ -265,3 +265,31 @@ body.tema-staff #sidebar .sidebar-acciones-alumno .btn--ghost { color: #fff; }
 #view-laboratorio-ia .luneq-tipo__opcion span { font-size: 12px; color: #b8c6ee; }
 #view-laboratorio-ia .luneq-tipo__opcion:hover, #view-laboratorio-ia .luneq-tipo__opcion:focus-visible { border-color: #3fd9ff; background: rgba(47, 118, 255, 0.34); outline: none; }
 #view-laboratorio-ia .luneq-tipo__caja .btn--ghost { color: #e8eeff; border-color: rgba(255, 255, 255, 0.35); background: transparent; }
+
+/* El Editor de Video suelto salió del menú: los videos se suben desde cada Reel */
+#sidebar .nav-subapp .nav-item[data-nav="editor-video"] { display: none !important; }
+
+/* «Subir video» en cada propuesta de Reel */
+#view-laboratorio-ia .lvr { margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(120, 160, 255, 0.28); }
+#view-laboratorio-ia .lvr__acciones { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+#view-laboratorio-ia .lvr__titulo { margin: 0 0 8px; font-weight: 700; }
+#view-laboratorio-ia .lvr__estado { display: flex; gap: 8px; align-items: center; font-size: 13.5px; }
+#view-laboratorio-ia .lvr__video { display: block; width: 100%; max-width: 270px; aspect-ratio: 9 / 16; margin: 0 auto 10px; border-radius: 12px; background: #000; }
+#view-laboratorio-ia .lvr__publicado { font-size: 13.5px; font-weight: 700; color: #6ff0b4; }
+#view-laboratorio-ia .lvr__publicado a { color: #9fe8ff; }
+#view-laboratorio-ia .lvr-ventana { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(4, 10, 30, 0.75); }
+#view-laboratorio-ia .lvr-ventana__caja { width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; box-sizing: border-box; padding: 22px; border-radius: 16px; background: #101a3d; border: 1px solid rgba(120, 160, 255, 0.28); color: #e8eeff; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); }
+#view-laboratorio-ia .lvr-ventana__caja h4 { margin: 0 0 4px; font-size: 18px; color: #fff; }
+#view-laboratorio-ia .lvr-campo { display: flex; flex-direction: column; gap: 5px; margin: 0 0 12px; font-size: 13px; font-weight: 600; }
+#view-laboratorio-ia .lvr-campo textarea, #view-laboratorio-ia .lvr-campo select, #view-laboratorio-ia .lvr-campo input {
+  box-sizing: border-box; width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid rgba(120, 160, 255, 0.28); background: rgba(5, 10, 28, 0.7); color: #e8eeff; font: inherit; font-weight: 400; font-size: 13.5px;
+}
+#view-laboratorio-ia .lvr-ventana__resumen { margin: 10px 0 12px; }
+#view-laboratorio-ia .lvr-ventana__resumen > div { display: grid; grid-template-columns: 150px 1fr; gap: 10px; padding: 6px 0; border-top: 1px solid rgba(120, 160, 255, 0.18); font-size: 13.5px; }
+#view-laboratorio-ia .lvr-ventana__resumen dt { color: #9fb2e0; }
+#view-laboratorio-ia .lvr-ventana__resumen dd { margin: 0; overflow-wrap: anywhere; }
+#view-laboratorio-ia .lvr-ventana .btn--ghost { color: #e8eeff; border-color: rgba(255, 255, 255, 0.35); background: transparent; }
+@media (max-width: 480px) { #view-laboratorio-ia .lvr-ventana__resumen > div { grid-template-columns: 1fr; gap: 2px; } }
+
+/* Skills: canciones */
+#view-subapp .sk-cancion { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid #e9f0f8; font-size: 14px; }
