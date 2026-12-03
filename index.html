@@ -201,6 +201,7 @@
         <li class="nav-item" data-role="director" data-nav="pre-onboarding">Pre-Onboarding</li>
         <li class="nav-item" data-role="director" data-nav="coaches">Copilotos</li>
         <li class="nav-item" data-role="director" data-nav="mentores">Mentores</li>
+        <li class="nav-item" data-role="director" data-nav="mentorias-director">Mentorías</li>
         <li class="nav-item hidden" data-nav="mis-datos">Mis Datos</li>
         <li class="nav-item hidden" data-nav="equipo-trabajo">Equipo de Trabajo</li>
         <li class="nav-item" data-role="director" data-nav="rendimiento-ia">Rendimiento IA</li>
@@ -1148,6 +1149,22 @@
       <!-- ======================================================
            MENTORES (solo Director)
            ====================================================== -->
+      <section id="view-mentorias-director" class="view hidden">
+        <div class="flex-between mb-16" style="gap:12px; flex-wrap:wrap; align-items:flex-end;">
+          <div class="field" style="min-width:220px; margin:0;"><label for="mentorias-dir-filtro">Mentor</label>
+            <select id="mentorias-dir-filtro"><option value="">Todos los mentores</option></select></div>
+          <button class="btn btn--accent" id="btn-subir-sesion-mentorias">⬆ Subir sesión de un mentor</button>
+        </div>
+        <div class="panel">
+          <div class="panel__body" style="padding:0;">
+            <table class="data-table">
+              <thead><tr><th>Fecha</th><th>Hora</th><th>Mentor</th><th>Estado</th><th>NPS</th><th>Sesión</th></tr></thead>
+              <tbody id="tabla-mentorias-director-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
       <section id="view-mentores" class="view hidden">
         <div class="mb-16" style="text-align:right;">
           <button class="btn btn--ghost" id="btn-sesion-de-mentor">⬆ Subir sesión de un mentor</button>
