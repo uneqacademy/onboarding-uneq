@@ -1,7 +1,8 @@
 /* ============================================================
    email-marketing.js — «Email Marketing» de la sub app Laboratorio UNEQ (solo UNEQ, no alumnos)
    ============================================================
-   Pestañas: Correos (borradores, programados, enviados y su editor), Crear con IA, Contactos y Ajustes.
+   Pestañas: Correos (borradores, programados, enviados y su editor), Crear con IA, Contactos, Formularios y Ajustes.
+   Campos propios, ficha del contacto y formularios de la web: email-formularios.js.
    Datos en emailMarketing/ (reglas: Director/a y Director Estratégico). La IA y el envío por Amazon SES
    los hace el servidor (repo de funciones, email-marketing.js): aquí se escribe en
    emailMarketing/solicitudes (IA) y emailMarketing/pedidos (prueba, enviar ahora, revisar bajas),
@@ -11,11 +12,13 @@ import { db, auth } from './firebase-config.js';
 import { escaparHtml } from './util-html.js';
 import { ref, get, set, update, push, remove, onValue, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { renderCorreo, urlSegura } from './email-plantilla.js';
+import { fusionar, valorDe, slug } from './email-contactos.js';
+import { crearFormularios } from './email-formularios.js';
 
 const esc = escaparHtml;
 const ESTADOS = { borrador: 'Borrador', programado: 'Programado', enviando: 'Enviando', enviado: 'Enviado', cancelado: 'Detenido', error: 'Con error' };
 const CAMPOS = ['listaId', 'asunto', 'vistaPrevia', 'titulo', 'cuerpo', 'botonTexto', 'botonUrl'];
-const PESTANAS = { correos: 'Correos', crear: 'Crear con IA', contactos: 'Contactos', ajustes: 'Ajustes' };
+const PESTANAS = { correos: 'Correos', crear: 'Crear con IA', contactos: 'Contactos', formularios: 'Formularios', ajustes: 'Ajustes' };
 
 let caja = null;
 let escuchas = [];
@@ -60,12 +63,13 @@ export function conectarEmail(cont) {
   sucio = false;
   aviso = { texto: '', tipo: '' };
   vista = 'correos';
+  formularios.reiniciar();
   const raiz = cont.querySelector('#em-raiz');
   caja = raiz;
   raiz.addEventListener('click', alHacerClic);
   raiz.addEventListener('input', alEscribir);
   raiz.addEventListener('change', alCambiar);
-  const pendientes = new Set(['config', 'listas', 'contactos', 'correos']);
+  const pendientes = new Set(['config', 'listas', 'contactos', 'correos', 'campos', 'formularios', 'formulariosVistos', 'formulariosEstado', 'pendientes']);
   [...pendientes].forEach((nodo) => {
     escuchas.push(onValue(ref(db, `emailMarketing/${nodo}`), (s) => {
       if (!raiz.isConnected) return;
@@ -101,19 +105,22 @@ function pintar() {
   const cuerpo = $('#em-cuerpo');
   if (vista === 'correos') cuerpo.innerHTML = editando ? htmlEditor() : htmlCorreos();
   else if (vista === 'crear') { cuerpo.innerHTML = htmlCrear(); cargarEstrategias(); }
-  else if (vista === 'contactos') cuerpo.innerHTML = htmlContactos();
+  else if (vista === 'contactos') cuerpo.innerHTML = formularios.hayFicha() ? formularios.htmlFicha() : htmlContactos();
+  else if (vista === 'formularios') cuerpo.innerHTML = formularios.html();
   else cuerpo.innerHTML = htmlAjustes();
   sucio = false;
   if (vista === 'correos' && editando) { pintarEstado(); pintarVistaPrevia(); }
 }
 
 function irA(nueva, id = null) {
-  if (sucio && !window.confirm('Hay cambios sin guardar. ¿Salir igual?')) return;
+  if (sucio && !window.confirm('Hay cambios sin guardar. ¿Salir igual?')) return false;
+  formularios.reiniciar();
   vista = nueva;
   editando = id;
   sucio = false;
   decir('');
   pintar();
+  return true;
 }
 
 /* ---------------- Correos ---------------- */
@@ -163,7 +170,7 @@ function htmlEditor() {
           ${campo('Asunto', entrada('em-asunto', c.asunto, `maxlength="200" ${x}`))}
           ${campo('Texto de vista previa', entrada('em-vistaPrevia', c.vistaPrevia, `maxlength="200" ${x}`), 'Se lee junto al asunto en la bandeja de entrada.')}
           ${campo('Título dentro del correo', entrada('em-titulo', c.titulo, `maxlength="200" ${x}`))}
-          ${campo('Texto', area('em-cuerpo-texto', c.cuerpo, 14, `maxlength="20000" ${x}`), '{nombre} pone el primer nombre. **palabra** la deja en negrita.')}
+          ${campo('Texto', area('em-cuerpo-texto', c.cuerpo, 14, `maxlength="20000" ${x}`), `{nombre} pone el primer nombre. También: {telefono}${lista(datos.campos).map(([id]) => `, {${esc(id)}}`).join('')}. **palabra** la deja en negrita.`)}
           <div class="field-grid">${campo('Texto del botón', entrada('em-botonTexto', c.botonTexto, `maxlength="60" ${x}`))}${campo('Enlace del botón', entrada('em-botonUrl', c.botonUrl, `maxlength="500" placeholder="https://" ${x}`))}</div>
           <div class="em-acciones">${fijo ? '' : boton('guardar', 'Guardar', 'btn--primary')}${boton('duplicar', 'Duplicar')}${c.estado === 'enviando' ? '' : boton('eliminar', 'Eliminar', 'btn--danger')}</div>`)}
         ${fijo ? '' : panel('Enviar', `
@@ -194,7 +201,9 @@ function leerEditor() {
 function pintarVistaPrevia() {
   const marco = $('#em-iframe');
   if (!marco) return;
-  const m = renderCorreo({ correo: leerEditor(), config: datos.config, nombre: 'Camila', enlaceBaja: '#' });
+  const muestra = { telefono: '+56 9 1234 5678', correo: 'camila@correo.com' };
+  lista(datos.campos).forEach(([id, c]) => { muestra[id] = c.nombre; });
+  const m = renderCorreo({ correo: leerEditor(), config: datos.config, nombre: 'Camila', campos: muestra, enlaceBaja: '#' });
   marco.srcdoc = m.html;
   $('#em-bandeja').innerHTML = `<strong>${esc(m.asunto || 'Sin asunto')}</strong><span>${esc(leerEditor().vistaPrevia || '')}</span>`;
 }
@@ -320,14 +329,23 @@ const ACCIONES = {
   'guardar-ajustes': guardarAjustes
 };
 
+const formularios = crearFormularios({
+  esc, campo, entrada, area, boton, panel, opcionesListas, nombreLista, lista, valor, decir, pintar, irA, pedir, respuestaPedido, $,
+  datos: () => datos,
+  caja: () => caja,
+  limpiar: () => { sucio = false; },
+  estadoContacto: (c) => ESTADOS_CONTACTO[c.estado] || c.estado
+});
+const accionDe = (nombre) => ACCIONES[nombre] || formularios.acciones[nombre];
+
 async function alHacerClic(e) {
   const tab = e.target.closest('[data-tab]');
   if (tab) return irA(tab.dataset.tab);
   const b = e.target.closest('[data-act]');
-  if (!b || !ACCIONES[b.dataset.act]) return;
+  if (!b || !accionDe(b.dataset.act)) return;
   b.disabled = true;
   try {
-    await ACCIONES[b.dataset.act](b);
+    await accionDe(b.dataset.act)(b);
   } catch (err) {
     decir(/permission/i.test(err.message) ? 'No tienes permiso para esta acción (o faltan publicar las reglas de Firebase).' : err.message, 'error');
   } finally {
@@ -337,7 +355,7 @@ async function alHacerClic(e) {
 
 function alEscribir(e) {
   if (e.target.id === 'em-buscar') { buscado = e.target.value; $('#em-tabla').innerHTML = htmlTabla(); return; }
-  if (e.target.id === 'em-prueba' || e.target.id === 'em-cuando') return;
+  if (e.target.id === 'em-prueba' || e.target.id === 'em-cuando' || e.target.id === 'em-filtro' || e.target.readOnly) return;
   sucio = true;
   if (editando) pintarVistaPrevia();
 }
@@ -405,11 +423,13 @@ function htmlTabla() {
   const q = buscado.trim().toLowerCase();
   const filas = lista(datos.contactos)
     .filter(([, c]) => !listaVista || (c.listas && c.listas[listaVista]))
-    .filter(([, c]) => !q || `${c.correo} ${c.nombre || ''}`.toLowerCase().includes(q));
+    .filter(([, c]) => !q || `${c.correo} ${c.nombre || ''} ${c.telefono || ''} ${Object.values(c.datos || {}).join(' ')}`.toLowerCase().includes(q));
   if (!filas.length) return '<p class="em-vacio">No hay contactos que mostrar.</p>';
   return `<p class="em-ayuda">${filas.length} contactos${filas.length > 100 ? ' (se muestran 100; usa el buscador)' : ''}</p>${filas.slice(0, 100).map(([id, c]) => `
-    <div class="em-contacto"><span class="em-fila__texto"><strong>${esc(c.nombre || c.correo)}</strong><small>${esc(c.correo)}${c.permiso ? ` · ${esc(c.permiso)}` : ''}</small></span>
+    <div class="em-contacto"><span class="em-fila__texto"><strong>${esc(c.nombre || c.correo)}</strong><small>${esc(c.correo)}${c.telefono ? ` · ${esc(c.telefono)}` : ''}${c.permiso ? ` · ${esc(c.permiso)}` : ''}</small></span>
+    ${c.versiones ? '<span class="em-chip em-chip--programado">Datos distintos</span>' : ''}
     <span class="em-chip em-chip--${esc(c.estado)}">${ESTADOS_CONTACTO[c.estado] || esc(c.estado)}</span>
+    ${boton('ficha-abrir', 'Ficha', 'btn--ghost', `data-id="${esc(id)}"`)}
     ${c.estado === 'activo' ? boton('baja', 'Dar de baja', 'btn--ghost', `data-id="${esc(id)}"`) : ''}</div>`).join('')}`;
 }
 
@@ -425,14 +445,15 @@ function htmlContactos() {
     ${hay ? panel('Agregar contactos', `
       ${campo('A la lista', `<select id="em-destino">${opcionesListas(listaVista, 'Elige una lista…')}</select>`)}
       ${permiso()}
-      <div class="field-grid">${campo('Correo (uno)', '<input id="em-uno" type="email">')}${campo('Nombre', entrada('em-uno-nombre', '', 'maxlength="80"'))}</div>
+      <div class="field-grid">${campo('Correo (uno)', '<input id="em-uno" type="email">')}${campo('Nombre', entrada('em-uno-nombre', '', 'maxlength="80"'))}${campo('Teléfono (opcional)', '<input id="em-uno-telefono" type="tel" maxlength="40">')}</div>
       <div class="em-acciones">${boton('agregar', 'Agregar')}</div>
       ${campo('O importa muchos: archivo CSV', '<input id="em-archivo" type="file" accept=".csv,.txt,text/csv,text/plain">')}
-      ${campo('…o pégalos aquí (una persona por línea)', area('em-csv', '', 5, 'placeholder="correo, nombre"'))}
+      ${campo('…o pégalos aquí (una persona por línea)', area('em-csv', '', 5, 'placeholder="correo, nombre"'), 'Con una primera fila de títulos puedes cargar también Teléfono y tus campos.')}
       <div class="em-acciones">${boton('importar', 'Importar', 'btn--primary')}</div>`) : '<p class="em-vacio">Crea una lista para empezar a agregar contactos.</p>'}
     ${panel('Contactos', `
       <div class="em-linea"><input id="em-buscar" type="search" placeholder="Buscar" value="${esc(buscado)}"><select id="em-filtro">${opcionesListas(listaVista, 'Todas las listas')}</select>${boton('sincronizar', 'Revisar bajas y rebotes')}</div>
-      <div id="em-tabla">${htmlTabla()}</div>`)}`;
+      <div id="em-tabla">${htmlTabla()}</div>`)}
+    ${formularios.htmlCampos()}`;
 }
 
 async function crearLista() {
@@ -457,7 +478,7 @@ function celdas(linea, separador) {
   return salida.map((c) => c.trim());
 }
 
-export function leerCsv(texto) {
+export function leerCsv(texto, campos) {
   const lineas = String(texto || '').replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim());
   if (!lineas.length) return { personas: [], descartadas: 0 };
   const sep = [';', '\t', ','].find((s) => lineas[0].includes(s)) || ',';
@@ -465,56 +486,70 @@ export function leerCsv(texto) {
   const conTitulos = !primera.some(correoValido);
   const colNombre = conTitulos ? primera.findIndex((c) => /^(nombre|first ?name|name)/.test(c)) : -1;
   const colApellido = conTitulos ? primera.findIndex((c) => /^(apellido|last ?name)/.test(c)) : -1;
-  const personas = new Map();
+  // Columnas que corresponden a Teléfono o a un campo propio, según su título.
+  const extras = !conTitulos ? [] : celdas(lineas[0], sep).map((titulo, i) => {
+    const t = slug(titulo);
+    if (/^(telefono|telefone|phone|celular|whats_?app)/.test(t)) return [i, 'telefono'];
+    const propio = Object.entries(campos || {}).find(([id, c]) => c && (id === t || slug(c.nombre) === t));
+    return propio ? [i, propio[0]] : null;
+  }).filter(Boolean);
+  const personas = [];
   let descartadas = 0;
   lineas.slice(conTitulos ? 1 : 0).forEach((l) => {
     const c = celdas(l, sep);
     const correo = (c.find((x) => correoValido(x)) || '').toLowerCase();
     if (!correo) { descartadas++; return; }
     const nombre = colNombre >= 0 ? [c[colNombre], colApellido >= 0 ? c[colApellido] : ''].filter(Boolean).join(' ') : conTitulos ? '' : (c.find((x) => x && !correoValido(x)) || '');
-    personas.set(correo, { correo, nombre: nombre.slice(0, 80) });
+    const valores = { nombre };
+    extras.forEach(([i, id]) => { if (c[i]) valores[id] = c[i]; });
+    personas.push({ correo, valores });
   });
-  return { personas: [...personas.values()], descartadas };
+  return { personas, descartadas };
 }
 
-// Un contacto que ya existe conserva su estado: una baja nunca se reactiva al importar.
+// Un contacto que ya existe conserva su estado (una baja nunca se reactiva) y sus datos: lo distinto se
+// guarda como otra versión.
 async function sumarContactos(personas) {
   const destino = valor('#em-destino');
   const origen = valor('#em-permiso');
   if (!destino) throw new Error('Elige a qué lista agregarlos.');
   if (!origen || !$('#em-acepto').checked) throw new Error('Indica de dónde vienen y confirma que aceptaron recibir correos.');
-  let nuevos = 0;
-  const cambios = [];
+  const juntos = new Map();
   personas.forEach((p) => {
     const clave = claveCorreo(p.correo);
-    if ((datos.contactos || {})[clave]) {
-      cambios.push([`${clave}/listas/${destino}`, true]);
-      if (p.nombre && !datos.contactos[clave].nombre) cambios.push([`${clave}/nombre`, p.nombre]);
-    } else {
-      nuevos++;
-      cambios.push([clave, { correo: p.correo, nombre: p.nombre, estado: 'activo', listas: { [destino]: true }, permiso: origen, creadoEn: Date.now() }]);
-    }
+    const antes = juntos.get(clave) || (datos.contactos || {})[clave] || null;
+    juntos.set(clave, fusionar(antes, p.valores, { correo: p.correo, listaId: destino, origen, en: Date.now() }));
+  });
+  let nuevos = 0;
+  const cambios = [];
+  juntos.forEach((c, clave) => {
+    const antes = (datos.contactos || {})[clave];
+    if (!antes) { nuevos++; cambios.push([clave, c]); return; }
+    cambios.push([`${clave}/listas/${destino}`, true]);
+    ['nombre', 'telefono'].forEach((k) => { if (c[k] && c[k] !== antes[k]) cambios.push([`${clave}/${k}`, c[k]]); });
+    Object.keys(c.datos || {}).forEach((k) => { if (c.datos[k] !== valorDe(antes, k)) cambios.push([`${clave}/datos/${k}`, c.datos[k]]); });
+    Object.keys(c.versiones || {}).forEach((k) => { if (!(antes.versiones || {})[k]) cambios.push([`${clave}/versiones/${k}`, c.versiones[k]]); });
   });
   listaVista = destino;
   sucio = false;
   for (let i = 0; i < cambios.length; i += 500) await update(ref(db, 'emailMarketing/contactos'), Object.fromEntries(cambios.slice(i, i + 500)));
-  return nuevos;
+  return { nuevos, total: juntos.size };
 }
 
 async function agregarContacto() {
   const correo = valor('#em-uno').toLowerCase();
   if (!correoValido(correo)) return decir('Ese correo no es válido.', 'error');
-  const nuevos = await sumarContactos([{ correo, nombre: valor('#em-uno-nombre') }]);
+  const { nuevos } = await sumarContactos([{ correo, valores: { nombre: valor('#em-uno-nombre'), telefono: valor('#em-uno-telefono') } }]);
   pintar();
-  decir(nuevos ? 'Contacto agregado.' : 'Ya existía: quedó en la lista.', 'ok');
+  decir(nuevos ? 'Contacto agregado.' : 'Ya existía: quedó en la lista y no se pisó ningún dato.', 'ok');
 }
 
 async function importar() {
-  const { personas, descartadas } = leerCsv($('#em-csv').value);
+  const { personas, descartadas } = leerCsv($('#em-csv').value, datos.campos);
   if (!personas.length) return decir('No encontré correos válidos para importar.', 'error');
-  const nuevos = await sumarContactos(personas);
+  const { nuevos, total } = await sumarContactos(personas);
   pintar();
-  decir(`Importados ${personas.length}: ${nuevos} nuevos y ${personas.length - nuevos} que ya existían.${descartadas ? ` ${descartadas} líneas sin correo válido.` : ''}`, 'ok');
+  decir(`Importados ${total}: ${nuevos} nuevos y ${total - nuevos} que ya existían.${descartadas ? ` ${descartadas} líneas sin correo válido.` : ''}`, 'ok');
 }
 
 /* ---------------- Ajustes ---------------- */

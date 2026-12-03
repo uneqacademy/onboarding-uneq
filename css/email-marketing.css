@@ -40,6 +40,15 @@
 .em-listas { display: flex; flex-wrap: wrap; gap: 8px; }
 .em-casilla { display: flex; align-items: center; gap: 9px; margin-bottom: 14px; font-size: 13.5px; }
 .em-contacto { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 2px; border-top: 1px solid #eef3fa; }
+.em-dato { margin-bottom: 6px; }
+.em-version { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: -4px 0 12px; padding: 8px 12px; border-radius: 10px; background: #dff3fd; font-size: 13.5px; }
+.em-mapa { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: center; padding: 10px 2px; border-top: 1px solid #eef3fa; }
+.em-mapa select { width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid #bcd0ea; border-radius: 10px; font: inherit; }
+.em-mapa__flecha { color: #009fe3; font-weight: 700; }
+@media (max-width: 600px) {
+  .em-mapa { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .em-mapa__flecha { display: none; }
+}
 @media (max-width: 1000px) {
   .em-editor { grid-template-columns: minmax(0, 1fr); }
   .em-previa { position: static; }

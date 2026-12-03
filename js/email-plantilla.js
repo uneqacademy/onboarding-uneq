@@ -5,10 +5,18 @@ const escapar = (v) => String(v === null || v === undefined ? "" : v)
 
 export const urlSegura = (u) => (/^https?:\/\/[^\s"'<>]+$/i.test(String(u || "").trim()) ? String(u).trim() : "");
 
-// {nombre} = primer nombre; sin nombre, se quita junto con el espacio anterior («Hola {nombre},» → «Hola,»).
-export function personalizar(texto, nombre) {
-  const primero = String(nombre || "").trim().split(/\s+/)[0] || "";
-  return String(texto || "").replace(/ ?\{nombre\}/g, (m) => (primero ? (m.startsWith(" ") ? ` ${primero}` : primero) : ""));
+// Lo que escribió la persona en un formulario no puede meter enlaces ni formato en el correo.
+const dato = (v) => String(v || "").replace(/(https?:\/\/|www\.)\S*/gi, "").replace(/\*\*/g, "").trim();
+
+// {nombre} = primer nombre; {campo} = ese campo del contacto. Sin dato, se quita junto con el espacio
+// anterior («Hola {nombre},» → «Hola,»). Lo que no es un campo se deja tal cual.
+export function personalizar(texto, nombre, campos) {
+  const valores = { ...(campos || {}), nombre: dato(nombre).split(/\s+/)[0] || "" };
+  return String(texto || "").replace(/( ?)\{([a-z0-9_]+)\}/g, (todo, espacio, id) => {
+    if (!Object.prototype.hasOwnProperty.call(valores, id)) return todo;
+    const v = id === "correo" ? String(valores[id] || "") : dato(valores[id]);
+    return v ? espacio + v : "";
+  });
 }
 
 const formato = (t) => escapar(t)
@@ -18,13 +26,13 @@ const formato = (t) => escapar(t)
 const parrafos = (t) => String(t || "").trim().split(/\n{2,}/).filter(Boolean)
   .map((p) => `<p style="margin:0 0 16px;">${formato(p).replace(/\n/g, "<br>")}</p>`).join("");
 
-export function renderCorreo({ correo, config, nombre, enlaceBaja }) {
+export function renderCorreo({ correo, config, nombre, campos, enlaceBaja }) {
   const c = correo || {};
   const cfg = config || {};
-  const asunto = personalizar(c.asunto, nombre).trim();
-  const titulo = personalizar(c.titulo, nombre).trim();
-  const cuerpo = personalizar(c.cuerpo, nombre).trim();
-  const vista = personalizar(c.vistaPrevia, nombre).trim();
+  const asunto = personalizar(c.asunto, nombre, campos).trim();
+  const titulo = personalizar(c.titulo, nombre, campos).trim();
+  const cuerpo = personalizar(c.cuerpo, nombre, campos).trim();
+  const vista = personalizar(c.vistaPrevia, nombre, campos).trim();
   const boton = urlSegura(c.botonUrl) && String(c.botonTexto || "").trim();
   const identificacion = String(cfg.identificacion || "").trim();
   const motivo = "Recibes este correo porque estás en la lista de contactos de UNEQ.";
