@@ -1,0 +1,116 @@
+/* ============================================================
+   alumno-negro.css
+   Vista del alumno: la misma base negra en los cuatro programas.
+   Solo cambia el color del programa (--prog): ítem activo del menú,
+   destellos de IA, isotipo «e» y astronautas.
+   Se carga después de styles.css. No toca la vista del equipo.
+   ============================================================ */
+
+body.tema-alumno-oscuro { --prog: #a8a8a8; }                 /* NEXT */
+body.tema-alumno-oscuro.tema-begin { --prog: #019edb; }
+body.tema-alumno-oscuro.tema-open { --prog: #e58a78; }       /* OPEN usa además tema-begin: va después */
+body.tema-alumno-oscuro.tema-exit { --prog: #ffde6b; }
+
+/* ---------- Base negra ---------- */
+body.tema-alumno-oscuro { background: #000; }
+body.tema-alumno-oscuro:not(.vista-ranking) .content { background: #000; }
+body.tema-alumno-oscuro .sidebar { background: #000; }
+body.tema-alumno-oscuro .content .text-soft { color: #a9adb5; }
+body.tema-alumno-oscuro .content .panel .text-soft,
+body.tema-alumno-oscuro .content .kpi-card .text-soft,
+body.tema-alumno-oscuro .content .modal-card .text-soft { color: var(--color-ink-soft); }
+body.tema-alumno-oscuro .content .hitos-tab { color: #a9adb5; }
+body.tema-alumno-oscuro .content .hitos-tab.is-active { color: #fff; border-bottom-color: var(--prog); }
+body.tema-alumno-oscuro .content .hitos-tabs { border-bottom-color: rgba(255, 255, 255, 0.2); }
+
+/* ---------- Menú lateral ---------- */
+body.tema-alumno-oscuro .sidebar .nav-item:hover { background: rgba(255, 255, 255, 0.1); }
+body.tema-alumno-oscuro .sidebar .nav-item.is-active { background: var(--prog); color: #111; font-weight: 700; }
+body.tema-alumno-oscuro .sidebar .nav-item:is([data-nav="box-consultas"], [data-nav="laboratorio-ia"]):not(.is-active)::before { background: var(--prog); }
+.sidebar-isotipo {
+  height: 64px; margin: 14px auto 6px; width: 100%; flex-shrink: 0;
+  background: var(--prog, #a8a8a8);
+  -webkit-mask: url(../assets/logos/isotipo-uneq.png) center / contain no-repeat;
+  mask: url(../assets/logos/isotipo-uneq.png) center / contain no-repeat;
+}
+
+/* ---------- Botones de accesos: azul y verde en todos los programas ---------- */
+body.tema-alumno-oscuro #alumno-accesos-directos .acceso-btn--mentores { background: #223a6b; border-color: #223a6b; color: #fff; }
+body.tema-alumno-oscuro #alumno-accesos-directos .acceso-btn--mentores:hover { background: #2d4b87; }
+body.tema-alumno-oscuro #alumno-accesos-directos .acceso-btn--whatsapp { background: #1f9a4a; border-color: #1f9a4a; color: #fff; }
+body.tema-alumno-oscuro #alumno-accesos-directos .acceso-btn--hotmart { background: #000; color: #fff; }
+
+/* Botones principales: eXIT deja de tenerlos dorados */
+body.tema-alumno-oscuro.tema-exit .content .btn--primary,
+body.tema-alumno-oscuro.tema-exit .modal-card .btn--primary { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+body.tema-alumno-oscuro.tema-exit .content .btn--primary:hover:not(:disabled),
+body.tema-alumno-oscuro.tema-exit .modal-card .btn--primary:hover:not(:disabled) { background: var(--color-primary-soft); border-color: var(--color-primary-soft); }
+/* Sobre el negro, el azul oscuro necesita un borde para distinguirse */
+body.tema-alumno-oscuro .content > .view > .btn--primary { border-color: rgba(255, 255, 255, 0.35); }
+
+/* ---------- Astronautas ---------- */
+/* El set de BEGIN es transparente: va sobre el mismo cielo estrellado que los demás */
+body.tema-alumno-oscuro.tema-begin:not(.tema-open) #alumno-astronauta-fase img { background: #000 url(../assets/ranking/fondo-pc.webp) center / cover; }
+body.tema-alumno-oscuro #alumno-astronauta-fase img { border-radius: 14px !important; }
+
+/* ---------- Laboratorio IA · grabaciones · Ranking ---------- */
+.alumno-btn-lab {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; min-height: 58px; padding: 14px 18px; margin: 0 0 14px;
+  border: 0; border-radius: 12px; cursor: pointer;
+  background: linear-gradient(90deg, #2f76ff, #8e0da4); color: #fff;
+  font: inherit; font-family: var(--font-display); font-size: 17px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase;
+}
+.alumno-btn-lab:hover { filter: brightness(1.12); }
+.alumno-btn-lab svg { width: 22px; height: 22px; flex-shrink: 0; }
+.alumno-pie { display: flex; gap: 14px; align-items: stretch; margin-bottom: 24px; }
+.alumno-pie #alumno-grabaciones { flex: 1; min-width: 0; display: flex; }
+.alumno-pie .btn-grabaciones { min-height: 58px; border-radius: 12px; font-weight: 700; font-size: 13px; line-height: 1.3; }
+.alumno-pie .btn-grabaciones svg { width: 26px; height: 26px; flex-shrink: 0; }
+.alumno-btn-ranking {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
+  padding: 4px 8px; border: 0; border-radius: 12px; background: transparent; cursor: pointer;
+}
+.alumno-btn-ranking img { height: 54px; width: auto; max-width: 150px; object-fit: contain; display: block; }
+.alumno-btn-ranking:hover { background: rgba(255, 255, 255, 0.08); }
+.alumno-btn-lab:focus-visible, .alumno-btn-ranking:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.alumno-btn-lab.hidden, .alumno-btn-ranking.hidden { display: none; }
+
+@media (max-width: 640px) {
+  .alumno-btn-lab { font-size: 15px; }
+  .alumno-pie { flex-direction: column; align-items: center; gap: 10px; }
+  .alumno-pie #alumno-grabaciones { width: 100%; }
+  .alumno-btn-ranking img { height: 62px; max-width: 190px; }
+}
+
+@media (min-width: 1024px) {
+  body.tema-alumno-oscuro .topbar { background: #fff !important; }
+  body.tema-alumno-oscuro #view-dashboard-alumno:not(.hidden) {
+    grid-template-areas:
+      "bien  stepper"
+      "aviso aviso"
+      "acc   fase"
+      "acc   astro"
+      "testh ."
+      "test  prox"
+      "lab   pie";
+  }
+  #view-dashboard-alumno > #alumno-proxima-mentoria { margin-bottom: 0 !important; }
+  #view-dashboard-alumno > #alumno-ultimo-test-panel { align-self: stretch; }
+  #view-dashboard-alumno > #alumno-proxima-mentoria { align-self: stretch; }
+  #view-dashboard-alumno > #alumno-ir-lab { grid-area: lab; margin: 16px 0 0; align-self: stretch; }
+  #view-dashboard-alumno > .alumno-pie { grid-area: pie; margin: 16px 0 0; }
+}
+
+/* ---------- Mismas piezas en los cuatro programas (NEXT y eXIT igual que OPEN y BEGIN) ---------- */
+body.tema-alumno-oscuro #view-dashboard-alumno .panel { border-radius: 16px; border: 0; }
+body.tema-alumno-oscuro #alumno-accesos-panel .panel__header { justify-content: center; text-align: center; border-bottom: 0; padding-bottom: 0; }
+body.tema-alumno-oscuro #alumno-accesos-panel .panel__header h3 { font-size: 22px; color: var(--color-ink); }
+body.tema-alumno-oscuro .content .btn-grabaciones { border-color: rgba(255, 255, 255, 0.85); }
+body.tema-alumno-oscuro .content .btn-grabaciones:hover { background: rgba(255, 255, 255, 0.08); }
+body.tema-alumno-oscuro .content .btn-grabaciones--inactivo:hover { background: transparent; }
+@media (max-width: 1023px) {
+  body.tema-alumno-oscuro #alumno-accesos-directos .accesos-directos-botones { flex-direction: column; align-items: center; gap: 12px; margin: 6px 0 20px; }
+  body.tema-alumno-oscuro #alumno-accesos-directos .acceso-btn { width: min(100%, 360px); justify-content: center; border-radius: 8px; padding: 10px 24px; text-align: center; }
+  body.tema-alumno-oscuro #alumno-accesos-directos .acceso-coach { justify-content: center; }
+}
