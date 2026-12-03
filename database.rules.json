@@ -165,6 +165,9 @@
         },
         "temasBox": {
           ".read": true
+        },
+        "editaContenidos": {
+          ".validate": "newData.val() !== true || data.val() === true || root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false)"
         }
       }
     },
@@ -511,9 +514,9 @@
     },
     "vturbSolicitudes": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid && ((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true))",
+        ".read": "auth != null && auth.uid === $uid && (((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true)) || (root.child('usuarios').child(auth.uid).child('editaContenidos').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))",
         "$solicitudId": {
-          ".write": "auth != null && auth.uid === $uid && ((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true))",
+          ".write": "auth != null && auth.uid === $uid && (((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true)) || (root.child('usuarios').child(auth.uid).child('editaContenidos').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))",
           ".validate": "newData.hasChild('accion')",
           "accion": {
             ".validate": "newData.isString() && newData.val().length <= 30"
@@ -603,7 +606,7 @@
     "contenidos": {
       ".read": "auth != null && (root.child('usuarios').child(auth.uid).exists() || root.child('alumnoPorAuthUid').child(auth.uid).exists())",
       "$programa": {
-        ".write": "auth != null && $programa.matches(/^(comun|open|begin|next|exit)$/) && ((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true))"
+        ".write": "auth != null && $programa.matches(/^(comun|open|begin|next|exit)$/) && (((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true)) || (root.child('usuarios').child(auth.uid).child('editaContenidos').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))"
       }
     },
     "progresoClases": {
@@ -625,7 +628,7 @@
     "valoracionesClases": {
       ".read": "auth != null && (root.child('usuarios').child(auth.uid).exists() || root.child('alumnoPorAuthUid').child(auth.uid).exists())",
       "$claseId": {
-        ".write": "auth != null && ((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true))",
+        ".write": "auth != null && (((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true)) || (root.child('usuarios').child(auth.uid).child('editaContenidos').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))",
         "$uid": {
           ".write": "auth != null && (auth.uid === $uid || root.child('alumnoPorAuthUid').child(auth.uid).val() === $uid) && (!newData.exists() || (newData.isNumber() && newData.val() >= 1 && newData.val() <= 5))"
         }
@@ -634,7 +637,7 @@
     "comentariosClases": {
       ".read": "auth != null && (root.child('usuarios').child(auth.uid).exists() || root.child('alumnoPorAuthUid').child(auth.uid).exists())",
       "$claseId": {
-        ".write": "auth != null && ((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true))",
+        ".write": "auth != null && (((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true)) || (root.child('usuarios').child(auth.uid).child('editaContenidos').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))",
         "$comentarioId": {
           ".write": "auth != null && (root.child('usuarios').child(auth.uid).exists() || root.child('alumnoPorAuthUid').child(auth.uid).exists()) && ((!data.exists() && newData.child('autorId').val() === auth.uid) || (data.exists() && !newData.exists() && data.child('autorId').val() === auth.uid))",
           ".validate": "!newData.exists() || (newData.hasChildren(['autorId', 'nombre', 'texto', 'fecha']) && newData.child('texto').isString() && newData.child('texto').val().length > 0 && newData.child('texto').val().length <= 1000 && newData.child('nombre').isString() && newData.child('nombre').val().length <= 120 && newData.child('fecha').isNumber() && (!newData.child('fotoUrl').exists() || (newData.child('fotoUrl').isString() && newData.child('fotoUrl').val().length <= 600)) && (!newData.child('padreId').exists() || (newData.child('padreId').isString() && newData.child('padreId').val().length <= 60)))"

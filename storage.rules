@@ -7,6 +7,7 @@ service firebase.storage {
     //   equipo    → perfil activo del equipo (director, sub-directora, copiloto, mentor, closer, director comercial)
     //   alumno    → alumno con cuenta de acceso
     //   direccion → director o sub-directora
+    //   contenidos → persona con permiso para editar la sección Contenidos
     // Una cuenta creada por un desconocido no tiene ninguna etiqueta, así que no lee ni escribe nada.
     function perfil() {
       return request.auth != null && (request.auth.token.equipo == true || request.auth.token.alumno == true);
@@ -16,6 +17,9 @@ service firebase.storage {
     }
     function direccion() {
       return request.auth != null && request.auth.token.direccion == true;
+    }
+    function editaContenidos() {
+      return direccion() || (request.auth != null && request.auth.token.contenidos == true);
     }
     function esDe(uid) {
       return perfil() && request.auth.uid == uid;
@@ -67,18 +71,18 @@ service firebase.storage {
     // Portadas (16:9) de módulos y clases de Contenidos.
     match /contenidos-portadas/{programa}/{archivo} {
       allow read: if perfil();
-      allow create, update: if direccion() && fotoOk();
-      allow delete: if direccion();
+      allow create, update: if editaContenidos() && fotoOk();
+      allow delete: if editaContenidos();
     }
     // Material de apoyo de las clases (se sube desde Contenidos): PDF y Word hasta 25 MB; audios hasta 200 MB.
     match /contenidos-materiales/{programa}/{claseId}/{archivo} {
       allow read: if perfil();
-      allow create, update: if direccion() && (
+      allow create, update: if editaContenidos() && (
         (tamanoOk() && (request.resource.contentType == 'application/pdf'
           || request.resource.contentType == 'application/msword'
           || request.resource.contentType == 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'))
         || (request.resource.size < 200 * 1024 * 1024 && request.resource.contentType.matches('audio/.*')));
-      allow delete: if direccion();
+      allow delete: if editaContenidos();
     }
     // Imágenes genéricas de las vistas previas del Laboratorio IA (se suben desde Configuración).
     match /laboratorio-vista/{archivo} {

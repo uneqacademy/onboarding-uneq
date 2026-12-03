@@ -303,6 +303,14 @@ async function resolverAlumno() {
   return ciclo.val().programa || null;
 }
 
+async function tienePermisoDeEdicion() {
+  const uid = auth.currentUser ? auth.currentUser.uid : null;
+  if (!uid) return false;
+  try {
+    return (await get(ref(db, `usuarios/${uid}/editaContenidos`))).val() === true;
+  } catch (err) { return false; }
+}
+
 export async function cargarContenidos() {
   const role = getCurrentRole();
   const cont = el('contenidos-contenido');
@@ -310,7 +318,9 @@ export async function cargarContenidos() {
   // Solo el staff y el Alumno Demo (modo demo). Los alumnos reales no la ven todavía.
   if (!cont || !(['director', 'mentor', 'coach'].includes(role) || (role === 'alumno' && esModoDemo()))) return;
   const id = ++cargaActual;
-  estado.esDirector = role === 'director';
+  // Administra: el Director Académico, la Sub-directora y quien tenga el permiso personal `editaContenidos`.
+  estado.esDirector = role === 'director' || (role !== 'alumno' && await tienePermisoDeEdicion());
+  if (id !== cargaActual) return;
   estado.verTodo = role !== 'alumno';
   estado.verBorradores = estado.verTodo || esModoDemo();
   estado.vista = 'modulos'; estado.moduloId = null; estado.claseId = null;
