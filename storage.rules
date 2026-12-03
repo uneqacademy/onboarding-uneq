@@ -47,7 +47,8 @@ service firebase.storage {
     }
     match /resumenes-mentorias/{mentorId}/{mentoriaId} {
       allow read: if perfil();
-      allow create, update: if esDe(mentorId) && tamanoOk();
+      // También Dirección Académica, cuando sube la sesión a nombre del mentor.
+      allow create, update: if (esDe(mentorId) || direccion()) && tamanoOk();
       allow delete: if esDe(mentorId);
     }
     match /conocimiento-mentor/{mentorId}/{archivoId} {

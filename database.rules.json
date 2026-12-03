@@ -356,7 +356,10 @@
         ".read": "auth != null && (auth.uid === $mentorId || ((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true)) || root.child('alumnoPorAuthUid').child(auth.uid).exists())",
         ".write": "auth != null && auth.uid === $mentorId",
         "$mentoriaId": {
-          ".write": "auth != null && !newData.exists() && ((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true))"
+          ".write": "auth != null && !newData.exists() && ((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true))",
+          "resumenUrl": {
+            ".write": "auth != null && ((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true) && root.child('usuarios').child(auth.uid).child('activo').val() !== false) && root.child('mentorias').child($mentorId).child($mentoriaId).exists() && newData.isString() && newData.val().beginsWith('https://firebasestorage.googleapis.com/')"
+          }
         }
       }
     },
@@ -1117,9 +1120,9 @@
     },
     "sesionSolicitudes": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid && ((root.child('usuarios').child(auth.uid).child('roles').child('mentor').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'mentor') && root.child('usuarios').child(auth.uid).child('activo').val() !== false)",
+        ".read": "auth != null && auth.uid === $uid && (((root.child('usuarios').child(auth.uid).child('roles').child('mentor').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'mentor') && root.child('usuarios').child(auth.uid).child('activo').val() !== false) || ((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true) && root.child('usuarios').child(auth.uid).child('activo').val() !== false))",
         "$solicitudId": {
-          ".write": "auth != null && auth.uid === $uid && !data.exists() && ((root.child('usuarios').child(auth.uid).child('roles').child('mentor').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'mentor') && root.child('usuarios').child(auth.uid).child('activo').val() !== false)",
+          ".write": "auth != null && auth.uid === $uid && !data.exists() && (((root.child('usuarios').child(auth.uid).child('roles').child('mentor').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'mentor') && root.child('usuarios').child(auth.uid).child('activo').val() !== false) || ((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true) && root.child('usuarios').child(auth.uid).child('activo').val() !== false))",
           ".validate": "newData.hasChild('accion')",
           "accion": {
             ".validate": "newData.isString() && newData.val().length <= 30"

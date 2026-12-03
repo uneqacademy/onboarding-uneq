@@ -19,7 +19,7 @@ import { ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gsta
 import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signOut as signOutSecundaria, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
 import { aplicarClampTexto } from './texto-clamp.js';
-import { abrirSubirSesion, pintarPortadaSesiones } from './sesion-mentor.js';
+import { abrirSubirSesion, abrirSesionComoDireccion, pintarPortadaSesiones } from './sesion-mentor.js';
 import { getCurrentRole, setNav } from './main.js';
 import { programaLabel } from './ciclos.js';
 import { textoPrograma } from './etiqueta-programa.js';
@@ -72,6 +72,8 @@ function generarPassword() {
 /* ============================================================
    DIRECTOR: gestión de cuentas de mentor
    ============================================================ */
+document.getElementById('btn-sesion-de-mentor')?.addEventListener('click', () => abrirSesionComoDireccion());
+
 async function cargarMentoresView() {
   if (getCurrentRole() !== 'director') return;
   const tbody = document.getElementById('tabla-mentores-body');
@@ -266,6 +268,7 @@ async function renderPanelMentoriasDirector(mentorUid, contenedor) {
         <div>${extraHtml}</div>
         <div>NPS: <strong>${promedioDe(entradas)}</strong></div>
         <button type="button" class="btn btn--ghost btn-ver-coment-dir" style="font-size:11px; padding:3px 8px;" ${entradas.length ? '' : 'disabled'}>Ver comentarios</button>
+        ${puedeEliminar && mentorias[id].estado !== 'no_dictada' ? `<button type="button" class="btn btn--ghost btn-sesion-dir" style="font-size:11px; padding:3px 8px;">${mentorias[id].sesion ? 'Editar sesión' : 'Subir sesión'}</button>` : ''}
         ${puedeEliminar ? '<button type="button" class="btn btn--ghost btn-eliminar-mentoria-dir" style="font-size:11px; padding:3px 8px; color:#C0392B;">Eliminar</button>' : ''}
       </div>
       <div class="coment-dir hidden" style="margin-top:8px; padding:4px 12px; background:#fff; border-radius:8px;">${renderEntradasNps(entradas)}</div>
@@ -293,6 +296,8 @@ async function renderPanelMentoriasDirector(mentorUid, contenedor) {
     const btnComent = item.querySelector('.btn-ver-coment-dir');
     const cajaComent = item.querySelector('.coment-dir');
     if (btnComent) btnComent.addEventListener('click', () => cajaComent.classList.toggle('hidden'));
+    const btnSesion = item.querySelector('.btn-sesion-dir');
+    if (btnSesion) btnSesion.addEventListener('click', () => abrirSesionComoDireccion({ mentorId: mentorUid, mentoriaId: id, alPublicar: () => renderPanelMentoriasDirector(mentorUid, contenedor) }));
     const btnEliminar = item.querySelector('.btn-eliminar-mentoria-dir');
     if (btnEliminar) btnEliminar.addEventListener('click', async () => {
       if (!confirm('¿Eliminar esta mentoría? Se borra solo la sesión; sus evaluaciones NPS y preguntas se conservan. Esta acción no se puede deshacer.')) return;
@@ -468,6 +473,80 @@ async function enviarResetPasswordMentor(email, boton) {
 document.querySelectorAll('.nav-item[data-nav="mentores"]').forEach(item => {
   item.addEventListener('click', cargarMentoresView);
 });
+
+/* --- Director y Sub-directora: todas las mentorías juntas, con filtro por mentor --- */
+let mentoriasDirectorCache = [];   // [{ mentorId, mentorNombre, id, m, entradas }]
+
+export async function cargarMentoriasDirector() {
+  if (getCurrentRole() !== 'director') return;
+  const tbody = document.getElementById('tabla-mentorias-director-body');
+  const filtro = document.getElementById('mentorias-dir-filtro');
+  if (!tbody || !filtro) return;
+  if (!mentoriasDirectorCache.length) tbody.innerHTML = '<tr><td colspan="6" class="text-soft">Cargando...</td></tr>';
+  try {
+    const [usuariosSnap, npsSnap] = await Promise.all([get(ref(db, 'usuarios')), get(ref(db, 'npsMentorias'))]);
+    const nps = npsSnap.exists() ? npsSnap.val() : {};
+    const mentores = Object.entries(usuariosSnap.exists() ? usuariosSnap.val() : {})
+      .filter(([, u]) => tieneRol(u, 'mentor'))
+      .map(([id, u]) => [id, u.nombre || u.email || 'Mentor'])
+      .sort((a, b) => a[1].localeCompare(b[1], 'es'));
+    // Las mentorías se leen mentor por mentor (así lo permiten las reglas).
+    const porMentor = await Promise.all(mentores.map(([id]) => get(ref(db, `mentorias/${id}`))));
+    mentoriasDirectorCache = mentores.flatMap(([mentorId, mentorNombre], i) =>
+      Object.entries(porMentor[i].exists() ? porMentor[i].val() : {}).map(([id, m]) =>
+        ({ mentorId, mentorNombre, id, m, entradas: Object.values((nps[mentorId] || {})[id] || {}) })))
+      .sort((a, b) => `${b.m.fecha || ''} ${b.m.hora || ''}`.localeCompare(`${a.m.fecha || ''} ${a.m.hora || ''}`));
+    const elegido = filtro.value;
+    filtro.innerHTML = '<option value="">Todos los mentores</option>' + mentores.map(([id, n]) => `<option value="${escaparHtml(id)}">${escaparHtml(n)}</option>`).join('');
+    filtro.value = mentores.some(([id]) => id === elegido) ? elegido : '';
+    pintarMentoriasDirector();
+  } catch (err) {
+    console.error('No se pudieron cargar las mentorías:', err);
+    tbody.innerHTML = '<tr><td colspan="6" class="text-soft">No se pudieron cargar las mentorías. Intenta de nuevo.</td></tr>';
+  }
+}
+
+function pintarMentoriasDirector() {
+  const tbody = document.getElementById('tabla-mentorias-director-body');
+  const mentor = document.getElementById('mentorias-dir-filtro').value;
+  const filas = mentoriasDirectorCache.filter(x => !mentor || x.mentorId === mentor);
+  tbody.innerHTML = filas.length ? '' : '<tr><td colspan="6" class="text-soft">No hay mentorías.</td></tr>';
+  filas.forEach(({ mentorId, mentorNombre, id, m, entradas }) => {
+    const puntajes = entradas.map(e => e.puntaje).filter(p => typeof p === 'number');
+    const promedio = puntajes.length ? `${(puntajes.reduce((a, b) => a + b, 0) / puntajes.length).toFixed(1)} ★ (${puntajes.length})` : '—';
+    const estado = m.estado === 'dictada' ? '<span class="badge badge--activo" style="font-size:11px;">✓ Dictada</span>'
+      : m.estado === 'no_dictada' ? '<span class="badge badge--impaga" style="font-size:11px;">✓ No Dictada</span>'
+        : '<span class="text-soft" style="font-size:12px;">Pendiente</span>';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${formatFechaCorta(m.fecha)}${badgeExclusivaMentoria(m)}</td>
+      <td>${m.inicioTimestamp ? formatearHorarioParaTabla(m.inicioTimestamp) : escaparHtml(m.hora || '—')}</td>
+      <td>${escaparHtml(mentorNombre)}</td>
+      <td>${estado}</td>
+      <td>${promedio}${entradas.length ? '<br><button type="button" class="btn btn--ghost btn-coment" style="font-size:11px; padding:3px 8px; margin-top:4px;">Ver comentarios</button>' : ''}</td>
+      <td>
+        ${m.sesion ? '<span class="badge badge--activo" style="font-size:10px;">✓ Publicada</span> ' : ''}
+        ${/^https:\/\//.test(m.resumenUrl || '') ? `<a href="${escaparHtml(m.resumenUrl)}" target="_blank" rel="noopener">Ver Resumen ↗</a> ` : ''}
+        ${m.estado === 'no_dictada' ? '' : `<button type="button" class="btn btn--ghost btn-sesion" style="font-size:11px; padding:4px 8px;">${m.sesion ? 'Editar sesión' : 'Subir sesión'}</button>`}
+      </td>`;
+    tbody.appendChild(tr);
+    tr.querySelector('.btn-sesion')?.addEventListener('click', () => abrirSesionComoDireccion({ mentorId, mentoriaId: id, alPublicar: cargarMentoriasDirector }));
+    let comentarios = null;
+    tr.querySelector('.btn-coment')?.addEventListener('click', () => {
+      if (comentarios) { comentarios.remove(); comentarios = null; return; }
+      comentarios = document.createElement('tr');
+      comentarios.innerHTML = `<td colspan="6" style="background:#F7F8FA; padding:14px 16px;">${renderEntradasNps(entradas)}</td>`;
+      tr.insertAdjacentElement('afterend', comentarios);
+    });
+  });
+}
+
+document.querySelectorAll('.nav-item[data-nav="mentorias-director"]').forEach(item => {
+  item.addEventListener('click', cargarMentoriasDirector);
+});
+document.getElementById('mentorias-dir-filtro')?.addEventListener('change', pintarMentoriasDirector);
+// Se puede partir con el mentor que está filtrado.
+document.getElementById('btn-subir-sesion-mentorias')?.addEventListener('click', () => abrirSesionComoDireccion({ mentorId: document.getElementById('mentorias-dir-filtro').value, alPublicar: cargarMentoriasDirector }));
 
 /* ============================================================
    MENTOR: Dashboard (solo KPIs) y Alumnos (matriz con filtros)
