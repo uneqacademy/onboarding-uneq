@@ -19,7 +19,7 @@ import { ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gsta
 import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signOut as signOutSecundaria, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
 import { aplicarClampTexto } from './texto-clamp.js';
-import { abrirSubirSesion, pintarPortadaSesiones } from './sesion-mentor.js';
+import { abrirSubirSesion, abrirSesionComoDireccion, pintarPortadaSesiones } from './sesion-mentor.js';
 import { getCurrentRole, setNav } from './main.js';
 import { programaLabel } from './ciclos.js';
 import { textoPrograma } from './etiqueta-programa.js';
@@ -72,6 +72,8 @@ function generarPassword() {
 /* ============================================================
    DIRECTOR: gestión de cuentas de mentor
    ============================================================ */
+document.getElementById('btn-sesion-de-mentor')?.addEventListener('click', () => abrirSesionComoDireccion());
+
 async function cargarMentoresView() {
   if (getCurrentRole() !== 'director') return;
   const tbody = document.getElementById('tabla-mentores-body');
@@ -266,6 +268,7 @@ async function renderPanelMentoriasDirector(mentorUid, contenedor) {
         <div>${extraHtml}</div>
         <div>NPS: <strong>${promedioDe(entradas)}</strong></div>
         <button type="button" class="btn btn--ghost btn-ver-coment-dir" style="font-size:11px; padding:3px 8px;" ${entradas.length ? '' : 'disabled'}>Ver comentarios</button>
+        ${puedeEliminar && mentorias[id].estado !== 'no_dictada' ? `<button type="button" class="btn btn--ghost btn-sesion-dir" style="font-size:11px; padding:3px 8px;">${mentorias[id].sesion ? 'Editar sesión' : 'Subir sesión'}</button>` : ''}
         ${puedeEliminar ? '<button type="button" class="btn btn--ghost btn-eliminar-mentoria-dir" style="font-size:11px; padding:3px 8px; color:#C0392B;">Eliminar</button>' : ''}
       </div>
       <div class="coment-dir hidden" style="margin-top:8px; padding:4px 12px; background:#fff; border-radius:8px;">${renderEntradasNps(entradas)}</div>
@@ -293,6 +296,8 @@ async function renderPanelMentoriasDirector(mentorUid, contenedor) {
     const btnComent = item.querySelector('.btn-ver-coment-dir');
     const cajaComent = item.querySelector('.coment-dir');
     if (btnComent) btnComent.addEventListener('click', () => cajaComent.classList.toggle('hidden'));
+    const btnSesion = item.querySelector('.btn-sesion-dir');
+    if (btnSesion) btnSesion.addEventListener('click', () => abrirSesionComoDireccion({ mentorId: mentorUid, mentoriaId: id, alPublicar: () => renderPanelMentoriasDirector(mentorUid, contenedor) }));
     const btnEliminar = item.querySelector('.btn-eliminar-mentoria-dir');
     if (btnEliminar) btnEliminar.addEventListener('click', async () => {
       if (!confirm('¿Eliminar esta mentoría? Se borra solo la sesión; sus evaluaciones NPS y preguntas se conservan. Esta acción no se puede deshacer.')) return;
