@@ -1486,7 +1486,6 @@ body.tema-open {
   --begin-verde: #1F9A4A;
   background: var(--begin-azul);
 }
-body.tema-open .content { background: var(--begin-azul); }
 body.tema-open .nav-item.is-active { background: #E58A78; color: #1F1F1E; font-weight: 700; }
 body.tema-open .content .text-soft { color: #E9D3CD; }
 body.tema-open .panel .text-soft,
