@@ -21,7 +21,7 @@ function raiz() { return document.getElementById(cfg.raizId); }
 const esCompartida = () => cfg.cuenta === CUENTA_UNEQ;
 const claveEstado = () => (esCompartida() ? CUENTA_UNEQ : (auth.currentUser && auth.currentUser.uid));
 const extra = () => (esCompartida() ? { cuenta: CUENTA_UNEQ } : {});
-function puedeVerlo() { const r = getCurrentRole(); return r === 'director' || r === 'coach' || (r === 'alumno' && esModoDemo()); }
+function puedeVerlo() { const r = getCurrentRole(); return r === 'director' || r === 'coach' || r === 'directorEstrategico' || (r === 'alumno' && esModoDemo()); }
 
 /* `opciones.cuenta = 'uneq'` + `opciones.raizId` dibuja el panel de la cuenta compartida (el que llama ya comprobó el acceso). */
 export async function cargarPanelInstagram(opciones) {

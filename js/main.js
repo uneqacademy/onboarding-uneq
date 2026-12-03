@@ -8,7 +8,7 @@
 import { SECCIONES_SUBAPP, aplicarModoSubapp, pintarMaqueta, tituloSubapp } from './subapp-uneq.js';
 import { escaparHtml } from './util-html.js';
 import { iniciarConfigPlegable } from './config-plegable.js';
-import { NOMBRES_ROL, esRolAgendamiento, guardarRolElegido, olvidarRolElegido, irAVistaDeRol } from './roles-cuenta.js';
+import { NOMBRES_ROL, esRolAgendamiento, guardarRolElegido, olvidarRolElegido, irAVistaDeRol, ASIGNA, MENU_POR_ROL, ROLES_LABORATORIO } from './roles-cuenta.js';
 
 let currentRole = null;
 let currentNombre = '';
@@ -45,6 +45,9 @@ export function applyRole(role, nombre, rolesDisponibles) {
   document.querySelectorAll('[data-role="alumno"]').forEach(el => {
     el.classList.toggle('hidden', role !== 'alumno');
   });
+
+  // Dashboard: visible de partida; más abajo lo ocultan las vistas que no lo usan.
+  document.querySelector('.nav-item[data-nav="dashboard"]')?.classList.remove('hidden');
 
   // "Alumnos" (el nav-item, la lista/ficha completa) es solo para
   // director/coach/mentor — un alumno tiene su propio Dashboard aparte.
@@ -101,27 +104,26 @@ export function applyRole(role, nombre, rolesDisponibles) {
   const tabPago = document.querySelector('.tab[data-tab="pago"]');
   if (tabPago) tabPago.classList.toggle('hidden', role !== 'director');
 
-  // Estrategias: Director/a, Sub-directora y Director Estratégico.
+  // Estrategias (Checklist del Laboratorio UNEQ): solo el Director Estratégico.
   const navEstrategias = document.querySelector('.nav-item[data-nav="estrategias"]');
-  if (navEstrategias) navEstrategias.classList.toggle('hidden', !['director', 'directorEstrategico'].includes(role));
+  if (navEstrategias) navEstrategias.classList.toggle('hidden', role !== 'directorEstrategico');
 
-  // Cuenta que solo es del equipo de trabajo: solo Tareas (tareas.js muestra ese menú también a otros roles).
-  if (role === 'colaborador') {
-    document.querySelectorAll('.nav-item[data-nav]').forEach(item => { if (item.dataset.nav !== 'tareas') item.classList.add('hidden'); });
+  // «Equipo de Trabajo»: donde cada dirección asigna los roles que dependen de ella.
+  const navEquipo = document.querySelector('.nav-item[data-nav="equipo-trabajo"]');
+  if (navEquipo) navEquipo.classList.toggle('hidden', !(ASIGNA[role] && !(role === 'director' && esSubdirectora())));
+
+  // Roles con menú propio y corto (Director General, Finanzas, Setter).
+  if (MENU_POR_ROL[role]) {
+    document.querySelectorAll('.nav-item[data-nav]').forEach(item => item.classList.toggle('hidden', !MENU_POR_ROL[role].includes(item.dataset.nav)));
   }
 
-  // Director Estratégico: solo ve Estrategias.
-  if (role === 'directorEstrategico') {
-    document.querySelectorAll('.nav-item[data-nav]').forEach(item => { if (item.dataset.nav !== 'estrategias') item.classList.add('hidden'); });
-  }
-
-  // Gestora de Contenidos: solo ve el Laboratorio UNEQ (laboratorio-uneq.js lo muestra si tiene acceso y la lleva allí).
-  if (role === 'gestoraContenidos') {
-    document.querySelectorAll('.nav-item[data-nav]').forEach(item => { if (item.dataset.nav !== 'laboratorio-uneq') item.classList.add('hidden'); });
+  // Dentro del Laboratorio UNEQ el menú lo arman laboratorio-uneq.js, editor-video.js y tareas.js.
+  if (ROLES_LABORATORIO.includes(role)) {
+    document.querySelectorAll('.nav-item[data-nav]').forEach(item => item.classList.add('hidden'));
   }
 
   // Se avisa al final, con el menú ya armado: cada módulo muestra lo suyo (Laboratorio UNEQ, Tareas).
-  window.dispatchEvent(new CustomEvent('uneq:rol-aplicado', { detail: { role } }));
+  window.dispatchEvent(new CustomEvent('uneq:rol-aplicado', { detail: { role, roles: currentRolesDisponibles } }));
 
   document.getElementById('sidebar-user-info').innerHTML =
     `Sesión: <strong style="color:#fff;">${escaparHtml(nombre)}</strong><br>Rol: ${(role === 'director' && esSubdirectora()) ? 'Sub-directora' : (NOMBRES_ROL[role] || role)}`;
@@ -136,7 +138,7 @@ export function applyRole(role, nombre, rolesDisponibles) {
   if (vistaPausa) vistaPausa.classList.add('hidden');
   document.getElementById('app-shell').classList.remove('hidden');
 
-  const inicio = role === 'directorEstrategico' ? 'sub-dashboard' : role === 'colaborador' ? 'tareas' : 'dashboard';
+  const inicio = role === 'directorEstrategico' ? 'sub-dashboard' : role === 'colaborador' ? 'laboratorio-uneq' : 'dashboard';
   setNav(inicio);
 }
 
@@ -330,9 +332,10 @@ export function restaurarSeccionGuardada() {
 
 export function setNav(section) {
   if (esSubdirectora() && SECCIONES_SOLO_DIRECTOR_PLENO.includes(section)) section = 'dashboard';
-  // El Director Estratégico trabaja solo dentro de la sub app «Laboratorio UNEQ».
+  // El Director Estratégico y su equipo trabajan solo dentro de la sub app «Laboratorio UNEQ».
   if (currentRole === 'directorEstrategico' && !SECCIONES_SUBAPP.includes(section)) section = 'sub-dashboard';
-  if (currentRole === 'colaborador' && section !== 'editor-video') section = 'tareas';
+  if (currentRole === 'colaborador' && !['laboratorio-uneq', 'editor-video', 'sub-email', 'tareas'].includes(section)) section = 'laboratorio-uneq';
+  if (MENU_POR_ROL[currentRole] && !MENU_POR_ROL[currentRole].includes(section)) section = 'dashboard';
   marcarNavActivo(section);
   aplicarModoSubapp(section);                          // la sub app «Laboratorio UNEQ» tiene su propio menú
   document.body.classList.toggle('vista-ranking', section === 'ranking'); // fondo del espacio solo en el Ranking
@@ -340,7 +343,13 @@ export function setNav(section) {
   borrarSub('ficha');                                  // salir a otra sección cierra la ficha abierta
   if (section !== 'contenidos') borrarSub('contenidos');
 
-  if (section === 'dashboard') {
+  if (section === 'dashboard' && MENU_POR_ROL[currentRole]) {
+    showView('view-dashboard-general');
+    document.getElementById('topbar-title').textContent = 'Dashboard';
+  } else if (section === 'equipo-trabajo') {
+    showView('view-equipo-trabajo');
+    document.getElementById('topbar-title').textContent = 'Equipo de Trabajo';
+  } else if (section === 'dashboard') {
     const vista = currentRole === 'director' ? 'view-dashboard-director'
       : currentRole === 'mentor' ? 'view-dashboard-mentor'
       : currentRole === 'alumno' ? 'view-dashboard-alumno'

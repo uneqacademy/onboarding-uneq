@@ -60,7 +60,6 @@ import { parsearMonto, formatMonto, hoyISO } from './util-pagos.js';
 import { montarSelectorTelefono, activarSelectoresTelefono } from './telefono-pais.js';
 import { conectarCascadaDireccion, prepararCamposDireccionVacios, precargarDireccionGuardada, nombrePaisDesdeCodigo, codigoPaisDesdeNombre, poblarSelectPaisesPorNombre } from './geodata.js';
 import './configuracion.js';
-import './subdirectora.js';
 import './hitos.js';
 import './mis-datos.js';
 import './informe-ia.js';

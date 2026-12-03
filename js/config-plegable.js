@@ -2,7 +2,6 @@
    Todo arranca cerrado; se abre una sección para editarla (solo una a la vez).
    No cambia los datos ni los ids: solo reordena y pliega lo que ya existe. */
 const GRUPOS = [
-  { titulo: 'Equipo y accesos', icono: '👥', claves: ['panel-subdirectora', 'panel-director-estrategico'] },
   { titulo: 'Programas y precios', icono: '💳', claves: ['precios', 'hotmart', 'grabaciones', 'whatsapp', 'comunidad'] },
   { titulo: 'Inteligencia Artificial', icono: '🤖', claves: ['metodologia', 'director-ia', 'soporte-ia', 'config-laboratorio-ia', 'config-laboratorio-guia'] },
   { titulo: 'Alumnos y gamificación', icono: '🏆', claves: ['config-gamificacion', 'hitos', 'box'] }
@@ -31,7 +30,6 @@ function organizar(vista) {
     if (!ps.length) return;
     const h = document.createElement('h2');
     h.className = 'cfg-grupo';
-    if (g.claves[0] === 'panel-subdirectora') h.classList.add('cfg-grupo--equipo');
     h.textContent = `${g.icono}  ${g.titulo}`;
     frag.appendChild(h);
     ps.forEach(poner);

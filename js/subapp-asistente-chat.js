@@ -100,13 +100,20 @@ export function fechaBase(estrategiaId, resp, hoy) {
 
 const sinTildes = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 
+// Cargo del checklist que cubre cada función del equipo (cuando nadie tiene ese cargo escrito).
+const CARGOS_DE_FUNCION = {
+  gestoraContenidos: 'gestora de contenidos en rrss', diseno: 'diseno e identidad visual', web: 'webmaster',
+  automatizaciones: 'automatizaciones', trafficker: 'publicidad y marketing'
+};
+
 // La persona del equipo cuyo cargo coincide; si nadie lo tiene, la tarea queda sin asignar.
 export function responsableDe(cargo, miembros) {
   const buscado = sinTildes(cargo);
   if (!buscado) return '';
   const activos = Object.entries(miembros || {}).filter(([, m]) => m && m.activo !== false);
   const igual = activos.find(([, m]) => sinTildes(m.cargo) === buscado)
-    || activos.find(([, m]) => { const c = sinTildes(m.cargo); return c && (c.includes(buscado) || buscado.includes(c)); });
+    || activos.find(([, m]) => { const c = sinTildes(m.cargo); return c && (c.includes(buscado) || buscado.includes(c)); })
+    || activos.find(([, m]) => Object.keys(m.roles || {}).some((r) => m.roles[r] && CARGOS_DE_FUNCION[r] === buscado));
   return igual ? igual[0] : '';
 }
 

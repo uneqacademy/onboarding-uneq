@@ -16,6 +16,7 @@
       <button type="button" class="adm-nav-item" data-seccion="rotacion">🔄 Reparto Rotativo</button>
       <button type="button" class="adm-nav-item" data-seccion="recordatorios">⏰ Recordatorios</button>
       <button type="button" class="adm-nav-item" data-seccion="closers">🧑‍💼 Closers</button>
+      <button type="button" class="adm-nav-item" data-seccion="setters">🎯 Setters</button>
       <button type="button" class="adm-nav-item" data-seccion="disponibilidad">🕒 Disponibilidad</button>
       <button type="button" class="adm-nav-item" data-seccion="leads">🧑‍🤝‍🧑 Leads</button>
       <button type="button" class="adm-nav-item" data-seccion="agenda">📅 Agenda General</button>
@@ -141,6 +142,25 @@
         <button type="button" class="ag-btn ag-btn--ghost" style="width:auto;" id="btn-agregar-closer">+ Agregar</button>
         <button type="button" class="ag-btn ag-btn--ghost" style="width:auto; display:none;" id="btn-cancelar-edicion-closer">Cancelar edición</button>
         <p class="ag-tz-nota" style="text-align:left; margin-top:10px;">Al agregar un closer se crea también su acceso para iniciar sesión, y le llega un correo con sus datos.</p>
+      </div>
+    </section>
+
+    <!-- SETTERS -->
+    <section class="adm-seccion" id="sec-setters">
+      <h1>Setters</h1>
+      <p class="ag-sub">Personas de tu equipo con el rol de Setter. Si el correo ya tiene cuenta, se le suma el rol y al entrar elige con cuál.</p>
+      <table class="adm-tabla" id="tabla-setters">
+        <thead><tr><th>Nombre</th><th>Correo</th><th>Acciones</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="ag-panel" style="margin-top:20px;">
+        <h2 style="font-size:15px;">Agregar setter</h2>
+        <div class="adm-fila">
+          <div class="ag-field"><label>Nombre <span class="ag-req">*</span></label><input type="text" id="setter-nombre" maxlength="80"></div>
+          <div class="ag-field"><label>Correo <span class="ag-req">*</span></label><input type="email" id="setter-correo" maxlength="120"></div>
+        </div>
+        <button type="button" class="ag-btn ag-btn--ghost" style="width:auto;" id="btn-agregar-setter">+ Agregar</button>
+        <p class="ag-tz-nota" style="text-align:left; margin-top:10px;" id="setter-aviso"></p>
       </div>
     </section>
 

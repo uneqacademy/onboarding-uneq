@@ -2132,3 +2132,18 @@ body.vista-ranking .content .ranking-premio .panel__body p[style*="font-weight:6
 .box-autoriza input { width: 18px; height: 18px; flex-shrink: 0; margin: 1px 0 0; accent-color: var(--color-accent); }
 .box-autoriza span { display: flex; flex-direction: column; gap: 3px; font-size: 13.5px; line-height: 1.4; }
 .box-autoriza small { font-size: 12px; opacity: .75; }
+
+/* ---------- Roles: casillas, «Equipo de Trabajo» y dashboard de maqueta ---------- */
+.eq-roles { border: 0; padding: 0; margin: 4px 0 14px; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.eq-roles legend { font-size: 12px; font-weight: 600; margin-bottom: 6px; padding: 0; }
+.eq-roles label { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; cursor: pointer; }
+.et-persona { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 0; border-bottom: 1px solid var(--color-border); }
+.et-persona:last-child { border-bottom: 0; }
+.et-rol { display: inline-flex; align-items: center; gap: 4px; margin: 4px 6px 0 0; }
+.et-rol button { border: 0; background: none; cursor: pointer; font-size: 15px; line-height: 1; padding: 0 2px; color: inherit; }
+.et-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+.dg-grilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.dg-caja { background: #fff; border: 1px dashed var(--color-border); border-radius: var(--radius-lg); padding: 18px; }
+.dg-caja strong { display: block; color: var(--color-primary); margin-bottom: 8px; }
+.dg-caja .dg-valor { font-family: var(--font-display); font-size: 30px; color: #8A93A1; }
+.dg-caja p { margin: 6px 0 0; font-size: 12.5px; color: var(--color-ink-soft); }
