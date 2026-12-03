@@ -259,18 +259,19 @@ export async function cargarDashboardAlumno(alumnoId) {
   if (stepperEl) {
     const programaActual = ciclo ? ciclo.programa : null;
     const PROGRAMAS_ORDEN = [
-      ['open', 'assets/logos/logo-open.png', 'OPEN'],
-      ['begin', 'assets/logos/logo-begin.png', 'BEGIN'],
-      ['next', 'assets/logos/logo-next.png', 'NEXT'],
-      ['exit', 'assets/logos/logo-exit.png', 'eXIT']
+      ['open', 'assets/logos/logo-open.png', 'OPEN', '#e58a78'],
+      ['begin', 'assets/logos/logo-begin.png', 'BEGIN', '#019edb'],
+      ['next', 'assets/logos/logo-next.png', 'NEXT', '#a8a8a8'],
+      ['exit', 'assets/logos/logo-exit.png', 'eXIT', '#ffde6b']
     ];
     stepperEl.innerHTML = `
       <div style="display:flex; align-items:center; justify-content:center; gap:10px;">
-        ${PROGRAMAS_ORDEN.map(([clave, logo, label]) => {
+        ${PROGRAMAS_ORDEN.map(([clave, logo, label, color]) => {
           const activo = clave === programaActual;
           return `
-          <div style="position:relative; display:flex; align-items:center; justify-content:center; flex:1 1 0; min-width:0; max-width:150px; height:64px; padding:6px 8px; border-radius:var(--radius-md, 10px); border:${activo ? '1.5px solid #fff' : '1.5px solid transparent'}; opacity:${activo ? '1' : '0.4'};">
-            <img src="${logo}" alt="${label}" style="height:100%; width:auto; max-width:100%; object-fit:contain;">
+          <div style="position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; flex:1 1 0; min-width:0; max-width:150px; height:80px; padding:8px 8px; border-radius:14px; border:${activo ? '1.5px solid #fff' : '1.5px solid transparent'}; opacity:${activo ? '1' : '0.4'};">
+            <span class="paso-programa__punto" style="background:${color};" aria-hidden="true"></span>
+            <img src="${logo}" alt="${label}" style="height:40px; width:auto; max-width:100%; min-height:0; object-fit:contain;">
             ${activo && esVitalicioDe(clave, ciclo && ciclo.vitalicio) ? distintivoVitalicio('vit-infinito--tile') : ''}
           </div>`;
         }).join('')}

@@ -27,12 +27,28 @@ body.tema-alumno-oscuro .content .hitos-tabs { border-bottom-color: rgba(255, 25
 body.tema-alumno-oscuro .sidebar .nav-item:hover { background: rgba(255, 255, 255, 0.1); }
 body.tema-alumno-oscuro .sidebar .nav-item.is-active { background: var(--prog); color: #111; font-weight: 700; }
 body.tema-alumno-oscuro .sidebar .nav-item:is([data-nav="box-consultas"], [data-nav="laboratorio-ia"]):not(.is-active)::before { background: var(--prog); }
+/* Isotipo grande, con brillo metálico del color del programa, y «Cerrar sesión» pegado debajo.
+   Orden del pie del menú del alumno: «e» → Cerrar sesión → sesión y rol → Buscar actualización. */
 .sidebar-isotipo {
-  height: 64px; margin: 14px auto 6px; width: 100%; flex-shrink: 0;
+  width: 128px; height: 128px; margin: -30px 0 -42px -6px; align-self: flex-start; flex-shrink: 0;
   background: var(--prog, #a8a8a8);
+  background: linear-gradient(115deg,
+    color-mix(in srgb, var(--prog), #000 38%) 18%, var(--prog) 38%,
+    color-mix(in srgb, var(--prog), #fff 55%) 52%, var(--prog) 64%,
+    color-mix(in srgb, var(--prog), #000 25%) 85%);
   -webkit-mask: url(../assets/logos/isotipo-uneq.png) center / contain no-repeat;
   mask: url(../assets/logos/isotipo-uneq.png) center / contain no-repeat;
 }
+body.tema-alumno-oscuro .sidebar-isotipo { order: 1; }
+body.tema-alumno-oscuro #sidebar-acciones-alumno { display: contents; }
+body.tema-alumno-oscuro .sidebar #btn-logout { order: 2; align-self: flex-start; width: auto; min-width: 140px; justify-content: center; flex-shrink: 0; position: relative; color: #fff; border-color: rgba(255, 255, 255, 0.7); }
+body.tema-alumno-oscuro #selector-rol-container { order: 3; }
+body.tema-alumno-oscuro .sidebar-footer { order: 4; margin-top: -12px; border-top: 0; padding-top: 0; }
+body.tema-alumno-oscuro .sidebar #btn-buscar-actualizacion { order: 5; margin-top: auto; width: 100%; justify-content: center; flex-shrink: 0; color: #fff; border-color: rgba(255, 255, 255, 0.4); }
+body.tema-alumno-oscuro .sidebar .btn-lab-uneq { order: 6; }
+
+/* Selector de programas: punto del color de cada uno sobre su logo */
+.paso-programa__punto { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; }
 
 /* ---------- Botones de accesos: azul y verde en todos los programas ---------- */
 body.tema-alumno-oscuro #alumno-accesos-directos .acceso-btn--mentores { background: #223a6b; border-color: #223a6b; color: #fff; }
@@ -62,7 +78,7 @@ body.tema-alumno-oscuro #alumno-astronauta-fase img { border-radius: 14px !impor
   font: inherit; font-family: var(--font-display); font-size: 17px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase;
 }
 .alumno-btn-lab:hover { filter: brightness(1.12); }
-.alumno-btn-lab svg { width: 22px; height: 22px; flex-shrink: 0; }
+.alumno-btn-lab svg { width: 26px; height: 26px; flex-shrink: 0; color: var(--prog, #fff); }
 .alumno-pie { display: flex; gap: 14px; align-items: stretch; margin-bottom: 24px; }
 .alumno-pie #alumno-grabaciones { flex: 1; min-width: 0; display: flex; }
 .alumno-pie .btn-grabaciones { min-height: 58px; border-radius: 12px; font-weight: 700; font-size: 13px; line-height: 1.3; }
