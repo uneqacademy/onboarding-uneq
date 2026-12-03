@@ -42,21 +42,21 @@ function esSubdirectora() { return document.body.classList.contains('es-subdirec
 
 function metricasPermitidas() { return METRICAS.filter(m => !(m.pleno && esSubdirectora())); }
 
-function leerGuardado() {
+function leerGuardado(clave) {
   try {
-    const arr = JSON.parse(localStorage.getItem(CLAVE_GUARDADO) || 'null');
+    const arr = JSON.parse(localStorage.getItem(clave) || 'null');
     if (Array.isArray(arr) && arr.length === 4) return arr;
   } catch (_) { /* sin almacenamiento: se usa lo de siempre */ }
   return null;
 }
 
-function guardar(elegidas) {
-  try { localStorage.setItem(CLAVE_GUARDADO, JSON.stringify(elegidas)); } catch (_) { /* no es grave */ }
+function guardar(clave, elegidas) {
+  try { localStorage.setItem(clave, JSON.stringify(elegidas)); } catch (_) { /* no es grave */ }
 }
 
-function elegidasValidas() {
+function elegidasValidas(clave) {
   const ids = new Set(metricasPermitidas().map(m => m.id));
-  const guardadas = leerGuardado();
+  const guardadas = leerGuardado(clave);
   const base = (guardadas && guardadas.every(id => ids.has(id))) ? guardadas : POR_DEFECTO;
   return base.slice();
 }
@@ -82,10 +82,13 @@ function pieDe(m, d) {
 }
 
 function pintarCajas() {
-  const cont = document.getElementById('dash-kpis');
+  pintarCajasKpi(document.getElementById('dash-kpis'), datos(), CLAVE_GUARDADO);
+}
+
+// Las usa también el Dashboard del Director General (dashboard-general.js), con su propia elección guardada.
+export function pintarCajasKpi(cont, d, clave) {
   if (!cont) return;
-  const d = datos();
-  const elegidas = elegidasValidas();
+  const elegidas = elegidasValidas(clave);
   const permitidas = metricasPermitidas();
 
   cont.innerHTML = elegidas.map((id, i) => {
@@ -105,10 +108,10 @@ function pintarCajas() {
   cont.querySelectorAll('select').forEach((sel) => {
     sel.addEventListener('change', () => {
       const pos = Number(sel.closest('.dash-kpi').dataset.pos);
-      const nuevas = elegidasValidas();
+      const nuevas = elegidasValidas(clave);
       nuevas[pos] = sel.value;
-      guardar(nuevas);
-      pintarCajas();
+      guardar(clave, nuevas);
+      pintarCajasKpi(cont, d, clave);
     });
   });
 }
