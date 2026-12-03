@@ -8,7 +8,7 @@
 
 import { db } from './firebase-config.js';
 import { ref, set, update, push, remove } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
-import { FIJOS, TIPOS, valorDe, claveVersion, slug, idCampo, sugerir } from './email-contactos.js';
+import { FIJOS, TIPOS, CAMPOS_BASE, valorDe, claveVersion, slug, idCampo, sugerir } from './email-contactos.js';
 
 export function crearFormularios(h) {
   const { esc, campo, entrada, area, boton, panel, opcionesListas, nombreLista, lista, valor, decir } = h;
@@ -19,21 +19,36 @@ export function crearFormularios(h) {
   const fecha = (ms) => (ms ? new Date(ms).toLocaleString('es-CL', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
   const campos = () => lista(h.datos().campos).sort(([, a], [, b]) => (a.creadoEn || 0) - (b.creadoEn || 0));
   const enEspera = (token) => lista((h.datos().pendientes || {})[token]);
-  const nombreCampo = (id) => (id === 'nombre' ? 'Nombre' : id === 'telefono' ? 'Teléfono' : h.datos().campos?.[id]?.nombre || id);
+  const DE_SIEMPRE = { nombre: 'Nombre', apellido: 'Apellido', telefono: 'Teléfono' };
+  const nombreCampo = (id) => DE_SIEMPRE[id] || h.datos().campos?.[id]?.nombre || id;
 
   /* ---------------- Campos propios ---------------- */
 
-  function htmlCampos() {
-    const filas = campos().map(([id, c]) => `<div class="em-contacto"><span class="em-fila__texto"><strong>${esc(c.nombre)}</strong>
-        <small>En un correo: {${esc(id)}} · ${esc(TIPOS[c.tipo] || c.tipo)}${c.opciones ? ` · ${esc(c.opciones)}` : ''}</small></span>
-        ${boton('campo-eliminar', 'Eliminar', 'btn--ghost', `data-id="${esc(id)}"`)}</div>`).join('');
-    return panel('Campos de los contactos', `
-      <p class="em-ayuda">Ya existen Correo {correo}, Nombre {nombre} y Teléfono {telefono}. Agrega los que necesites.</p>
-      <div class="em-linea">${entrada('em-campo-nombre', '', 'maxlength="40" placeholder="Nombre del campo: País, Instagram…"')}
-        <select id="em-campo-tipo">${Object.entries(TIPOS).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>
-        ${entrada('em-campo-opciones', '', 'maxlength="300" placeholder="Opciones separadas por coma (solo en listas)"')}
-        ${boton('campo-crear', 'Agregar campo', 'btn--primary')}</div>${filas}`);
+  const tipos = (elegido) => Object.entries(TIPOS).map(([k, n]) => `<option value="${k}"${k === elegido ? ' selected' : ''}>${n}</option>`).join('');
+
+  function filasCampos() {
+    return campos().map(([id, c]) => `<div class="em-campo" data-campo="${esc(id)}">
+        <input type="text" data-c="nombre" value="${esc(c.nombre)}" maxlength="40" aria-label="Nombre del campo">
+        <select data-c="tipo" aria-label="Tipo">${tipos(c.tipo)}</select>
+        <input type="text" data-c="opciones" value="${esc(c.opciones || '')}" maxlength="300" placeholder="Opciones (solo en listas)" aria-label="Opciones">
+        <small>{${esc(id)}}</small>
+        <span>${boton('campo-guardar', 'Guardar', 'btn--ghost', `data-id="${esc(id)}"`)}${CAMPOS_BASE[id] ? '' : boton('campo-eliminar', 'Eliminar', 'btn--ghost', `data-id="${esc(id)}"`)}</span></div>`).join('');
   }
+
+  function htmlCampos() {
+    return panel('Campos de los contactos', `
+      <p class="em-ayuda">Siempre existen Correo {correo}, Nombre {nombre}, Apellido {apellido} y Teléfono {telefono}. Lo que va entre llaves sirve para escribirlo en un correo.</p>
+      <div class="em-linea">${entrada('em-campo-nombre', '', 'maxlength="40" placeholder="Campo nuevo: Instagram, Ciudad…"')}
+        <select id="em-campo-tipo">${tipos('texto')}</select>
+        ${entrada('em-campo-opciones', '', 'maxlength="300" placeholder="Opciones separadas por coma (solo en listas)"')}
+        ${boton('campo-crear', 'Agregar campo', 'btn--primary')}</div>
+      <div id="em-campos">${filasCampos()}</div>`);
+  }
+
+  // Solo se vuelve a dibujar la tabla de campos: no se pierde lo escrito en el resto de Ajustes.
+  const repintarCampos = () => { const el = h.$('#em-campos'); if (el) el.innerHTML = filasCampos(); };
+
+  const nombreRepetido = (nombre, salvo) => ['correo', 'nombre', 'apellido', 'telefono'].includes(slug(nombre)) || campos().some(([id, c]) => id !== salvo && slug(c.nombre) === slug(nombre));
 
   async function crearCampo(nombre, tipo = 'texto', opciones = '') {
     const existe = campos().find(([, c]) => slug(c.nombre) === slug(nombre));
@@ -65,10 +80,11 @@ export function crearFormularios(h) {
       ${boton('usar-version', 'Usar como principal', 'btn--ghost', `data-id="${esc(vid)}"`)}</div>`).join('');
     const fila = (id, etiqueta, html) => `<div class="em-dato">${campo(esc(etiqueta), html)}${otras(id)}</div>`;
     const registros = lista(c.registros).sort(([, a], [, b]) => b.en - a.en);
-    return `<div class="em-acciones">${boton('ficha-volver', '← Todos los contactos')}</div>
+    return `<div class="em-acciones">${boton('ficha-volver', '← Volver')}${c.estado === 'activo' ? boton('baja', 'Dar de baja', 'btn--ghost', `data-id="${esc(ficha)}"`) : ''}</div>
       ${panel(esc(c.correo), `
         <p class="em-ayuda">${esc(h.estadoContacto(c))}${lista(c.listas).length ? ` · Listas: ${esc(Object.keys(c.listas || {}).map(nombreLista).filter(Boolean).join(', '))}` : ''}</p>
         ${fila('nombre', 'Nombre', control('nombre', { tipo: 'texto' }, c.nombre || ''))}
+        ${fila('apellido', 'Apellido', control('apellido', { tipo: 'texto' }, c.apellido || ''))}
         ${fila('telefono', 'Teléfono', control('telefono', { tipo: 'telefono' }, c.telefono || ''))}
         ${campos().map(([id, def]) => fila(id, def.nombre, control(id, def, valorDe(c, id)))).join('')}
         <div class="em-acciones">${boton('ficha-guardar', 'Guardar cambios', 'btn--primary')}</div>`)}
@@ -121,7 +137,7 @@ export function crearFormularios(h) {
 
   function htmlLista() {
     const forms = lista(h.datos().formularios).sort(([, a], [, b]) => (b.creadoEn || 0) - (a.creadoEn || 0));
-    if (!lista(h.datos().listas).length) return '<p class="em-vacio">Primero crea una lista en la pestaña Contactos.</p>';
+    if (!lista(h.datos().listas).length) return '<p class="em-vacio">Primero crea una lista en la pestaña Listas.</p>';
     return `${panel('Conectar un formulario', `
         <div class="em-linea">${entrada('em-form-nombre', '', 'maxlength="80" placeholder="Nombre: Clase en vivo, Masterclass…"')}<select id="em-form-lista">${opcionesListas('', 'Lista donde entran…')}</select></div>
         <label class="em-casilla"><input type="checkbox" id="em-form-acepto"> El formulario avisa que la persona recibirá correos de UNEQ.</label>
@@ -132,7 +148,7 @@ export function crearFormularios(h) {
   }
 
   function opcionesDestino(elegido) {
-    const todas = [['', 'Elegir… (queda en espera)'], ['correo', 'Correo'], ['nombre', 'Nombre'], ['apellido', 'Apellido (se une al nombre)'], ['telefono', 'Teléfono'],
+    const todas = [['', 'Elegir… (queda en espera)'], ['correo', 'Correo'], ['nombre', 'Nombre'], ['apellido', 'Apellido'], ['telefono', 'Teléfono'],
       ...campos().map(([id, c]) => [id, c.nombre]), ['__nuevo__', '+ Crear campo nuevo con este nombre'], ['ignorar', 'No guardar']];
     return todas.map(([v, n]) => `<option value="${esc(v)}"${v === elegido ? ' selected' : ''}>${esc(n)}</option>`).join('');
   }
@@ -186,18 +202,36 @@ export function crearFormularios(h) {
       const tipo = valor('#em-campo-tipo');
       if (!slug(nombre)) return decir('Escribe el nombre del campo.', 'error');
       if (tipo === 'opciones' && !valor('#em-campo-opciones')) return decir('Escribe las opciones separadas por coma.', 'error');
-      if (['correo', 'nombre', 'telefono'].includes(slug(nombre)) || campos().some(([, c]) => slug(c.nombre) === slug(nombre))) return decir('Ese campo ya existe.', 'error');
-      h.limpiar();
+      if (nombreRepetido(nombre)) return decir('Ese campo ya existe.', 'error');
       await crearCampo(nombre, tipo, valor('#em-campo-opciones'));
-      h.pintar();
+      h.$('#em-campo-nombre').value = '';
+      h.$('#em-campo-opciones').value = '';
+      repintarCampos();
       decir('Campo agregado.', 'ok');
+    },
+    async 'campo-guardar'(b) {
+      const id = b.dataset.id;
+      const fila = b.closest('[data-campo]');
+      const v = (k) => fila.querySelector(`[data-c="${k}"]`).value.trim();
+      const nombre = v('nombre');
+      const tipo = v('tipo');
+      if (!slug(nombre)) return decir('El campo necesita un nombre.', 'error');
+      if (tipo === 'opciones' && !v('opciones')) return decir('Escribe las opciones separadas por coma.', 'error');
+      if (nombreRepetido(nombre, id)) return decir('Ya hay otro campo con ese nombre.', 'error');
+      const nuevo = { nombre, tipo, opciones: tipo === 'opciones' ? v('opciones') : '', creadoEn: h.datos().campos[id]?.creadoEn || 0 };
+      await set(ref(db, `emailMarketing/campos/${id}`), nuevo);
+      h.datos().campos[id] = nuevo;
+      repintarCampos();
+      decir('Campo guardado.', 'ok');
     },
     async 'campo-eliminar'(b) {
       if (!window.confirm(`¿Eliminar el campo «${nombreCampo(b.dataset.id)}»? Dejará de verse; lo ya guardado no se borra.`)) return;
       await remove(ref(db, `emailMarketing/campos/${b.dataset.id}`));
+      delete h.datos().campos[b.dataset.id];
+      repintarCampos();
     },
-    'ficha-abrir'(b) { if (h.irA('contactos')) { ficha = b.dataset.id; h.pintar(); } },
-    'ficha-volver'() { h.irA('contactos'); },
+    'ficha-abrir'(b) { if (h.sePuedeSalir()) { ficha = b.dataset.id; h.pintar(); } },
+    'ficha-volver'() { if (h.sePuedeSalir()) { ficha = null; h.pintar(); } },
     'ficha-guardar': guardarFicha,
     'usar-version': usarVersion,
     async 'form-crear'() {
