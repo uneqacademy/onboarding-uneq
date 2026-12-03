@@ -89,7 +89,7 @@ async function cargarHistorial(alumnoId, contenedor, nombresFormato, editable) {
   if (!lista.length) { contenedor.innerHTML = '<p class="text-soft">Aún no hay contenidos generados.</p>'; return; }
   contenedor.innerHTML = lista.map((g, n) => `
     <details class="lab-historial__item lab-acordeon">
-      <summary><strong>${esc(g.etapaNombre || g.etapa || '')}${g.flujoNombre ? ` · Flujo: ${esc(g.flujoNombre)}` : g.tipoContenido === 'ideas' ? ' · Ideas para tu grupo' : ''}</strong> · ${esc(fechaLegible(g.creadoEn))} · ${(g.piezas || []).length} ${g.flujoNombre ? 'mensajes' : g.tipoContenido === 'ideas' ? 'ideas' : 'propuestas'}</summary>
+      <summary><strong>${esc(g.etapaNombre || g.etapa || '')}${g.flujoNombre ? ` · Flujo: ${esc(g.flujoNombre)}` : g.tipoContenido === 'ideas' ? ' · Ideas para tu grupo' : ''}${nombreTipoUneq(g.tipoContenido)}</strong> · ${esc(fechaLegible(g.creadoEn))} · ${(g.piezas || []).length} ${g.flujoNombre ? 'mensajes' : g.tipoContenido === 'ideas' ? 'ideas' : 'propuestas'}</summary>
       <div class="lab-historial__cuerpo" data-g="${n}">${htmlPiezas(g.piezas, nombresFormato, { editable, flujo: g.flujoNombre || '' })}</div>
     </details>`).join('');
   contenedor.querySelectorAll('[data-g]').forEach(div => {
@@ -1295,11 +1295,45 @@ function conectarEditor(editor, seccion) {
 
 /* --- Generar --- */
 
+/* Laboratorio UNEQ: antes de generar se pregunta si el contenido es orgánico o pagado (cada uno tendrá sus Skills).
+   Devuelve 'organico', 'pagado' o '' si se cancela. */
+function preguntarTipoUneq() {
+  return new Promise((resolver) => {
+    const fondo = document.createElement('div');
+    fondo.className = 'luneq-tipo';
+    fondo.innerHTML = `
+      <div class="luneq-tipo__caja" role="dialog" aria-modal="true" aria-labelledby="luneq-tipo-titulo">
+        <h4 id="luneq-tipo-titulo">¿Estos contenidos serán orgánicos o pagados?</h4>
+        <div class="luneq-tipo__opciones">
+          <button type="button" class="luneq-tipo__opcion" data-tipo="organico"><strong>🌱 Orgánico</strong><span>Para publicar sin publicidad</span></button>
+          <button type="button" class="luneq-tipo__opcion" data-tipo="pagado"><strong>📣 Pagado</strong><span>Anuncios</span></button>
+        </div>
+        <button type="button" class="btn btn--ghost" data-tipo="">Cancelar</button>
+      </div>`;
+    const cerrar = (tipo) => { fondo.remove(); document.removeEventListener('keydown', tecla); resolver(tipo); };
+    const tecla = (ev) => { if (ev.key === 'Escape') cerrar(''); };
+    fondo.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-tipo]');
+      if (b) cerrar(b.dataset.tipo); else if (ev.target === fondo) cerrar('');
+    });
+    document.addEventListener('keydown', tecla);
+    (document.getElementById('view-laboratorio-ia') || document.body).appendChild(fondo);
+    fondo.querySelector('[data-tipo="organico"]').focus();
+  });
+}
+
+const nombreTipoUneq = (t) => (modoUneq ? ({ organico: ' · Orgánico', pagado: ' · Pagado' }[t] || '') : '');
+
 async function generarEtapa(etapaId, btn, extra) {
   const raiz = rootEl();
   if (hayEdicionesSinGuardar(raiz)) {
     if (!confirm('Tienes cambios sin guardar en una propuesta. Si generas ahora se perderán. ¿Continuar?')) return;
     descartarEdiciones(raiz);
+  }
+  if (modoUneq && !(extra && (extra.flujo || extra.ideas || extra.tipo))) {   // los flujos de mensajes no son ni orgánicos ni pagados
+    const tipo = await preguntarTipoUneq();
+    if (!tipo) return;
+    extra = { ...(extra || {}), tipo };
   }
   const resultado = document.getElementById('lab-resultado');
   document.querySelectorAll('[data-generar], [data-generar-pagado]').forEach(b => { b.disabled = true; });
@@ -1318,7 +1352,7 @@ async function generarEtapa(etapaId, btn, extra) {
     if (contador) contador.textContent = `Generaciones de hoy: ${datos.usosHoy}/${datos.limiteDia}`;
     resultado.innerHTML = `
       <details class="lab-historial__item lab-acordeon lab-acordeon--nuevo" open>
-        <summary><strong>${esc(g.etapaNombre)}${g.flujoNombre ? ` · Flujo: ${esc(g.flujoNombre)}` : g.tipoContenido === 'ideas' ? ': ideas para tu grupo' : ': tus propuestas'}</strong><span class="lab-acordeon__nuevo">Nuevo</span></summary>
+        <summary><strong>${esc(g.etapaNombre)}${g.flujoNombre ? ` · Flujo: ${esc(g.flujoNombre)}` : g.tipoContenido === 'ideas' ? ': ideas para tu grupo' : ': tus propuestas'}${nombreTipoUneq(g.tipoContenido)}</strong><span class="lab-acordeon__nuevo">Nuevo</span></summary>
         <div class="lab-historial__cuerpo">
           <p class="lab-acordeon__sub">Edítalas con tu estilo o llévalas a tus mentores para pulirlas.</p>
           ${g.tareaId ? `<p class="lab-aviso">${g.tareaActualizada ? 'Quedó copiado en la tarea' : 'No se pudo copiar en la tarea'} «${esc(g.tareaTitulo || '')}». Lo que edites aquí no cambia la copia de la tarea.</p>` : ''}
