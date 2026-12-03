@@ -2,7 +2,9 @@
    La lógica de fusionar es copia de la del servidor (repo de funciones, functions/email-contactos.js):
    si se cambia una, cambiar la otra. */
 
-export const FIJOS = ["nombre", "telefono"];   // viven en el contacto; los campos propios, en contacto.datos
+export const FIJOS = ["nombre", "apellido", "telefono"];   // viven en el contacto; los campos propios, en contacto.datos
+export const CAMPOS_BASE = { pais: { nombre: "País", tipo: "texto" } };   // campo que siempre existe
+export const conBase = (campos) => ({ ...CAMPOS_BASE, ...(campos || {}) });
 
 const limpiar = (v, max = 500) => String(v === null || v === undefined ? "" : v).replace(/\u0000/g, "").trim().slice(0, max);
 
@@ -32,7 +34,7 @@ export function fusionar(actual, valores, { correo, listaId, origen, en, registr
   const c = actual ? JSON.parse(JSON.stringify(actual)) : { correo, nombre: "", estado: "activo", permiso: origen, creadoEn: en };
   if (listaId) c.listas = { ...(c.listas || {}), [listaId]: true };
   Object.entries(valores || {}).forEach(([campo, bruto]) => {
-    const v = limpiar(bruto, campo === "nombre" ? 80 : 500);
+    const v = limpiar(bruto, campo === "nombre" || campo === "apellido" ? 80 : 500);
     if (!v) return;
     const principal = valorDe(c, campo);
     if (!principal) {

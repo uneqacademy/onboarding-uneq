@@ -48,7 +48,7 @@ ${parrafos(cuerpo)}
 ${boton ? `<p style="margin:24px 0 8px;text-align:center;"><a href="${escapar(urlSegura(c.botonUrl))}" style="display:inline-block;background:#184696;color:#ffffff;text-decoration:none;font-weight:bold;padding:14px 28px;border-radius:10px;">${escapar(c.botonTexto.trim())}</a></p>` : ""}
 </td></tr>
 <tr><td style="padding:18px 28px 24px;border-top:1px solid #dae4f0;color:#6b7a99;font-size:12px;line-height:1.6;text-align:center;">
-${motivo}<br>${identificacion ? `${escapar(identificacion).replace(/\n/g, "<br>")}<br>` : ""}<a href="${enlaceBaja}" style="color:#6b7a99;">Darme de baja</a>
+${motivo}<br>${identificacion ? `${escapar(identificacion).replace(/\n/g, "<br>")}<br>` : ""}<a ses:no-track href="${enlaceBaja}" style="color:#6b7a99;">Darme de baja</a>
 </td></tr></table></td></tr></table></body></html>`;
   const texto = [titulo, cuerpo.replace(/\*\*/g, ""), boton ? `${c.botonTexto.trim()}: ${urlSegura(c.botonUrl)}` : "",
     `—\n${motivo}${identificacion ? `\n${identificacion}` : ""}\nDarme de baja: ${enlaceBaja}`].filter(Boolean).join("\n\n");
