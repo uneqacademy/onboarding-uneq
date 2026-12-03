@@ -24,6 +24,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Nunito:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/styles.css?v=20261203b">
+<link rel="stylesheet" href="css/alumno-negro.css?v=1">
 <link rel="stylesheet" href="css/telefono-pais.css?v=1">
 <link rel="stylesheet" href="css/laboratorio-ia.css?v=18">
 <link rel="stylesheet" href="css/instagram.css?v=3">
@@ -238,6 +239,8 @@
       <button id="btn-importar-json" class="btn btn--ghost" style="display:block; width:100%; text-align:left; color:#fff; border-color:rgba(255,255,255,0.25); background:transparent; padding:8px 10px; font-size:13px;">⬆ Importar JSON</button>
       <input type="file" id="input-importar-json" accept="application/json" class="hidden">
     </div>
+
+    <div class="sidebar-isotipo hidden" data-role="alumno" aria-hidden="true"></div>
 
     <div class="hidden" id="selector-rol-container" style="padding:0 20px 12px;"></div>
 
@@ -1760,7 +1763,11 @@
           <div class="panel__body" id="alumno-ultimo-test"></div>
         </div>
         <div class="panel mb-16" id="alumno-proxima-mentoria"></div>
-        <div id="alumno-grabaciones" class="mb-24"></div>
+        <button type="button" class="alumno-btn-lab hidden" id="alumno-ir-lab">Laboratorio IA <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 5C9.6 9.7 12.3 12.4 17 13C12.3 13.6 9.6 16.3 9 21C8.4 16.3 5.7 13.6 1 13C5.7 12.4 8.4 9.7 9 5Z"/><path d="M19 2C19.3 4.2 20.8 5.7 23 6C20.8 6.3 19.3 7.8 19 10C18.7 7.8 17.2 6.3 15 6C17.2 5.7 18.7 4.2 19 2Z"/></svg></button>
+        <div class="alumno-pie">
+          <div id="alumno-grabaciones"></div>
+          <button type="button" class="alumno-btn-ranking hidden" id="alumno-ir-ranking" aria-label="Ir al Ranking"><img src="assets/ranking/logo-ranking.png" alt="Ranking"></button>
+        </div>
       </section>
 
       <!-- ======================================================

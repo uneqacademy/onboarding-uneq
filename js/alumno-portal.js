@@ -233,6 +233,15 @@ export async function cargarDashboardAlumno(alumnoId) {
   // --- El BOX ahora sí es visible para BEGIN — ve un canal
   //     distinto (ver cargarBoxAlumno), no el de Mentor IA por especialidad.
 
+  // --- Botones Laboratorio IA y Ranking (solo si el alumno tiene esa sección en su menú) ---
+  [['alumno-ir-lab', 'laboratorio-ia'], ['alumno-ir-ranking', 'ranking']].forEach(([idBoton, seccion]) => {
+    const boton = document.getElementById(idBoton);
+    const item = document.querySelector(`.nav-item[data-nav="${seccion}"]`);
+    if (!boton) return;
+    boton.classList.toggle('hidden', !item || item.classList.contains('hidden'));
+    boton.onclick = () => item?.click();
+  });
+
   // --- Foto grande sobre el menú lateral ---
   const fotoSidebar = document.getElementById('sidebar-foto-alumno');
   if (fotoSidebar) fotoSidebar.src = alumno.fotoUrl || PLACEHOLDER_FOTO_ALUMNO;
@@ -260,7 +269,7 @@ export async function cargarDashboardAlumno(alumnoId) {
         ${PROGRAMAS_ORDEN.map(([clave, logo, label]) => {
           const activo = clave === programaActual;
           return `
-          <div style="position:relative; display:flex; align-items:center; justify-content:center; flex:1 1 0; min-width:0; max-width:150px; height:64px; padding:6px 8px; border-radius:var(--radius-md, 10px); border:${activo ? (esBeginDashboard ? '1.5px solid #fff' : (esExitDashboard ? '1.5px solid #856C32' : '1.5px solid var(--color-accent, #2563EB)')) : '1.5px solid transparent'}; opacity:${activo ? '1' : '0.4'};">
+          <div style="position:relative; display:flex; align-items:center; justify-content:center; flex:1 1 0; min-width:0; max-width:150px; height:64px; padding:6px 8px; border-radius:var(--radius-md, 10px); border:${activo ? '1.5px solid #fff' : '1.5px solid transparent'}; opacity:${activo ? '1' : '0.4'};">
             <img src="${logo}" alt="${label}" style="height:100%; width:auto; max-width:100%; object-fit:contain;">
             ${activo && esVitalicioDe(clave, ciclo && ciclo.vitalicio) ? distintivoVitalicio('vit-infinito--tile') : ''}
           </div>`;
@@ -555,9 +564,10 @@ async function renderProximaMentoriaDashboard(programa) {
       : programa === 'exit' ? config.grabacionesExit : '';
     // El botón siempre se muestra; si el Director aún no configura el
     // link de este nivel, queda visible pero inactivo.
+    const contenidoGrabaciones = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="M15.5 10.5l6-3.5v10l-6-3.5z" stroke-linejoin="round"/><path d="M7.5 9.5l4 2.5-4 2.5z" fill="currentColor" stroke="none"/></svg> <span>Ver grabación<br>sesiones grupales</span>`;
     grabacionesEl.innerHTML = urlGrabaciones
-      ? `<a href="${urlGrabaciones}" target="_blank" rel="noopener" class="btn-grabaciones">Ver las grabaciones de las mentorías grupales <img src="assets/logos/hotmart.png" alt="" style="height:22px; width:auto;"></a>`
-      : `<span class="btn-grabaciones btn-grabaciones--inactivo" aria-disabled="true" title="Link de grabaciones aún no configurado">Ver las grabaciones de las mentorías grupales <img src="assets/logos/hotmart.png" alt="" style="height:22px; width:auto;"></span>`;
+      ? `<a href="${urlGrabaciones}" target="_blank" rel="noopener" class="btn-grabaciones">${contenidoGrabaciones}</a>`
+      : `<span class="btn-grabaciones btn-grabaciones--inactivo" aria-disabled="true" title="Link de grabaciones aún no configurado">${contenidoGrabaciones}</span>`;
   }
 }
 
