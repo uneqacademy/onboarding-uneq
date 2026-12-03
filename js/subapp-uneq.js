@@ -9,7 +9,7 @@
    - Equipo: la pestaña «Equipo» de Estrategias (estrategias-equipo.js).
    - Checklist: Estrategias (biblioteca y seguimiento, estrategias.js) y, debajo, «Mis tareas» (tareas.js).
    - Configuración: las 4 etapas del funnel (subapp-funnel.js) y la foto del Asistente Estratégico (subapp-asistente.js).
-   - Email Marketing (se construirá con Amazon): todavía sin contenido.
+   - Email Marketing: correos con IA, contactos y envío o programación por Amazon SES (email-marketing.js).
    Cada módulo decide quién ve su entrada del menú; este archivo solo decide las que son propias de la sub app. */
 
 import { escaparHtml } from './util-html.js';
@@ -18,6 +18,7 @@ import { htmlAsistente, conectarAsistente } from './subapp-asistente-chat.js';
 import { htmlHistorial, conectarHistorial } from './subapp-historial.js';
 import { cargarPanelInstagram } from './instagram-panel.js';
 import { htmlCajasFunnel, conectarCajasFunnel } from './subapp-funnel.js';
+import { htmlEmail, conectarEmail } from './email-marketing.js';
 
 export const SECCIONES_SUBAPP = ['sub-dashboard', 'sub-historial', 'laboratorio-uneq', 'editor-video', 'sub-equipo', 'sub-email', 'estrategias', 'tareas', 'sub-config'];
 
@@ -36,11 +37,7 @@ const cabecera = (titulo, bajada) => `
 const PANTALLAS = {
   'sub-dashboard': { titulo: 'Dashboard', html: htmlAsistente, conectar: conectarAsistente },
   'sub-historial': { titulo: 'Historial', html: htmlHistorial, conectar: conectarHistorial },
-  'sub-email': {
-    titulo: 'Email Marketing',
-    html: () => `
-      ${cabecera('Email Marketing', 'Por construir.')}`
-  },
+  'sub-email': { titulo: 'Email Marketing', html: htmlEmail, conectar: conectarEmail },
   'sub-config': {
     titulo: 'Configuración',
     html: () => `

@@ -1,0 +1,46 @@
+/* Email Marketing (sub app «Laboratorio UNEQ»). Identidad UNEQ: #184696, #009fe3, #07296b. */
+.em-cabecera { margin-bottom: 16px; padding: 22px 24px; border-radius: 16px; color: #fff; background: radial-gradient(420px 220px at 100% 0%, rgba(0, 159, 227, 0.55), transparent 70%), linear-gradient(135deg, #184696, #07296b); }
+#view-subapp .em-cabecera h2 { margin: 2px 0 4px; color: #fff; font-size: 24px; }
+.em-cabecera p { margin: 0; color: rgba(255, 255, 255, 0.82); font-size: 14px; }
+.em-cabecera__marca { font-size: 11px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: #8fd8f7; }
+.em-pestanas { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.em-pestanas button { padding: 9px 18px; border: 1px solid #bcd0ea; border-radius: 999px; background: #fff; color: #184696; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.em-pestanas button.is-active { border-color: transparent; background: linear-gradient(135deg, #009fe3, #184696); color: #fff; }
+.em-panel { margin: 0 0 16px; }
+.em .field { margin-bottom: 12px; }
+.em .field input, .em .field select, .em .field textarea { width: 100%; box-sizing: border-box; }
+.em-ayuda { display: block; margin-top: 4px; color: #55678a; font-size: 12.5px; }
+.em-acciones { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 14px; }
+.em-acciones:last-child { margin-bottom: 0; }
+.em-acciones .btn.is-active { background: #e9f0f8; border-color: #009fe3; }
+.em-vacio { padding: 22px 14px; border: 1.5px dashed #bcd0ea; border-radius: 12px; color: #55678a; font-size: 13.5px; text-align: center; }
+.em-aviso { margin-bottom: 14px; padding: 11px 14px; border-radius: 10px; font-size: 13.5px; background: #e9f0f8; color: #184696; }
+.em-aviso--ok { background: #e3f5ea; color: #17663a; }
+.em-aviso--error { background: #fdeaea; color: #a32b2b; }
+.em-grupo { margin-bottom: 14px; border: 1px solid #dae4f0; border-radius: 14px; background: #fff; overflow: hidden; }
+.em-grupo__titulo { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 14px; background: #e9f0f8; color: #184696; font-size: 13.5px; font-weight: 700; }
+.em-fila { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 14px; border: 0; border-top: 1px solid #eef3fa; background: none; text-align: left; font: inherit; color: #1c2740; cursor: pointer; }
+.em-fila:hover { background: #f6f9fd; }
+.em-fila__texto { flex: 1; min-width: 0; }
+.em-fila__texto strong, .em-fila__texto small { display: block; overflow-wrap: anywhere; }
+.em-fila__texto small { margin-top: 2px; color: #55678a; font-size: 12.5px; }
+.em-chip { flex: none; padding: 4px 11px; border-radius: 999px; background: #e9f0f8; color: #184696; font-size: 12px; font-weight: 700; }
+.em-chip--programado, .em-chip--enviando { background: #dff3fd; color: #0a6a99; }
+.em-chip--enviado, .em-chip--activo { background: #e3f5ea; color: #17663a; }
+.em-chip--error, .em-chip--queja, .em-chip--rebote { background: #fdeaea; color: #a32b2b; }
+.em-estado { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; color: #55678a; font-size: 13.5px; }
+.em-editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.em-previa { position: sticky; top: 12px; }
+.em-bandeja { margin-bottom: 10px; padding: 10px 12px; border-radius: 10px; background: #f6f9fd; font-size: 13px; }
+.em-bandeja strong, .em-bandeja span { display: block; overflow-wrap: anywhere; }
+.em-bandeja span { color: #55678a; }
+#em-iframe { display: block; width: 100%; max-width: 100%; height: 620px; margin: 0 auto; border: 1px solid #dae4f0; border-radius: 12px; background: #eef3fa; }
+.em-linea { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.em-linea input, .em-linea select { flex: 1; min-width: 160px; padding: 10px 12px; border: 1px solid #bcd0ea; border-radius: 10px; font: inherit; }
+.em-listas { display: flex; flex-wrap: wrap; gap: 8px; }
+.em-casilla { display: flex; align-items: center; gap: 9px; margin-bottom: 14px; font-size: 13.5px; }
+.em-contacto { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 2px; border-top: 1px solid #eef3fa; }
+@media (max-width: 1000px) {
+  .em-editor { grid-template-columns: minmax(0, 1fr); }
+  .em-previa { position: static; }
+}

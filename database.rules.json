@@ -871,6 +871,49 @@
       }
     },
 
+    "emailMarketing": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')",
+      "config": {
+        ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')"
+      },
+      "listas": {
+        "$listaId": {
+          ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')",
+          ".validate": "newData.hasChildren(['nombre'])"
+        }
+      },
+      "contactos": {
+        "$clave": {
+          ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')",
+          ".validate": "newData.hasChildren(['correo', 'estado'])"
+        }
+      },
+      "correos": {
+        "$correoId": {
+          ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico') && data.child('estado').val() !== 'enviando' && (!newData.exists() || (data.child('estado').val() !== 'enviado' && (newData.child('estado').val() === 'borrador' || newData.child('estado').val() === 'programado' || newData.child('estado').val() === 'cancelado' || newData.child('estado').val() === data.child('estado').val())))",
+          ".validate": "newData.hasChildren(['estado'])"
+        }
+      },
+      "detener": {
+        "$correoId": {
+          ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')",
+          ".validate": "newData.isBoolean()"
+        }
+      },
+      "pedidos": {
+        "$id": {
+          ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico') && !data.exists() && newData.child('creadoPor').val() === auth.uid && newData.child('estado').val() === 'pendiente'",
+          ".validate": "newData.hasChildren(['tipo', 'creadoPor', 'estado'])"
+        }
+      },
+      "solicitudes": {
+        "$id": {
+          ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico') && !data.exists() && newData.child('creadoPor').val() === auth.uid && newData.child('estado').val() === 'pendiente'",
+          ".validate": "newData.hasChildren(['tipo', 'creadoPor', 'estado'])"
+        }
+      }
+    },
+
     "equipoTareas": {
       "miembros": {
         ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'subdirectora' || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')",
