@@ -316,9 +316,8 @@ async function tienePermisoDeEdicion() {
 export async function cargarContenidos() {
   const role = getCurrentRole();
   const cont = el('contenidos-contenido');
-  // Por ahora los alumnos no ven esta sección (el menú la oculta): solo el staff.
-  // Solo el staff y el Alumno Demo (modo demo). Los alumnos reales no la ven todavía.
-  if (!cont || !(['director', 'mentor', 'coach'].includes(role) || (role === 'alumno' && esModoDemo()))) return;
+  // El staff la ve completa; cada alumno ve la de su programa (solo lo publicado y según su fase).
+  if (!cont || !['director', 'mentor', 'coach', 'alumno'].includes(role)) return;
   const id = ++cargaActual;
   // Administra: el Director Académico, la Sub-directora y quien tenga el permiso personal `editaContenidos`.
   estado.esDirector = role === 'director' || (role !== 'alumno' && await tienePermisoDeEdicion());

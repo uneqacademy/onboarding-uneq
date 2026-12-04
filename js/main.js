@@ -79,11 +79,10 @@ export function applyRole(role, nombre, rolesDisponibles) {
   const navRanking = document.querySelector('.nav-item[data-nav="ranking"]');
   if (navRanking) navRanking.classList.remove('hidden');
 
-  // Contenidos (clases): por ahora solo el staff (el director las administra; mentores y
-  // copilotos las ven). Los alumnos NO la ven hasta que esté lista al 100%.
+  // Contenidos (clases): el director las administra; mentores, copilotos y alumnos las ven
+  // (cada alumno, las de su programa y según su fase).
   const navContenidos = document.querySelector('.nav-item[data-nav="contenidos"]');
-  // El Alumno Demo (modo demo) también la ve, para poder presentarla.
-  if (navContenidos) navContenidos.classList.toggle('hidden', !(['director', 'mentor', 'coach'].includes(role) || (role === 'alumno' && esModoDemo())));
+  if (navContenidos) navContenidos.classList.toggle('hidden', !['director', 'mentor', 'coach', 'alumno'].includes(role));
 
   const navLaboratorio = document.querySelector('.nav-item[data-nav="laboratorio-ia"]');
   if (navLaboratorio) navLaboratorio.classList.toggle('hidden', !(['director', 'coach', 'mentor'].includes(role) || (role === 'alumno' && (LABORATORIO_ABIERTO_A_ALUMNOS || esModoDemo()))));
