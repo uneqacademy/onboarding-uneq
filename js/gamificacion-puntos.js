@@ -10,7 +10,7 @@
 
 // Mientras Contenidos no esté abierto a los alumnos, sus acciones no se muestran en "Cómo sumar puntos".
 // Cuando se abra la sección a los alumnos, cambiar a true.
-export const CONTENIDOS_ABIERTO_A_ALUMNOS = false;
+export const CONTENIDOS_ABIERTO_A_ALUMNOS = true;
 
 export const ACCIONES_PUNTOS = [
   { clave: 'hito', etiqueta: 'Publicar un hito', puntos: 20, tope: 0, topeEditable: true },
