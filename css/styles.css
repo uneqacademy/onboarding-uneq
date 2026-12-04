@@ -1829,7 +1829,12 @@ body.tema-open .hitos-hero-fase img { border-radius: 16px; }
 .ct-card.is-sel .ct-card__img { outline: 3px solid var(--color-primary, #1b2a4e); }
 .ct-fila.is-sel { outline: 2px solid var(--color-primary, #1b2a4e); }
 
-.ct-card[draggable="true"], .ct-fila[draggable="true"] { cursor: grab; }
+.ct-card[data-arrastrable], .ct-fila[data-arrastrable] { cursor: grab; user-select: none; }
+.ct-asa { display: inline-flex; align-items: center; justify-content: center; flex: none; line-height: 1; cursor: grab; touch-action: none; user-select: none; }
+.ct-asa--card { position: absolute; left: 8px; bottom: 8px; z-index: 3; width: 34px; height: 30px; border-radius: 8px; background: rgba(0,0,0,.7); color: #fff; font-size: 18px; }
+.ct-asa--fila { width: 28px; height: 40px; color: var(--color-ink-soft); font-size: 19px; }
+.ct-fantasma { position: fixed !important; left: 0; top: 0; margin: 0 !important; z-index: 99999; pointer-events: none; opacity: .85; box-shadow: 0 12px 30px rgba(0,0,0,.35); }
+body.ct-arrastrando-cuerpo, body.ct-arrastrando-cuerpo * { cursor: grabbing !important; user-select: none !important; }
 .ct-card img, .ct-fila img { -webkit-user-drag: none; user-select: none; }
 .is-arrastrando { opacity: .4; }
 .ct-card.ct-drop-antes { box-shadow: -6px 0 0 var(--color-primary, #1b2a4e); }
