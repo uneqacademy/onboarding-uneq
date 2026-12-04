@@ -485,7 +485,7 @@ function vistaModulos(modulos) {
   const tabs = estado.verTodo ? `<div class="ct-tabs">${PROGRAMAS_CONTENIDO.map(p =>
     `<button type="button" class="ct-tab${p === estado.programa ? ' is-active' : ''}" data-programa="${p}">${escaparHtml(etiquetaPrograma(p))}</button>`).join('')}</div>` : '';
   const nota = (estado.programa === 'comun' ? '<p class="text-soft" style="margin:0 0 12px;">Lo que subas aquí aparece automáticamente al comienzo de los 4 programas (OPEN, BEGIN, NEXT y eXIT). Súbelo una sola vez.</p>' : '');
-  const nuevo = nota + (estado.esDirector ? `<div class="ct-admin-barra"><button type="button" class="btn btn--primary" id="ct-nuevo-modulo">+ Nuevo módulo</button> ${botonModoSeleccion()} <button type="button" class="btn btn--ghost" id="ct-biblioteca">📚 Biblioteca de videos</button></div>${estado.modoSeleccion ? barraMasiva() : ''}` : '');
+  const nuevo = nota + (estado.esDirector ? `<div class="ct-admin-barra"><button type="button" class="btn btn--primary" id="ct-nuevo-modulo">+ Nuevo módulo</button> ${botonModoSeleccion()} <button type="button" class="btn btn--ghost" id="ct-biblioteca">📚 Biblioteca de videos</button> <button type="button" class="btn btn--ghost" id="ct-papelera">🗑️ Papelera</button></div>${estado.modoSeleccion ? barraMasiva() : ''}` : '');
   const tarjetas = modulos.length
     ? `<div class="ct-grid">${modulos.map(([mid, m], i) => tarjetaModulo(mid, m, i, modulos.length)).join('')}</div>`
     : `<div class="panel"><div class="panel__body"><p class="text-soft" style="margin:0;">${estado.esDirector ? (estado.programa === 'comun' ? 'Aún no hay base común. Crea el primer módulo con “+ Nuevo módulo”.' : 'Este programa aún no tiene módulos. Crea el primero con “+ Nuevo módulo”.') : estado.verTodo ? 'Este programa aún no tiene módulos.' : 'Pronto verás aquí los contenidos de tu programa.'}</p></div></div>`;
@@ -933,9 +933,9 @@ function activarPortada(ov) {
 async function borrarArchivoSiLibre(ruta, propias = 0) {
   if (!ruta) return;
   try {
-    const s = await get(ref(db, 'contenidos'));
-    const usos = s.exists() ? JSON.stringify(s.val()).split(JSON.stringify(ruta)).length - 1 : 0;
-    if (usos > propias) return;
+    const [vivos, papelera] = await Promise.all([get(ref(db, 'contenidos')), get(ref(db, 'contenidosPapelera'))]);
+    const veces = s => (s.exists() ? JSON.stringify(s.val()).split(JSON.stringify(ruta)).length - 1 : 0);
+    if (veces(vivos) + veces(papelera) > propias) return;
   } catch (e) { return; }
   try { await deleteObject(storageRef(storage, ruta)); } catch (e) { /* ya no estaba */ }
 }
@@ -1471,7 +1471,7 @@ async function mover(tipo, mid, cid, delta) {
 async function borrar(tipo, mid, cid) {
   const nombre = tipo === 'mod' ? estado.datos[mid].titulo : estado.datos[mid].clases[cid].titulo;
   const extra = tipo === 'mod' ? ' y todas sus clases' : '';
-  if (!confirm(`¿Borrar "${nombre}"${extra}? No se puede deshacer.`)) return;
+  if (!confirm(`¿Borrar "${nombre}"${extra}? Quedará en la Papelera 30 días y podrás restaurarlo.`)) return;
   await borrarUno(tipo, mid, cid);
   if (tipo === 'mod') irAlTablero();
   else if (estado.claseId === cid) { estado.vista = 'modulo'; estado.claseId = null; }
@@ -1479,21 +1479,144 @@ async function borrar(tipo, mid, cid) {
   pintar();
 }
 
+// Borra un módulo o una lección. Antes guarda una copia en la papelera (si no se puede guardar, no se borra nada).
+// conservarDatos: se está moviendo a otro lugar, así que no va a la papelera.
+// Los comentarios, valoraciones y archivos se quedan donde están hasta que se elimine definitivamente.
 async function borrarUno(tipo, mid, cid, conservarDatos = false) {
-  const clases = tipo === 'mod' ? Object.values(estado.datos[mid].clases || {}) : [estado.datos[mid].clases[cid]];
-  const rutas = tipo === 'mod' && estado.datos[mid].portadaRuta ? [estado.datos[mid].portadaRuta] : [];
-  for (const c of clases) {
-    if (c.portadaRuta) rutas.push(c.portadaRuta);
-    for (const mt of Object.values(c.materiales || {})) if (mt && mt.ruta) rutas.push(mt.ruta);
+  const programa = origenDe(mid);
+  const ruta = tipo === 'mod' ? `contenidos/${programa}/${mid}` : `contenidos/${programa}/${mid}/clases/${cid}`;
+  if (!conservarDatos) {
+    const actual = (await get(ref(db, ruta))).val();   // desde la base: la pantalla ajusta algunos campos (orden)
+    if (actual) {
+      const modulo = tipo === 'cla' ? (await get(ref(db, `contenidos/${programa}/${mid}`))).val() : null;
+      await guardarEnPapelera({ tipo, programa, mid, cid, datos: actual, modulo, motivo: 'borrado' });
+    }
   }
-  const idsClases = tipo === 'mod' ? Object.keys(estado.datos[mid].clases || {}) : [cid];
-  for (const id of conservarDatos ? [] : idsClases) {
-    try { await remove(ref(db, `comentariosClases/${id}`)); } catch (e) { /* sin comentarios */ }
-    try { await remove(ref(db, `valoracionesClases/${id}`)); } catch (e) { /* sin valoraciones */ }
+  await remove(ref(db, ruta));
+}
+
+/* ---------- Papelera: lo borrado o reemplazado se puede recuperar durante 30 días ---------- */
+
+const DIAS_PAPELERA = 30;
+
+async function guardarEnPapelera({ tipo, programa, mid, cid, datos, modulo, motivo }) {
+  const { clases: _sinClases, ...datosModulo } = modulo || {};
+  const entrada = {
+    tipo, programa, mid, motivo,
+    titulo: datos.titulo || 'Sin título',
+    datos,
+    borradoEn: Date.now(),
+    borradoPor: getCurrentUserNombre() || ''
+  };
+  if (tipo === 'cla') Object.assign(entrada, { cid, modulo: datosModulo, moduloTitulo: datosModulo.titulo || 'Módulo' });
+  await set(push(ref(db, 'contenidosPapelera')), JSON.parse(JSON.stringify(entrada)));
+}
+
+// Devuelve un elemento a su lugar. Si ese lugar ya está ocupado (p. ej. se reemplazó), vuelve como copia "(recuperado)".
+async function restaurarDePapelera(id, item) {
+  const base = `contenidos/${item.programa}`;
+  const copia = datos => ({ ...datos, titulo: `${datos.titulo || 'Sin título'} (recuperado)` });
+  if (item.tipo === 'mod') {
+    const ocupado = (await get(ref(db, `${base}/${item.mid}`))).exists();
+    const destino = ocupado ? push(ref(db, base)).key : item.mid;
+    await set(ref(db, `${base}/${destino}`), ocupado ? copia(item.datos) : item.datos);
+  } else {
+    const modulo = (await get(ref(db, `${base}/${item.mid}`))).val();
+    if (!modulo) {
+      // Su módulo ya no está: se vuelve a crear con esta lección adentro.
+      await set(ref(db, `${base}/${item.mid}`), { ...(item.modulo || {}), titulo: item.moduloTitulo || 'Módulo recuperado', clases: { [item.cid]: item.datos } });
+    } else {
+      const ocupado = !!(modulo.clases && modulo.clases[item.cid]);
+      const destino = ocupado ? push(ref(db, `${base}/${item.mid}/clases`)).key : item.cid;
+      await set(ref(db, `${base}/${item.mid}/clases/${destino}`), ocupado ? copia(item.datos) : item.datos);
+    }
   }
-  const prog = origenDe(mid);
-  await remove(ref(db, tipo === 'mod' ? `contenidos/${prog}/${mid}` : `contenidos/${prog}/${mid}/clases/${cid}`));
-  for (const ruta of rutas) await borrarArchivoSiLibre(ruta, 0);   // después de quitarlo, por si una copia usa el mismo archivo
+  await remove(ref(db, `contenidosPapelera/${id}`));
+}
+
+// Eliminar para siempre: recién aquí se borran comentarios, valoraciones y archivos que nadie más use.
+async function eliminarDefinitivo(id, item) {
+  const clases = item.tipo === 'mod' ? Object.entries(item.datos.clases || {}) : [[item.cid, item.datos]];
+  const rutas = [item.datos.portadaRuta];
+  clases.forEach(([, c]) => { rutas.push(c.portadaRuta); Object.values(c.materiales || {}).forEach(mt => rutas.push(mt && mt.ruta)); });
+  await remove(ref(db, `contenidosPapelera/${id}`));
+  const quedan = JSON.stringify([(await get(ref(db, 'contenidos'))).val(), (await get(ref(db, 'contenidosPapelera'))).val()]);
+  for (const [cid] of clases) {
+    if (quedan.includes(JSON.stringify(cid))) continue;   // la lección sigue en algún lugar
+    try { await remove(ref(db, `comentariosClases/${cid}`)); } catch (e) { /* sin comentarios */ }
+    try { await remove(ref(db, `valoracionesClases/${cid}`)); } catch (e) { /* sin valoraciones */ }
+  }
+  for (const ruta of new Set(rutas.filter(Boolean))) await borrarArchivoSiLibre(ruta, 0);
+}
+
+// Lee la papelera y limpia lo que ya cumplió su plazo.
+async function leerPapelera() {
+  const todo = (await get(ref(db, 'contenidosPapelera'))).val() || {};
+  const limite = Date.now() - DIAS_PAPELERA * 86400000;
+  const vigentes = [];
+  for (const [id, item] of Object.entries(todo)) {
+    if (!item || !item.datos) continue;
+    if ((item.borradoEn || 0) < limite) await eliminarDefinitivo(id, item);
+    else vigentes.push([id, item]);
+  }
+  return vigentes.sort((x, y) => (y[1].borradoEn || 0) - (x[1].borradoEn || 0));
+}
+
+function abrirPapelera() {
+  document.getElementById('ct-papelera-modal')?.remove();
+  const ov = document.createElement('div');
+  ov.className = 'modal-overlay is-visible';
+  ov.id = 'ct-papelera-modal';
+  ov.innerHTML = `
+    <div class="modal-card" style="max-width:720px;">
+      <div class="modal-card__header"><h3 style="margin:0;">🗑️ Papelera</h3>
+        <button type="button" class="btn btn--ghost" data-cerrar style="padding:8px 14px; line-height:1;">✕</button></div>
+      <div class="modal-card__body">
+        <p class="text-soft" style="font-size:12.5px; margin:0 0 10px;">Lo borrado o reemplazado se guarda ${DIAS_PAPELERA} días con sus comentarios y archivos.</p>
+        <p id="pap-msg" class="text-soft" style="font-size:13px; margin:0 0 6px;">Cargando…</p>
+        <div id="pap-lista" style="max-height:55vh; overflow:auto;"></div>
+      </div>
+    </div>`;
+  document.body.appendChild(ov);
+  ov.querySelector('[data-cerrar]').addEventListener('click', () => ov.remove());
+  const msg = (txt, error) => { const m = ov.querySelector('#pap-msg'); m.textContent = txt; m.style.color = error ? '#C0392B' : ''; };
+  let items = [];
+  const cargar = async aviso => {
+    try {
+      items = await leerPapelera();
+      msg(aviso || (items.length ? `${items.length} en la papelera` : 'La papelera está vacía.'));
+      ov.querySelector('#pap-lista').innerHTML = items.map(([id, x]) => {
+        const dias = Math.max(1, Math.ceil(((x.borradoEn || 0) + DIAS_PAPELERA * 86400000 - Date.now()) / 86400000));
+        const lecciones = Object.keys(x.datos.clases || {}).length;
+        const que = x.tipo === 'mod' ? `Módulo · ${lecciones} ${lecciones === 1 ? 'lección' : 'lecciones'}` : `Lección de «${x.moduloTitulo || ''}»`;
+        const cuando = new Intl.DateTimeFormat('es-CL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Santiago' }).format(new Date(x.borradoEn || 0));
+        return `<div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:10px 0; border-bottom:1px solid rgba(128,128,128,.25);">
+          <div style="flex:1; min-width:220px;">
+            <div style="font-weight:600;">${escaparHtml(x.titulo)}</div>
+            <div class="text-soft" style="font-size:12px;">${escaparHtml(que)} · ${escaparHtml(etiquetaPrograma(x.programa))} · ${x.motivo === 'reemplazado' ? 'reemplazado' : 'borrado'} el ${escaparHtml(cuando)}${x.borradoPor ? ' por ' + escaparHtml(x.borradoPor) : ''} · quedan ${dias} ${dias === 1 ? 'día' : 'días'}</div>
+          </div>
+          <button type="button" class="btn btn--primary" data-restaurar="${escaparHtml(id)}" style="font-size:12.5px;">↩ Restaurar</button>
+          <button type="button" class="btn btn--ghost" data-eliminar="${escaparHtml(id)}" style="font-size:12.5px;">Eliminar para siempre</button>
+        </div>`;
+      }).join('');
+    } catch (e) { console.error(e); msg('No se pudo abrir la papelera.' + (e && e.code ? ` (${e.code})` : ''), true); }
+  };
+  ov.querySelector('#pap-lista').addEventListener('click', async ev => {
+    const b = ev.target.closest('[data-restaurar], [data-eliminar]');
+    if (!b) return;
+    const id = b.dataset.restaurar || b.dataset.eliminar;
+    const item = (items.find(x => x[0] === id) || [])[1];
+    if (!item) return;
+    if (b.dataset.eliminar && !confirm(`¿Eliminar para siempre «${item.titulo}»? Se borran también sus comentarios y archivos. No se puede deshacer.`)) return;
+    ov.querySelectorAll('#pap-lista button').forEach(x => { x.disabled = true; });
+    try {
+      if (b.dataset.restaurar) await restaurarDePapelera(id, item); else await eliminarDefinitivo(id, item);
+      await recargarDatos();
+      pintar();
+      await cargar(b.dataset.restaurar ? `✓ «${item.titulo}» volvió a ${etiquetaPrograma(item.programa)}.` : 'Eliminado para siempre.');
+    } catch (e) { console.error(e); await cargar(); msg('No se pudo completar. Intenta de nuevo.' + (e && (e.code || e.message) ? ` (${e.code || e.message})` : ''), true); }
+  });
+  cargar();
 }
 
 /* ---------- Editar / Replicar: acciones masivas sobre módulos o lecciones ---------- */
@@ -1605,6 +1728,7 @@ async function enviarA(destino, tipo, mid, ids, conservarIds = false) {
       const { clases, ...resto } = copiaLimpia(m, paraBase);
       const igual = buscarPorTitulo(dest, m.titulo);
       const viejo = igual ? dest[igual] : null;
+      if (viejo) await guardarEnPapelera({ tipo: 'mod', programa: destino, mid: igual, datos: viejo, motivo: 'reemplazado' });
       cambios[igual || nuevoId()] = {
         ...resto,
         orden: viejo && viejo.orden ? viejo.orden : orden++,
@@ -1623,6 +1747,7 @@ async function enviarA(destino, tipo, mid, ids, conservarIds = false) {
       const c = origen.clases[id];
       const igual = buscarPorTitulo(anteriores, c.titulo);
       const nueva = conservarIds ? id : igual || nuevoId();
+      if (igual) await guardarEnPapelera({ tipo: 'cla', programa: destino, mid: destMid, cid: igual, datos: anteriores[igual], modulo: dest[destMid], motivo: 'reemplazado' });
       if (igual && igual !== nueva) nuevas[igual] = null;
       nuevas[nueva] = { ...copiaLimpia(c, paraBase), orden: igual && anteriores[igual].orden ? anteriores[igual].orden : orden++ };
     }
@@ -1646,7 +1771,7 @@ async function accionMasiva(a) {
   const que = tipo === 'mod' ? (n === 1 ? 'módulo' : 'módulos') : (n === 1 ? 'lección' : 'lecciones');
   const rutaDe = id => tipo === 'mod' ? id : mid + '/clases/' + id;
   if (a === 'eliminar') {
-    if (!confirm('¿Eliminar ' + n + ' ' + que + (tipo === 'mod' ? ' con todas sus lecciones' : '') + '? No se puede deshacer.')) return;
+    if (!confirm('¿Eliminar ' + n + ' ' + que + (tipo === 'mod' ? ' con todas sus lecciones' : '') + '? Quedará en la Papelera 30 días y podrás restaurarlo.')) return;
     for (const id of ids) await borrarUno(tipo, tipo === 'mod' ? id : mid, tipo === 'mod' ? null : id);
   } else if (a === 'ocultar' || a === 'publicar') {
     const porOrigen = {};
@@ -1687,6 +1812,7 @@ if (contEl) {
     if (tab) { estado.programa = tab.dataset.programa; irAlTablero(); await recargarDatos(); pintar(); return; }
     if (ev.target.closest('#ct-nuevo-modulo')) { editarModulo(null); return; }
     if (ev.target.closest('#ct-biblioteca')) { abrirBiblioteca(); return; }
+    if (ev.target.closest('#ct-papelera')) { abrirPapelera(); return; }
     const b = ev.target.closest('[data-act]');
     if (!b) return;
     ev.preventDefault();

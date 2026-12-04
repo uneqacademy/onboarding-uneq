@@ -609,6 +609,11 @@
       ".read": false,
       ".write": false
     },
+    "contenidosPapelera": {
+      ".read": "auth != null && (((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true)) || (root.child('usuarios').child(auth.uid).child('editaContenidos').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))",
+      ".write": "auth != null && (((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true)) || (root.child('usuarios').child(auth.uid).child('editaContenidos').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))"
+    },
+
     "contenidos": {
       ".read": "auth != null && (root.child('usuarios').child(auth.uid).exists() || root.child('alumnoPorAuthUid').child(auth.uid).exists())",
       "$programa": {
