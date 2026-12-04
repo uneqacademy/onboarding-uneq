@@ -319,43 +319,17 @@ function actualizarCampoEspecialidad() {
 const selectOcupacion = document.getElementById('datos-ocupacion');
 if (selectOcupacion) selectOcupacion.addEventListener('change', actualizarCampoEspecialidad);
 
-/* --- Teléfono internacional con banderita (librería intl-tel-input).
-       Se inicializa recién al abrir una ficha (no al cargar la página,
-       para no afectar el login), y protegida: si la librería falla,
-       el campo sigue funcionando como texto normal. --- */
-let itiTelefono = null;
-
-function initTelefonoWidgetSiCorresponde() {
-  if (itiTelefono) return;
-  const input = document.getElementById('datos-telefono');
-  if (!input || typeof window.intlTelInput !== 'function') return;
-  try {
-    itiTelefono = window.intlTelInput(input, {
-      initialCountry: 'cl',
-      preferredCountries: ['cl', 'ar', 'pe', 'mx', 'co'],
-      separateDialCode: true
-    });
-  } catch (err) {
-    itiTelefono = null;
-  }
-}
-
+/* --- Teléfono de la ficha: el selector de país lo pone telefono-pais.js (como en todos los campos de
+       teléfono); su `.value` ya lee y escribe el número completo ("+56 987654321"). --- */
 function setTelefono(valor) {
-  initTelefonoWidgetSiCorresponde();
-  if (itiTelefono) {
-    itiTelefono.setNumber(valor || '');
-  } else {
-    const input = document.getElementById('datos-telefono');
-    if (input) input.value = valor || '';
-  }
+  const input = document.getElementById('datos-telefono');
+  if (input) input.value = valor || '';
 }
 
 function getTelefono() {
-  if (itiTelefono) return itiTelefono.getNumber() || '';
   const input = document.getElementById('datos-telefono');
   return input ? input.value.trim() : '';
 }
-
 
 function poblarSelectCoaches(selectEl, selectedCoachId) {
   selectEl.innerHTML = '';
