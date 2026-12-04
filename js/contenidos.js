@@ -20,6 +20,7 @@ import { marcaDemo, ocultarParaAlumno, cicloParaVista } from './demo.js';
 import { marcarClaseConcluida, marcarValoracion } from './puntos-marcas.js';
 import { iniciarSeguimiento } from './seguimiento-video.js';
 import { programaLabel } from './ciclos.js';
+import { activarArrastre } from './arrastrar-orden.js';
 import { faseMaximaChecklist } from './hitos.js';
 
 // 'comun' es la base que se repite en todos los programas: se sube una sola vez y aparece en los cuatro.
@@ -31,7 +32,8 @@ const etiquetaPrograma = p => p === 'comun' ? '🌐 Base común' : programaLabel
 // El director edita todo desde cualquier pestaña; lo de la Base común se guarda siempre en la Base (su origen).
 const puedeEditar = () => estado.esDirector;
 // El director reordena arrastrando (las flechas siguen como respaldo, p. ej. en el celular).
-const arrastrable = () => estado.esDirector && !estado.modoSeleccion ? ' draggable="true"' : '';
+const arrastrable = () => estado.esDirector && !estado.modoSeleccion ? ' data-arrastrable' : '';
+const asa = clase => estado.esDirector && !estado.modoSeleccion ? `<span class="ct-asa ${clase}" data-asa title="Arrastra para ordenar" aria-label="Arrastra para ordenar">⠿</span>` : '';
 const origenDe = mid => (mid && estado.datos[mid] && estado.datos[mid]._origen) || estado.programa;
 // Material de apoyo de una lección: PDF, Word (.doc/.docx) y audio.
 const TAMANO_MAXIMO_MATERIAL = 25 * 1024 * 1024;          // PDF y Word
@@ -498,6 +500,7 @@ function tarjetaModulo(mid, m, i, n) {
       <div class="ct-card__img">${img}
         ${bloq ? '<div class="ct-card__candado" title="Bloqueado: se activa al avanzar"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>' : ''}
         <div class="ct-card__etqs">${etqs}</div>
+        ${asa('ct-asa--card')}
         ${puedeEditar(m) ? (estado.modoSeleccion ? `<label class="ct-sel"><input type="checkbox" ${estado.seleccion.has(mid) ? 'checked' : ''} tabindex="-1"></label>` : `<div class="ct-card__admin">${botonesAdmin('mod', mid, '', i, n)}</div>`) : ''}
       </div>
       <p class="ct-card__titulo">${escaparHtml(m.titulo || 'Módulo sin título')}</p>
@@ -522,6 +525,7 @@ function vistaModulo(mid, m) {
         ${estado.verTodo && m._origen === 'comun' && c.excluirDe && PROGRAMAS_REALES.some(p => c.excluirDe[p]) ? `<span class="ct-etq">No va en: ${PROGRAMAS_REALES.filter(p => c.excluirDe[p]).map(p => escaparHtml(programaLabel(p))).join(', ')}</span>` : ''}
         ${(c.materiales && Object.keys(c.materiales).length) ? '<span title="Tiene material">📎</span>' : ''}</span>
       ${segundosDe(c) > 0 ? `<span class="ct-fila__dur">${ICONO_RELOJ} ${formatoTiempo(segundosDe(c))}</span>` : ''}</span>
+      ${asa('ct-asa--fila')}
       <span class="ct-fila__estado${vista ? ' is-vista' : ''}" data-est="${cid}">${vista ? ICONO_CHECK : ICONO_PLAY}</span>
       ${puedeEditar(m) ? (estado.modoSeleccion ? `<label class="ct-sel ct-sel--fila"><input type="checkbox" ${estado.seleccion.has(cid) ? 'checked' : ''} tabindex="-1"></label>` : botonesAdmin('cla', mid, cid, j, clases.length)) : ''}
     </div>`;
@@ -1640,47 +1644,20 @@ if (contEl) {
   });
 }
 
-// Arrastrar módulos (entre los de su mismo grupo) y lecciones (dentro de su módulo).
-let arrastre = null;
-const itemArrastrable = ev => ev.target.closest && ev.target.closest('[draggable="true"][data-act]');
-const infoItem = it => it.dataset.act === 'ir-modulo' || it.dataset.act === 'bloqueado'
-  ? { tipo: 'mod', id: it.dataset.m, mid: it.dataset.m } : { tipo: 'cla', id: it.dataset.c, mid: it.dataset.m };
-const compatible = (a, b) => a.tipo === b.tipo && a.id !== b.id && (a.tipo === 'mod' ? origenDe(a.id) === origenDe(b.id) : a.mid === b.mid);
-const despuesDe = (ev, it, tipo) => {
-  const r = it.getBoundingClientRect();
-  return tipo === 'mod' ? ev.clientX > r.left + r.width / 2 : ev.clientY > r.top + r.height / 2;
-};
-const limpiarMarcas = () => contEl && contEl.querySelectorAll('.ct-drop-antes, .ct-drop-despues, .is-arrastrando').forEach(x => x.classList.remove('ct-drop-antes', 'ct-drop-despues', 'is-arrastrando'));
+// Arrastrar módulos (entre los de su mismo grupo) y lecciones (dentro de su módulo). Ver arrastrar-orden.js.
 if (contEl) {
-  contEl.addEventListener('dragstart', ev => {
-    const it = itemArrastrable(ev);
-    if (!it || !estado.esDirector || estado.modoSeleccion) return;
-    arrastre = infoItem(it);
-    ev.dataTransfer.effectAllowed = 'move';
-    try { ev.dataTransfer.setData('text/plain', arrastre.id); } catch (e) { /* sin datos */ }
-    it.classList.add('is-arrastrando');
+  activarArrastre(contEl, {
+    puede: () => estado.esDirector && !estado.modoSeleccion,
+    info: it => it.classList.contains('ct-card')
+      ? { tipo: 'mod', id: it.dataset.m, mid: it.dataset.m }
+      : { tipo: 'cla', id: it.dataset.c, mid: it.dataset.m },
+    compatible: (a, b) => a.tipo === b.tipo && a.id !== b.id && (a.tipo === 'mod' ? origenDe(a.id) === origenDe(b.id) : a.mid === b.mid),
+    alSoltar: async (a, destino, despues) => {
+      try { await reordenarArrastrando(a.tipo, a.mid, a.id, destino.id, despues); }
+      catch (err) { console.error(err); alert('No se pudo cambiar el orden. Intenta de nuevo.' + (err && (err.code || err.message) ? ' (' + (err.code || err.message) + ')' : '')); }
+    },
+    alAjeno: () => alert('Los módulos de la Base común se ordenan entre ellos, y los propios del programa entre ellos. La Base común va siempre primero.')
   });
-  contEl.addEventListener('dragover', ev => {
-    const it = itemArrastrable(ev);
-    if (!arrastre || !it || !compatible(arrastre, infoItem(it))) return;
-    ev.preventDefault();
-    const despues = despuesDe(ev, it, arrastre.tipo);
-    contEl.querySelectorAll('.ct-drop-antes, .ct-drop-despues').forEach(x => x.classList.remove('ct-drop-antes', 'ct-drop-despues'));
-    it.classList.add(despues ? 'ct-drop-despues' : 'ct-drop-antes');
-  });
-  contEl.addEventListener('drop', async ev => {
-    const it = itemArrastrable(ev);
-    const a = arrastre;
-    arrastre = null;
-    if (!a || !it || !compatible(a, infoItem(it))) { limpiarMarcas(); return; }
-    ev.preventDefault();
-    const destino = infoItem(it);
-    const despues = despuesDe(ev, it, a.tipo);
-    limpiarMarcas();
-    try { await reordenarArrastrando(a.tipo, a.mid, a.id, destino.id, despues); }
-    catch (err) { console.error(err); alert('No se pudo cambiar el orden. Intenta de nuevo.'); }
-  });
-  contEl.addEventListener('dragend', () => { arrastre = null; limpiarMarcas(); });
 }
 
 // Enter publica el comentario (Shift+Enter hace un salto de línea).
