@@ -365,13 +365,19 @@ async function recargarDatos() {
   const propios = snap.exists() ? snap.val() : {};
   Object.values(propios).forEach(m => { if (m && typeof m === 'object') m._origen = programa; });
   if (programa === 'comun') { estado.datos = propios; return; }
-  // La base común va primero (su orden se resta solo en pantalla, no se guarda).
+  // Cada programa tiene su propio orden y puede mezclar la base común con sus módulos: el lugar de un módulo común
+  // en este programa se guarda en comun/{id}/ordenEn/{programa}. Si aún no tiene, va al comienzo (orden restado solo en pantalla).
   let comunes = {};
   try {
     const sc = await get(ref(db, 'contenidos/comun'));
     if (sc.exists()) comunes = sc.val();
   } catch (err) { console.warn('No se pudo leer la base común:', err); }
-  Object.values(comunes).forEach(m => { if (m && typeof m === 'object') { m._origen = 'comun'; m.orden = (Number(m.orden) || 0) - 1000000; } });
+  Object.values(comunes).forEach(m => {
+    if (!m || typeof m !== 'object') return;
+    const aqui = Number(m.ordenEn && m.ordenEn[programa]);
+    m._origen = 'comun';
+    m.orden = aqui > 0 ? aqui : (Number(m.orden) || 0) - 1000000;
+  });
   estado.datos = { ...propios, ...comunes };
 }
 
@@ -1415,27 +1421,45 @@ function editarClase(mid, cid) {
 }
 
 // Arrastrar y soltar: deja `idArrastrado` antes o después de `idDestino` entre sus hermanos.
+// Guarda el orden de los módulos tal como se ven en la pestaña actual (de la base común y propios, mezclados).
+async function guardarOrdenModulos(ids) {
+  const cambios = {};
+  ids.forEach((id, k) => {
+    const origen = origenDe(id);
+    cambios[origen === 'comun' && estado.programa !== 'comun' ? `comun/${id}/ordenEn/${estado.programa}` : `${origen}/${id}/orden`] = k + 1;
+  });
+  await update(ref(db, 'contenidos'), cambios);
+}
+
 async function reordenarArrastrando(tipo, mid, idArrastrado, idDestino, despues) {
-  const hermanos = tipo === 'mod' ? ordenar(estado.datos).filter(([, x]) => x._origen === origenDe(mid)) : clasesDe(estado.datos[mid]);
+  const hermanos = tipo === 'mod' ? ordenar(estado.datos) : clasesDe(estado.datos[mid]);
   const lista = hermanos.map(([id]) => id).filter(id => id !== idArrastrado);
   const i = lista.indexOf(idDestino);
   if (i < 0 || !hermanos.some(([id]) => id === idArrastrado)) return;
   lista.splice(despues ? i + 1 : i, 0, idArrastrado);
-  const base = tipo === 'mod' ? `contenidos/${origenDe(mid)}` : `contenidos/${origenDe(mid)}/${mid}/clases`;
-  const cambios = {};
-  lista.forEach((id, k) => { cambios[`${id}/orden`] = k + 1; });
-  await update(ref(db, base), cambios);
+  if (tipo === 'mod') await guardarOrdenModulos(lista);
+  else {
+    const cambios = {};
+    lista.forEach((id, k) => { cambios[`${id}/orden`] = k + 1; });
+    await update(ref(db, `contenidos/${origenDe(mid)}/${mid}/clases`), cambios);
+  }
   await recargarDatos();
   pintar();
 }
 
 async function mover(tipo, mid, cid, delta) {
-  const hermanos = tipo === 'mod' ? ordenar(estado.datos).filter(([, x]) => x._origen === origenDe(mid)) : clasesDe(estado.datos[mid]);
+  const hermanos = tipo === 'mod' ? ordenar(estado.datos) : clasesDe(estado.datos[mid]);
   const idActual = tipo === 'mod' ? mid : cid;
   const i = hermanos.findIndex(([id]) => id === idActual);
   const j = i + delta;
   if (i < 0 || j < 0 || j >= hermanos.length) return;
   [hermanos[i], hermanos[j]] = [hermanos[j], hermanos[i]];
+  if (tipo === 'mod') {
+    await guardarOrdenModulos(hermanos.map(([id]) => id));
+    await recargarDatos();
+    pintar();
+    return;
+  }
   const base = tipo === 'mod' ? `contenidos/${origenDe(mid)}` : `contenidos/${origenDe(mid)}/${mid}/clases`;
   const cambios = {};
   hermanos.forEach(([id], k) => { cambios[`${id}/orden`] = k + 1; });
@@ -1509,23 +1533,69 @@ function alternarSeleccion(id) {
 
 function copiaLimpia(obj, paraBase) {
   const c = JSON.parse(JSON.stringify(obj));
-  delete c._origen; delete c.orden;
+  delete c._origen; delete c.orden; delete c.ordenEn;
   if (!paraBase) delete c.excluirDe;
   return c;
 }
 
-// Copia módulos o lecciones al programa destino (los archivos se comparten; el avance y los comentarios empiezan de cero).
+// "Ya existe" = hay uno con el mismo nombre (sin mirar mayúsculas, tildes ni espacios de más).
+const nombreComparable = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+const buscarPorTitulo = (obj, titulo) => Object.keys(obj || {}).find(k => obj[k] && nombreComparable(obj[k].titulo) === nombreComparable(titulo));
+
+// Antes de enviar: qué se puede enviar, qué reemplazaría algo que ya está y qué ya se ve en el destino por la Base común.
+async function analizarEnvio(destino, tipo, mid, ids) {
+  const dest = (await get(ref(db, 'contenidos/' + destino))).val() || {};
+  const comun = destino === 'comun' ? {} : (await get(ref(db, 'contenidos/comun'))).val() || {};
+  const aEnviar = [], repetidos = [], yaEnBase = [];
+  for (const id of ids) {
+    const titulo = (tipo === 'mod' ? estado.datos[id] : estado.datos[mid].clases[id]).titulo || 'Sin título';
+    const enComun = tipo === 'mod' ? buscarPorTitulo(comun, titulo) : buscarPorTitulo((comun[buscarPorTitulo(comun, estado.datos[mid].titulo)] || {}).clases, titulo);
+    if (enComun) { yaEnBase.push(titulo); continue; }
+    const existe = tipo === 'mod' ? buscarPorTitulo(dest, titulo) : buscarPorTitulo((dest[buscarPorTitulo(dest, estado.datos[mid].titulo)] || {}).clases, titulo);
+    if (existe) repetidos.push(titulo);
+    aEnviar.push(id);
+  }
+  return { aEnviar, repetidos, yaEnBase };
+}
+
+function preguntarReemplazar(encabezado, nombres, detalle) {
+  return new Promise(resolve => {
+    document.getElementById('ct-reemplazar')?.remove();
+    const ov = document.createElement('div');
+    ov.className = 'modal-overlay is-visible';
+    ov.id = 'ct-reemplazar';
+    ov.innerHTML = `<div class="modal-card" style="max-width:480px;">
+      <div class="modal-card__header"><h3 style="margin:0;">${escaparHtml(encabezado)}</h3></div>
+      <div class="modal-card__body">
+        <ul style="margin:0 0 10px; padding-left:18px;">${nombres.map(n => `<li>${escaparHtml(n)}</li>`).join('')}</ul>
+        <p style="font-size:13.5px; margin:0;">${escaparHtml(detalle)}</p>
+        <div style="display:flex; gap:8px; margin-top:16px;">
+          <button type="button" class="btn btn--primary" data-si>Reemplazar</button>
+          <button type="button" class="btn btn--ghost" data-no>Cancelar</button>
+        </div>
+      </div></div>`;
+    document.body.appendChild(ov);
+    const fin = valor => { ov.remove(); resolve(valor); };
+    ov.querySelector('[data-si]').addEventListener('click', () => fin(true));
+    ov.querySelector('[data-no]').addEventListener('click', () => fin(false));
+  });
+}
+
+// Copia módulos o lecciones al programa destino (los archivos se comparten). Lo que ya existe con el mismo nombre
+// se reemplaza en su mismo lugar (se pregunta antes); lo demás se agrega al final.
 // conservarIds (al mover a la Base): las lecciones mantienen su id, así sus comentarios, estrellas y avance siguen ahí.
+// Si no se conservan, una lección que reemplaza a otra toma el id de la reemplazada y no se pierde lo que había ahí.
 async function enviarA(destino, tipo, mid, ids, conservarIds = false) {
   const snap = await get(ref(db, 'contenidos/' + destino));
   const dest = snap.exists() ? snap.val() : {};
   const cambios = {};
   const base = 'contenidos/' + destino;
   const paraBase = destino === 'comun';
-  const clasesCopia = clases => {
+  const nuevoId = () => push(ref(db, base)).key;
+  const clasesCopia = (clases, anteriores) => {
     const out = {};
     let k = 0;
-    clasesDe({ clases }).forEach(([cid, c]) => { out[conservarIds ? cid : push(ref(db, base)).key] = { ...copiaLimpia(c, paraBase), orden: ++k }; });
+    clasesDe({ clases }).forEach(([cid, c]) => { out[conservarIds ? cid : buscarPorTitulo(anteriores, c.titulo) || nuevoId()] = { ...copiaLimpia(c, paraBase), orden: ++k }; });
     return out;
   };
   if (tipo === 'mod') {
@@ -1533,21 +1603,34 @@ async function enviarA(destino, tipo, mid, ids, conservarIds = false) {
     for (const id of ids) {
       const m = estado.datos[id];
       const { clases, ...resto } = copiaLimpia(m, paraBase);
-      cambios[push(ref(db, base)).key] = { ...resto, orden: orden++, ...(clases ? { clases: clasesCopia(m.clases) } : {}) };
+      const igual = buscarPorTitulo(dest, m.titulo);
+      const viejo = igual ? dest[igual] : null;
+      cambios[igual || nuevoId()] = {
+        ...resto,
+        orden: viejo && viejo.orden ? viejo.orden : orden++,
+        ...(viejo && viejo.ordenEn ? { ordenEn: viejo.ordenEn } : {}),
+        ...(clases ? { clases: clasesCopia(m.clases, viejo && viejo.clases) } : {})
+      };
     }
   } else {
     const origen = estado.datos[mid];
-    const titulo = String(origen.titulo || '').trim().toLowerCase();
-    let destMid = Object.keys(dest).find(k => dest[k] && String(dest[k].titulo || '').trim().toLowerCase() === titulo);
-    if (!destMid) {
-      destMid = push(ref(db, base)).key;
-      const { clases, ...resto } = copiaLimpia(origen, paraBase);
-      cambios[destMid] = { ...resto, orden: siguienteOrden(dest) };
-    }
-    let orden = siguienteOrden(dest[destMid] && dest[destMid].clases);
+    const existente = buscarPorTitulo(dest, origen.titulo);
+    const destMid = existente || nuevoId();
+    const anteriores = (existente && dest[existente].clases) || {};
+    let orden = siguienteOrden(anteriores);
+    const nuevas = {};
     for (const id of ids) {
-      const nueva = conservarIds ? id : push(ref(db, base)).key;
-      cambios[destMid + '/clases/' + nueva] = { ...copiaLimpia(origen.clases[id], paraBase), orden: orden++ };
+      const c = origen.clases[id];
+      const igual = buscarPorTitulo(anteriores, c.titulo);
+      const nueva = conservarIds ? id : igual || nuevoId();
+      if (igual && igual !== nueva) nuevas[igual] = null;
+      nuevas[nueva] = { ...copiaLimpia(c, paraBase), orden: igual && anteriores[igual].orden ? anteriores[igual].orden : orden++ };
+    }
+    if (existente) Object.entries(nuevas).forEach(([k, v]) => { cambios[destMid + '/clases/' + k] = v; });
+    else {
+      // Módulo nuevo en el destino: va completo en una sola escritura.
+      const { clases, ...resto } = copiaLimpia(origen, paraBase);
+      cambios[destMid] = { ...resto, orden: siguienteOrden(dest), clases: nuevas };
     }
   }
   await update(ref(db, base), cambios);
@@ -1576,10 +1659,19 @@ async function accionMasiva(a) {
     const destino = a.slice(7);
     const nombreDestino = destino === 'comun' ? 'todos los programas (Base común)' : programaLabel(destino);
     const mover = destino === 'comun';
-    if (!confirm('¿Enviar ' + n + ' ' + que + ' a ' + nombreDestino + '?' + (mover ? ' Se mueven a la Base común y conservan sus comentarios, estrellas y avance.' : ' Se copian (los originales se quedan donde están).'))) return;
-    await enviarA(destino, tipo, mid, ids, mover);
-    if (mover) for (const id of ids) await borrarUno(tipo, tipo === 'mod' ? id : mid, tipo === 'mod' ? null : id, true);
-    alert('Listo: ' + n + ' ' + que + ' enviado' + (n === 1 ? '' : 's') + ' a ' + nombreDestino + '.');
+    const { aEnviar, repetidos, yaEnBase } = await analizarEnvio(destino, tipo, mid, ids);
+    const avisoBase = yaEnBase.length ? `Ya se ve en ${nombreDestino} por la Base común, así que no se copia: ${yaEnBase.join(', ')}.` : '';
+    if (!aEnviar.length) { alert(avisoBase); return; }
+    const total = aEnviar.length;
+    const queEnvio = tipo === 'mod' ? (total === 1 ? 'módulo' : 'módulos') : (total === 1 ? 'lección' : 'lecciones');
+    const efecto = mover ? 'Se mueven a la Base común y conservan sus comentarios, estrellas y avance.' : 'Se copian (los originales se quedan donde están).';
+    if (repetidos.length) {
+      const detalle = `Si reemplazas, queda la versión que estás enviando, en el mismo lugar${tipo === 'mod' ? ' (con sus lecciones)' : ''}${mover ? ', para todos los programas' : ''}. ${efecto}${repetidos.length < total ? ' Lo que no existe se agrega.' : ''}${avisoBase ? ' ' + avisoBase : ''}`;
+      if (!(await preguntarReemplazar(`Ya existe en ${nombreDestino}`, repetidos, detalle))) return;
+    } else if (!confirm(`¿Enviar ${total} ${queEnvio} a ${nombreDestino}? ${efecto}${avisoBase ? '\n\n' + avisoBase : ''}`)) return;
+    await enviarA(destino, tipo, mid, aEnviar, mover);
+    if (mover) for (const id of aEnviar) await borrarUno(tipo, tipo === 'mod' ? id : mid, tipo === 'mod' ? null : id, true);
+    alert(`Listo: ${total} ${queEnvio} enviado${total === 1 ? '' : 's'} a ${nombreDestino}.`);
   }
   estado.seleccion.clear();
   await recargarDatos();
@@ -1644,19 +1736,18 @@ if (contEl) {
   });
 }
 
-// Arrastrar módulos (entre los de su mismo grupo) y lecciones (dentro de su módulo). Ver arrastrar-orden.js.
+// Arrastrar módulos (a cualquier posición del programa) y lecciones (dentro de su módulo). Ver arrastrar-orden.js.
 if (contEl) {
   activarArrastre(contEl, {
     puede: () => estado.esDirector && !estado.modoSeleccion,
     info: it => it.classList.contains('ct-card')
       ? { tipo: 'mod', id: it.dataset.m, mid: it.dataset.m }
       : { tipo: 'cla', id: it.dataset.c, mid: it.dataset.m },
-    compatible: (a, b) => a.tipo === b.tipo && a.id !== b.id && (a.tipo === 'mod' ? origenDe(a.id) === origenDe(b.id) : a.mid === b.mid),
+    compatible: (a, b) => a.tipo === b.tipo && a.id !== b.id && (a.tipo === 'mod' || a.mid === b.mid),
     alSoltar: async (a, destino, despues) => {
       try { await reordenarArrastrando(a.tipo, a.mid, a.id, destino.id, despues); }
       catch (err) { console.error(err); alert('No se pudo cambiar el orden. Intenta de nuevo.' + (err && (err.code || err.message) ? ' (' + (err.code || err.message) + ')' : '')); }
-    },
-    alAjeno: () => alert('Los módulos de la Base común se ordenan entre ellos, y los propios del programa entre ellos. La Base común va siempre primero.')
+    }
   });
 }
 
