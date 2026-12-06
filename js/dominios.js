@@ -26,16 +26,27 @@ export function esEntradaAlumnos() {
   return new URLSearchParams(window.location.search).get('entrada') === 'alumnos';
 }
 
+// App instalada en la pantalla de inicio (modo pantalla completa). Si desde ahí se salta a OTRO dominio, el teléfono
+// la saca de ese modo y muestra la barra del navegador con la dirección. Por eso, instalada, nunca se cambia de dominio:
+// sigue funcionando en el dominio desde el que se instaló.
+export function esAppInstalada() {
+  try {
+    return window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+  } catch (e) {
+    return false;
+  }
+}
+
 // Un alumno real entró por la puerta del equipo: hay que mandarlo a la suya (solo con el dominio ya activo).
 export function debeIrAlDominioAlumnos() {
   const host = window.location.hostname;
-  return SEPARAR_ALUMNOS_ACTIVO && (host === DOMINIO_STAFF || host === DOMINIO_ANTIGUO);
+  return SEPARAR_ALUMNOS_ACTIVO && !esAppInstalada() && (host === DOMINIO_STAFF || host === DOMINIO_ANTIGUO);
 }
 
 // Dirección antigua (app.uneqacademy.com): con el cambio activo, pasa a la del equipo sin perder
 // la ruta ni el enlace a un hito (#hito-ID) de los mensajes ya enviados.
 export function redirigirDominioAntiguo() {
-  if (SEPARAR_ALUMNOS_ACTIVO && window.location.hostname === DOMINIO_ANTIGUO) {
+  if (SEPARAR_ALUMNOS_ACTIVO && !esAppInstalada() && window.location.hostname === DOMINIO_ANTIGUO) {
     window.location.replace(URL_STAFF.slice(0, -1) + window.location.pathname + window.location.search + window.location.hash);
     return true;
   }
