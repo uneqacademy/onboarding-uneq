@@ -40,7 +40,11 @@ function etiquetaPrograma(programa, vitalicio) {
 function filaLugar(p, esYo) {
   const clasesYo = esYo ? ' rk-fila--yo' : '';
   const puntos = `<div class="rk-puntos"><strong>${p.puntos}</strong><span>pts</span></div>`;
-  const foto = `<img class="rk-foto" src="${escaparHtml(p.fotoUrl || FOTO_VACIA)}" alt="">`;
+  // Socias: compiten como un solo equipo y salen las dos fotos.
+  const fotos = Array.isArray(p.fotos) && p.fotos.length > 1 ? p.fotos : null;
+  const foto = fotos
+    ? `<span class="rk-fotos" style="display:flex; flex-shrink:0;">${fotos.map((f, i) => `<img class="rk-foto" style="${i ? 'margin-left:-14px;' : ''}" src="${escaparHtml(f || FOTO_VACIA)}" alt="">`).join('')}</span>`
+    : `<img class="rk-foto" src="${escaparHtml(p.fotoUrl || FOTO_VACIA)}" alt="">`;
   if (p.lugar <= 3) {
     return `
     <div class="rk-fila rk-fila--top${clasesYo}">
@@ -62,16 +66,18 @@ function filaLugar(p, esYo) {
     </div>`;
 }
 
+const esDelEquipo = (p, alumnoId) => !!alumnoId && (p.alumnoId === alumnoId || (Array.isArray(p.alumnoIds) && p.alumnoIds.includes(alumnoId)));
+
 function listaLugares(lugares, alumnoId) {
   const top = lugares.filter(p => p.lugar <= 3);
   const resto = lugares.filter(p => p.lugar > 3);
   return `
     <div class="rk-lista">
-      ${top.map(p => filaLugar(p, p.alumnoId === alumnoId)).join('')}
+      ${top.map(p => filaLugar(p, esDelEquipo(p, alumnoId))).join('')}
       <img class="rk-astro rk-astro--estrella" src="assets/ranking/astronauta-estrella.png" alt="">
     </div>
     ${resto.length ? `<div class="rk-lista rk-lista--resto">
-      ${resto.map(p => filaLugar(p, p.alumnoId === alumnoId)).join('')}
+      ${resto.map(p => filaLugar(p, esDelEquipo(p, alumnoId))).join('')}
       <img class="rk-astro rk-astro--cohete" src="assets/ranking/astronauta-cohete.png" alt="">
     </div>` : ''}`;
 }
@@ -115,7 +121,8 @@ function htmlComoSumar(tabla) {
     `<li>${escaparHtml(a.etiqueta)}: <strong>${a.puntos} pts</strong>${a.tope > 0 && a.clave !== 'entrada' ? ` <span class="text-soft">(hasta ${a.tope} por día)</span>` : ''}</li>`
   ).join('');
   return `<details class="panel ranking-como mb-16"><summary class="panel__body" style="cursor:pointer; font-weight:600;">¿Cómo se suman puntos?</summary>
-    <ul class="panel__body" style="margin:0; padding-top:0; padding-left:34px; font-size:13px; line-height:1.7;">${filas}</ul></details>`;
+    <ul class="panel__body" style="margin:0; padding-top:0; padding-left:34px; font-size:13px; line-height:1.7;">${filas}</ul>
+    <p class="panel__body text-soft" style="margin:0; padding-top:0; font-size:12.5px;">Si entraste con una socia, compiten juntas como un solo equipo: los comentarios y el avance en las clases de cada una valen la mitad, y lo demás cuenta una vez para las dos.</p></details>`;
 }
 
 // Foto de los ganadores del mes anterior (la sube la dirección en Configuración).

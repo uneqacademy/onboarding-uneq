@@ -1197,6 +1197,27 @@ if (btnGuardarDatos) {
   });
 }
 
+// Socias: para pasar a la Fase 2 las dos deben haber publicado TODOS sus hitos personales de la Fase 1.
+// Devuelve una lista de textos con lo que falta ([] = todo al día o no hay socia).
+async function faltantesFase1Socias(cicloId) {
+  const idsSnap = await get(ref(db, `ciclos/${cicloId}/alumnoIds`));
+  const raw = idsSnap.exists() ? idsSnap.val() : [];
+  const ids = Array.isArray(raw) ? raw : Object.values(raw || {});
+  if (ids.length < 2) return [];
+  const [defSnap, hitosSnap] = await Promise.all([get(ref(db, 'configuracion/hitosDefinidos')), get(ref(db, 'hitos'))]);
+  const defs = Object.entries(defSnap.exists() ? defSnap.val() : {}).filter(([, d]) => d.fase === 'fase1' && d.activo !== false);
+  const hitos = Object.values(hitosSnap.exists() ? hitosSnap.val() : {}).filter(h => h && h.proyectoId === cicloId && h.fase === 'fase1' && h.estado !== 'oculto_denuncia');
+  const faltantes = [];
+  for (const id of ids) {
+    const faltan = defs.filter(([defId]) => !hitos.some(h => h.hitoDefId === defId && h.alumnoIdPublicador === id));
+    if (!faltan.length) continue;
+    const aSnap = await get(ref(db, `alumnos/${id}`));
+    const nombre = aSnap.exists() ? `${aSnap.val().nombre || ''} ${aSnap.val().apellido || ''}`.trim() : id;
+    faltantes.push(`${nombre}: ${faltan.map(([, d]) => d.titulo).join(', ')}`);
+  }
+  return faltantes;
+}
+
 const btnGuardarCiclo = document.getElementById('btn-guardar-ciclo');
 if (btnGuardarCiclo) {
   btnGuardarCiclo.addEventListener('click', async () => {
@@ -1224,6 +1245,21 @@ if (btnGuardarCiclo) {
 
     btnGuardarCiclo.disabled = true;
     try {
+      // Con socias, no se pasa de la Fase 1 hasta que ambas publiquen sus hitos personales.
+      const faseNueva = parseInt((datos.faseMetodologia.match(/d/) || [0])[0], 10);
+      if (faseNueva >= 2) {
+        const faseActualSnap = await get(ref(db, `ciclos/${currentCicloId}/faseMetodologia`));
+        const faseActual = parseInt(((faseActualSnap.exists() ? String(faseActualSnap.val()) : '').match(/d/) || [0])[0], 10);
+        if (faseActual < 2) {
+          const faltan = await faltantesFase1Socias(currentCicloId);
+          if (faltan.length) {
+            errorElCiclo.textContent = 'No se puede pasar a la Fase 2 todavía: ambas socias deben publicar todos sus hitos personales de la Fase 1. Falta — ' + faltan.join(' · ');
+            errorElCiclo.classList.remove('hidden');
+            btnGuardarCiclo.disabled = false;
+            return;
+          }
+        }
+      }
       if (getCurrentRole() === 'director') {
         const programaActualCiclo = document.getElementById('ciclo-programa').value;
         datos.coachId = sinCopilotoIndividual(programaActualCiclo) ? null : document.getElementById('ciclo-coach').value;

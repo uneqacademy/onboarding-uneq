@@ -98,6 +98,8 @@ async function prepararFotosFeed(lista, usuarios) {
     if (!ids || !ids.length) ids = [h.alumnoIdPublicador];
     // El publicador primero
     ids = [h.alumnoIdPublicador, ...ids.filter(id => id !== h.alumnoIdPublicador)].filter(Boolean).slice(0, 2);
+    // Un hito personal de la Fase 1 lo muestra solo quien lo publicó; desde la Fase 2 aparecen las dos socias.
+    if (h.individual === true) ids = ids.slice(0, 1);
     fotosPublicacion.set(hitoId, await Promise.all(ids.map(async id => (await fotoDeAlumno(id)) || PLACEHOLDER_FOTO_HITO)));
     Object.values(h.comentarios || {}).forEach(c => { if (c && c.autorId) autoresComentarios.add(c.autorId); });
   }));
@@ -204,10 +206,18 @@ export async function cargarMisHitos() {
   document.getElementById('hitos-seguimiento-panel')?.classList.remove('hidden');
   document.getElementById('hitos-publicar-panel')?.classList.remove('hidden');
   if (cicloIdPropio) {
+    // Con socia: los hitos de la Fase 1 son personales (cada una publica los suyos); desde la Fase 2 el proyecto publica uno solo.
+    const hayEquipo = idsProyectoPropio.length > 1;
+    const defIdsFase1 = new Set(Object.entries(hitosDefinidos).filter(([, d]) => d.fase === 'fase1').map(([id]) => id));
     const misHitosPublicadosDefIds = new Set(
-      todosLosHitos.filter(([, h]) => h.proyectoId === cicloIdPropio).map(([, h]) => h.hitoDefId)
+      todosLosHitos
+        .filter(([, h]) => h.proyectoId === cicloIdPropio && (!hayEquipo || h.fase !== 'fase1' || h.alumnoIdPublicador === alumnoIdPropio))
+        .map(([, h]) => h.hitoDefId)
     );
-    renderSeguimientoPersonal(hitosDefinidos, misHitosPublicadosDefIds, faseMaximaChecklist(cicloPropio));
+    const hitosFase1Socia = hayEquipo
+      ? new Set(todosLosHitos.filter(([, h]) => h.proyectoId === cicloIdPropio && h.fase === 'fase1' && h.alumnoIdPublicador !== alumnoIdPropio).map(([, h]) => h.hitoDefId))
+      : null;
+    renderSeguimientoPersonal(hitosDefinidos, misHitosPublicadosDefIds, faseMaximaChecklist(cicloPropio), hitosFase1Socia);
     poblarSelectorPublicar(hitosDefinidos, misHitosPublicadosDefIds);
   } else {
     const seg = document.getElementById('hitos-seguimiento-contenido');
@@ -374,7 +384,7 @@ function poblarFiltrosComunidadAlumno(lista, hitosDefinidos) {
 }
 
 // Opciones de los filtros del alumno (conserva lo ya elegido si sigue válido)
-function renderSeguimientoPersonal(hitosDefinidos, misHitosPublicadosDefIds, faseMaxima) {
+function renderSeguimientoPersonal(hitosDefinidos, misHitosPublicadosDefIds, faseMaxima, hitosFase1Socia = null) {
   const cont = document.getElementById('hitos-seguimiento-contenido');
   if (!cont) return;
   if (!faseMaxima) {
@@ -387,6 +397,7 @@ function renderSeguimientoPersonal(hitosDefinidos, misHitosPublicadosDefIds, fas
 
   cont.innerHTML = `
     <p class="mb-16" style="font-weight:600;">${totalPublicados} de ${activos.length} hitos publicados</p>
+    ${hitosFase1Socia ? '<p class="text-soft" style="font-size:12px; margin:-8px 0 12px;">Los hitos de la Fase 1 son personales: cada socia publica los suyos y ambas deben tenerlos para pasar a la Fase 2.</p>' : ''}
     ${fasesVisibles.map(faseClave => {
       const deEstaFase = activos.filter(([, h]) => h.fase === faseClave);
       if (!deEstaFase.length) return '';
@@ -394,7 +405,7 @@ function renderSeguimientoPersonal(hitosDefinidos, misHitosPublicadosDefIds, fas
         <div class="hitos-fase-bloque hitos-fase-bloque--${faseClave}">
           <p class="hitos-fase-titulo">${FASES_HITOS[faseClave]}</p>
           ${deEstaFase.map(([id, h]) => `
-            <p class="hitos-fase-item">${misHitosPublicadosDefIds.has(id) ? '✅' : '⬜'} ${escaparHtml(h.titulo)}</p>`).join('')}
+            <p class="hitos-fase-item">${misHitosPublicadosDefIds.has(id) ? '✅' : '⬜'} ${escaparHtml(h.titulo)}${hitosFase1Socia && h.fase === 'fase1' ? ` <span class="text-soft" style="font-size:11px;">· tu socia: ${hitosFase1Socia.has(id) ? '✅' : '⬜'}</span>` : ''}</p>`).join('')}
         </div>`;
     }).join('')}`;
 }
@@ -586,8 +597,10 @@ function renderFeedHitos(hitosVisibles, usuarios, ctx) {
   feedEl.innerHTML = lista.map(([hitoId, h]) => {
     const esAutor = ctx.esAlumno && ctx.idsProyectoPropio.includes(h.alumnoIdPublicador);
     const dentroDe24hHito = dentroDeVentana(h.createdAt);
-    const puedeEliminar = (esAutor && dentroDe24hHito) || ctx.esDirector;
-    const puedeEditar = (esAutor && dentroDe24hHito) || ctx.esDirector;
+    // Un hito personal de la Fase 1 solo lo edita y borra quien lo publicó; los demás, cualquiera de las dos socias.
+    const esEditor = esAutor && (h.individual !== true || h.alumnoIdPublicador === ctx.alumnoIdPropio);
+    const puedeEliminar = (esEditor && dentroDe24hHito) || ctx.esDirector;
+    const puedeEditar = (esEditor && dentroDe24hHito) || ctx.esDirector;
     const puedeDenunciar = ctx.esAlumno && !esAutor;
     const yaReacciono = h.reacciones && h.reacciones[ctx.uid];
     const totalReacciones = h.reacciones ? Object.keys(sinDemo(h.reacciones)).length : 0;
@@ -675,20 +688,23 @@ if (btnPublicarHito) {
       const nombresSnaps = await Promise.all(idsProyecto.map(id => get(ref(db, `alumnos/${id}`))));
       const alumnosValidos = nombresSnaps.filter(s => s.exists());
       // Con socios: solo primeros nombres ("Felipe y Diego"); solo, nombre público completo
-      const nombreAutor = alumnosValidos.length > 1
+      let nombreAutor = alumnosValidos.length > 1
         ? alumnosValidos.map(s => primerNombrePublico(s.val())).filter(Boolean).join(' y ')
         : alumnosValidos.map(s => nombrePublicoDeAlumno(s.val())).filter(Boolean).join(' y ');
 
       const hitoDefSnap = await get(ref(db, `configuracion/hitosDefinidos/${hitoDefId}`));
       if (!hitoDefSnap.exists()) throw new Error('Hito no encontrado');
       const hitoDef = hitoDefSnap.val();
+      // Con socia, el hito de la Fase 1 es personal: lo publica cada una con su propio nombre y foto.
+      const esHitoPersonal = idsProyecto.length > 1 && hitoDef.fase === 'fase1';
+      if (esHitoPersonal) nombreAutor = nombrePublicoDeAlumno(alumno);
 
       // Doble chequeo: que el proyecto no lo haya publicado ya (por si
       // se abrieron 2 pestañas a la vez)
       const yaExistentesSnap = await get(ref(db, 'hitos'));
       const yaExistentes = yaExistentesSnap.exists() ? Object.values(yaExistentesSnap.val()) : [];
-      if (yaExistentes.some(h => h.proyectoId === cicloId && h.hitoDefId === hitoDefId)) {
-        errorEl.textContent = 'Este hito ya fue publicado por tu proyecto.';
+      if (yaExistentes.some(h => h.proyectoId === cicloId && h.hitoDefId === hitoDefId && (!esHitoPersonal || h.alumnoIdPublicador === alumnoId))) {
+        errorEl.textContent = esHitoPersonal ? 'Ya publicaste este hito.' : 'Este hito ya fue publicado por tu proyecto.';
         errorEl.classList.remove('hidden');
         return;
       }
@@ -704,6 +720,7 @@ if (btnPublicarHito) {
       await set(nuevoRef, {
         proyectoId: cicloId,
         alumnoIdPublicador: alumnoId,
+        ...(esHitoPersonal ? { individual: true } : {}),
         ...marcaDemo(),
         nombreAutor,
         programa: ciclo.programa || null,
