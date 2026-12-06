@@ -674,7 +674,7 @@
       },
       "fichas": {
         "$alumnoId": {
-          ".read": "auth != null && (root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId || (!root.child('alumnoPorAuthUid').child(auth.uid).exists() && (root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('coach').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('mentor').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('rol').val() === 'coach' || root.child('usuarios').child(auth.uid).child('rol').val() === 'mentor')) || ($alumnoId === 'uneq' && ((root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')) || (auth.token.email != null && root.child('equipoTareas').child('miembros').child(auth.token.email.toLowerCase().replace('.', ',')).child('activo').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))))"
+          ".read": "auth != null && ((root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId || (root.child('alumnoPorAuthUid').child(auth.uid).exists() && root.child('ciclos').child(root.child('alumnos').child(root.child('alumnoPorAuthUid').child(auth.uid).val()).child('cicloActualId').val()).child('alumnoIds').child('0').val() === $alumnoId)) || (!root.child('alumnoPorAuthUid').child(auth.uid).exists() && (root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('coach').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('mentor').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('rol').val() === 'coach' || root.child('usuarios').child(auth.uid).child('rol').val() === 'mentor')) || ($alumnoId === 'uneq' && ((root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')) || (auth.token.email != null && root.child('equipoTareas').child('miembros').child(auth.token.email.toLowerCase().replace('.', ',')).child('activo').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))))"
         }
       },
       "generaciones": {
@@ -759,66 +759,66 @@
           ".indexOn": [
             "creadoEn"
           ],
-          ".read": "auth != null && (root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId || (!root.child('alumnoPorAuthUid').child(auth.uid).exists() && (root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('coach').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('mentor').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('rol').val() === 'coach' || root.child('usuarios').child(auth.uid).child('rol').val() === 'mentor')) || ($alumnoId === 'uneq' && ((root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')) || (auth.token.email != null && root.child('equipoTareas').child('miembros').child(auth.token.email.toLowerCase().replace('.', ',')).child('activo').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))))",
+          ".read": "auth != null && ((root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId || (root.child('alumnoPorAuthUid').child(auth.uid).exists() && root.child('ciclos').child(root.child('alumnos').child(root.child('alumnoPorAuthUid').child(auth.uid).val()).child('cicloActualId').val()).child('alumnoIds').child('0').val() === $alumnoId)) || (!root.child('alumnoPorAuthUid').child(auth.uid).exists() && (root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('coach').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('mentor').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('rol').val() === 'coach' || root.child('usuarios').child(auth.uid).child('rol').val() === 'mentor')) || ($alumnoId === 'uneq' && ((root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')) || (auth.token.email != null && root.child('equipoTareas').child('miembros').child(auth.token.email.toLowerCase().replace('.', ',')).child('activo').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))))",
           "$genId": {
             "piezas": {
               "$i": {
                 "guion": {
-                  ".write": "auth != null && root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId",
+                  ".write": "auth != null && (root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId || (root.child('alumnoPorAuthUid').child(auth.uid).exists() && root.child('ciclos').child(root.child('alumnos').child(root.child('alumnoPorAuthUid').child(auth.uid).val()).child('cicloActualId').val()).child('alumnoIds').child('0').val() === $alumnoId))",
                   ".validate": "newData.isString() && newData.val().length <= 3500"
                 },
                 "textoPantalla": {
-                  ".write": "auth != null && root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId",
+                  ".write": "auth != null && (root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId || (root.child('alumnoPorAuthUid').child(auth.uid).exists() && root.child('ciclos').child(root.child('alumnos').child(root.child('alumnoPorAuthUid').child(auth.uid).val()).child('cicloActualId').val()).child('alumnoIds').child('0').val() === $alumnoId))",
                   ".validate": "newData.isString() && newData.val().length <= 200"
                 },
                 "descripcion": {
-                  ".write": "auth != null && root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId",
+                  ".write": "auth != null && (root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId || (root.child('alumnoPorAuthUid').child(auth.uid).exists() && root.child('ciclos').child(root.child('alumnos').child(root.child('alumnoPorAuthUid').child(auth.uid).val()).child('cicloActualId').val()).child('alumnoIds').child('0').val() === $alumnoId))",
                   ".validate": "newData.isString() && newData.val().length <= 2500"
                 },
                 "titular": {
-                  ".write": "auth != null && root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId",
+                  ".write": "auth != null && (root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId || (root.child('alumnoPorAuthUid').child(auth.uid).exists() && root.child('ciclos').child(root.child('alumnos').child(root.child('alumnoPorAuthUid').child(auth.uid).val()).child('cicloActualId').val()).child('alumnoIds').child('0').val() === $alumnoId))",
                   ".validate": "newData.isString() && newData.val().length <= 200"
                 },
                 "sesion": {
-                  ".write": "auth != null && root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId",
+                  ".write": "auth != null && (root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId || (root.child('alumnoPorAuthUid').child(auth.uid).exists() && root.child('ciclos').child(root.child('alumnos').child(root.child('alumnoPorAuthUid').child(auth.uid).val()).child('cicloActualId').val()).child('alumnoIds').child('0').val() === $alumnoId))",
                   ".validate": "newData.isString() && newData.val().length <= 200"
                 },
                 "apoyo": {
-                  ".write": "auth != null && root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId",
+                  ".write": "auth != null && (root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId || (root.child('alumnoPorAuthUid').child(auth.uid).exists() && root.child('ciclos').child(root.child('alumnos').child(root.child('alumnoPorAuthUid').child(auth.uid).val()).child('cicloActualId').val()).child('alumnoIds').child('0').val() === $alumnoId))",
                   ".validate": "newData.isString() && newData.val().length <= 300"
                 },
                 "boton": {
-                  ".write": "auth != null && root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId",
+                  ".write": "auth != null && (root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId || (root.child('alumnoPorAuthUid').child(auth.uid).exists() && root.child('ciclos').child(root.child('alumnos').child(root.child('alumnoPorAuthUid').child(auth.uid).val()).child('cicloActualId').val()).child('alumnoIds').child('0').val() === $alumnoId))",
                   ".validate": "newData.isString() && newData.val().length <= 40"
                 },
                 "anuncio": {
-                  ".write": "auth != null && root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId",
+                  ".write": "auth != null && (root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId || (root.child('alumnoPorAuthUid').child(auth.uid).exists() && root.child('ciclos').child(root.child('alumnos').child(root.child('alumnoPorAuthUid').child(auth.uid).val()).child('cicloActualId').val()).child('alumnoIds').child('0').val() === $alumnoId))",
                   ".validate": "newData.isString() && newData.val().length <= 2500"
                 },
                 "ideaVisual": {
-                  ".write": "auth != null && root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId",
+                  ".write": "auth != null && (root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId || (root.child('alumnoPorAuthUid').child(auth.uid).exists() && root.child('ciclos').child(root.child('alumnos').child(root.child('alumnoPorAuthUid').child(auth.uid).val()).child('cicloActualId').val()).child('alumnoIds').child('0').val() === $alumnoId))",
                   ".validate": "newData.isString() && newData.val().length <= 500"
                 },
                 "asunto": {
-                  ".write": "auth != null && root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId",
+                  ".write": "auth != null && (root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId || (root.child('alumnoPorAuthUid').child(auth.uid).exists() && root.child('ciclos').child(root.child('alumnos').child(root.child('alumnoPorAuthUid').child(auth.uid).val()).child('cicloActualId').val()).child('alumnoIds').child('0').val() === $alumnoId))",
                   ".validate": "newData.isString() && newData.val().length <= 150"
                 },
                 "cuerpo": {
-                  ".write": "auth != null && root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId",
+                  ".write": "auth != null && (root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId || (root.child('alumnoPorAuthUid').child(auth.uid).exists() && root.child('ciclos').child(root.child('alumnos').child(root.child('alumnoPorAuthUid').child(auth.uid).val()).child('cicloActualId').val()).child('alumnoIds').child('0').val() === $alumnoId))",
                   ".validate": "newData.isString() && newData.val().length <= 3500"
                 },
                 "editadoEn": {
-                  ".write": "auth != null && root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId",
+                  ".write": "auth != null && (root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId || (root.child('alumnoPorAuthUid').child(auth.uid).exists() && root.child('ciclos').child(root.child('alumnos').child(root.child('alumnoPorAuthUid').child(auth.uid).val()).child('cicloActualId').val()).child('alumnoIds').child('0').val() === $alumnoId))",
                   ".validate": "newData.isNumber()"
                 },
                 "laminas": {
-                  ".write": "auth != null && root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId",
+                  ".write": "auth != null && (root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId || (root.child('alumnoPorAuthUid').child(auth.uid).exists() && root.child('ciclos').child(root.child('alumnos').child(root.child('alumnoPorAuthUid').child(auth.uid).val()).child('cicloActualId').val()).child('alumnoIds').child('0').val() === $alumnoId))",
                   "$n": {
                     ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 500 && $n.matches(/^([0-9]|1[01])$/)"
                   }
                 },
                 "mensajes": {
-                  ".write": "auth != null && root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId",
+                  ".write": "auth != null && (root.child('alumnoPorAuthUid').child(auth.uid).val() === $alumnoId || (root.child('alumnoPorAuthUid').child(auth.uid).exists() && root.child('ciclos').child(root.child('alumnos').child(root.child('alumnoPorAuthUid').child(auth.uid).val()).child('cicloActualId').val()).child('alumnoIds').child('0').val() === $alumnoId))",
                   "$m": {
                     ".validate": "newData.hasChildren(['texto']) && $m.matches(/^[0-5]$/)",
                     "texto": {
@@ -1067,7 +1067,7 @@
       ],
       ".read": "auth != null && (root.child('usuarios').child(auth.uid).exists() || root.child('alumnoPorAuthUid').child(auth.uid).exists())",
       "$hitoId": {
-        ".write": "auth != null && ((!data.exists() && newData.child('alumnoIdPublicador').val() === root.child('alumnoPorAuthUid').child(auth.uid).val()) || (data.exists() && !newData.exists() && (data.child('alumnoIdPublicador').val() === root.child('alumnoPorAuthUid').child(auth.uid).val() && (now - data.child('createdAt').val()) < 86400000)) || (data.exists() && newData.exists() && data.child('alumnoIdPublicador').val() === root.child('alumnoPorAuthUid').child(auth.uid).val() && (now - data.child('createdAt').val()) < 86400000 && newData.child('createdAt').val() === data.child('createdAt').val() && newData.child('alumnoIdPublicador').val() === data.child('alumnoIdPublicador').val()) || (data.exists() && ((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true))))",
+        ".write": "auth != null && ((!data.exists() && newData.child('alumnoIdPublicador').val() === root.child('alumnoPorAuthUid').child(auth.uid).val()) || (data.exists() && !newData.exists() && ((data.child('alumnoIdPublicador').val() === root.child('alumnoPorAuthUid').child(auth.uid).val() || (data.child('individual').val() !== true && root.child('alumnoPorAuthUid').child(auth.uid).exists() && root.child('alumnos').child(root.child('alumnoPorAuthUid').child(auth.uid).val()).child('cicloActualId').val() === data.child('proyectoId').val())) && (now - data.child('createdAt').val()) < 86400000)) || (data.exists() && newData.exists() && (data.child('alumnoIdPublicador').val() === root.child('alumnoPorAuthUid').child(auth.uid).val() || (data.child('individual').val() !== true && root.child('alumnoPorAuthUid').child(auth.uid).exists() && root.child('alumnos').child(root.child('alumnoPorAuthUid').child(auth.uid).val()).child('cicloActualId').val() === data.child('proyectoId').val())) && (now - data.child('createdAt').val()) < 86400000 && newData.child('createdAt').val() === data.child('createdAt').val() && newData.child('alumnoIdPublicador').val() === data.child('alumnoIdPublicador').val()) || (data.exists() && ((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true))))",
         "fijadaEn": {
           ".validate": "!newData.exists() || newData.val() === data.val() || ((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true))"
         },

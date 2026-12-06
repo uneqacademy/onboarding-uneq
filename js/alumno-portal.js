@@ -2445,12 +2445,14 @@ export async function cargarPreguntasVivo() {
       responsablesHistorial.map(r => get(ref(db, `${r.tipo === 'coach' ? 'preguntasVivoBegin' : 'preguntasVivo'}/${r.uid}`)))
     );
     let historial = [];
+    // Con socia, una pregunta en vivo de cualquiera de las dos las representa a ambas: el historial es del proyecto.
+    const idsProyectoHistorial = await obtenerIdsDelProyecto();
     preguntasVivoSnaps.forEach((snap, idx) => {
       if (!snap.exists()) return;
       const { uid: mentorUid, datos: mentorDatos } = responsablesHistorial[idx];
       Object.entries(snap.val()).forEach(([mentoriaId, preguntas]) => {
         Object.values(preguntas).forEach(p => {
-          if (p.alumnoId === alumnoIdActual) historial.push({ ...p, mentorUid, mentorNombre: mentorDatos.nombre || mentorDatos.email });
+          if (idsProyectoHistorial.includes(p.alumnoId)) historial.push({ ...p, mentorUid, mentorNombre: mentorDatos.nombre || mentorDatos.email });
         });
       });
     });

@@ -1409,12 +1409,25 @@ async function recargar() {
   pintarAlumno();
 }
 
+// Dos socias comparten un solo Laboratorio: sus datos viven bajo el id de la primera del ciclo (lo mismo hace el servidor).
+async function duenoDelLaboratorio(alumnoId) {
+  if (!alumnoId || alumnoId.startsWith('demo-')) return alumnoId;
+  try {
+    const cicloId = (await get(ref(db, `alumnos/${alumnoId}/cicloActualId`))).val();
+    if (!cicloId) return alumnoId;
+    const ids = (await get(ref(db, `ciclos/${cicloId}/alumnoIds`))).val();
+    const lista = Array.isArray(ids) ? ids : Object.values(ids || {});
+    return lista.length >= 2 && lista.includes(alumnoId) ? String(lista[0]) : alumnoId;
+  } catch (err) { return alumnoId; }
+}
+
 async function cargarComoAlumno() {
   const el = rootEl();
   el.innerHTML = '<div class="lab-cargando"><span class="lab-spinner"></span> Abriendo tu Laboratorio…</div>';
   try {
     const mapa = await get(ref(db, `alumnoPorAuthUid/${auth.currentUser.uid}`));
     alumnoIdActual = mapa.exists() ? String(mapa.val()) : null;
+    alumnoIdActual = await duenoDelLaboratorio(alumnoIdActual);
     const r = await abrirLaboratorio(conFase({}));
     datos = r.data;
     const perfil = datos.perfil || {};
@@ -1500,7 +1513,7 @@ async function verAlumno(alumnoId) {
   det.innerHTML = '<p class="text-soft">Cargando…</p>';
   let fichas = {};
   try {
-    const snap = await get(ref(db, `laboratorioIA/fichas/${alumnoId}`));
+    const snap = await get(ref(db, `laboratorioIA/fichas/${await duenoDelLaboratorio(alumnoId)}`));
     fichas = snap.exists() ? snap.val() : {};
   } catch (err) { /* se muestra vacío */ }
   const secciones = ['fase1', 'fase2', 'fase3', 'fase4'].filter(s => fichas[s]);
@@ -1525,7 +1538,7 @@ async function verAlumno(alumnoId) {
   } catch (err) { /* sin foto: se muestran las iniciales */ }
   await cargarImagenesVista();
   fijarContextoVista({ nombre: a ? a.nombre : '', fotoUrl });
-  cargarHistorial(alumnoId, document.getElementById('lab-historial-staff'), FORMATOS_STAFF);
+  cargarHistorial(await duenoDelLaboratorio(alumnoId), document.getElementById('lab-historial-staff'), FORMATOS_STAFF);
 }
 
 /* ============================================================
