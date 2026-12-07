@@ -76,7 +76,7 @@ export function pintarMaqueta(seccion, nombre) {
 /* ---------------- Pestañas de Generación de Contenido ---------------- */
 
 let seccionActual = '';
-let pestanaContenido = 'crear';   // «crear» o «instrucciones» (el editor es su propia sección)
+let pestanaContenido = 'crear';   // «crear», «web» o «instrucciones» (el editor es su propia sección)
 
 function pintarPestanas() {
   const barra = document.getElementById('sub-pestanas-contenido');
@@ -97,7 +97,9 @@ function pintarPestanas() {
   if (vista) {
     vista.classList.toggle('luneq-crear', seccionActual === 'laboratorio-uneq' && pestanaContenido === 'crear');
     vista.classList.toggle('luneq-instrucciones', seccionActual === 'laboratorio-uneq' && pestanaContenido === 'instrucciones');
+    vista.classList.toggle('luneq-web', seccionActual === 'laboratorio-uneq' && pestanaContenido === 'web');
   }
+  document.getElementById('luneq-web')?.classList.toggle('hidden', !(enContenido && seccionActual === 'laboratorio-uneq' && pestanaContenido === 'web'));
   if (enContenido && seccionActual === 'editor-video') item('laboratorio-uneq').classList.add('is-active');
 }
 
