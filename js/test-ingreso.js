@@ -11,6 +11,8 @@ import { getDatabase, ref, set, onValue, serverTimestamp } from "https://www.gst
 const INVITACION = 'https://www.uneqacademy.com/sesionesenvivo';
 const GUARDADO = 'uneq-test-ingreso';
 const ESPERA_MAXIMA_MS = 150000;
+// Anota la conexión (para permitir el test una sola vez); la base de datos no entrega la IP.
+const AVISO_CONEXION = 'https://us-central1-onboarding-uneq.cloudfunctions.net/previewHito?testIngreso=';
 
 const SECCIONES = [
   {
@@ -45,7 +47,7 @@ const estado = {
   paso: 0, // 0 bienvenida · 1 y 2 preguntas · 3 datos · 4 resultado
   respuestas: Object.fromEntries(SECCIONES.flatMap((s) => s.preguntas.map(([id]) => [id, 5]))),
   nombre: '', correo: '', id: '',
-  analisis: null, error: ''
+  analisis: null, error: '', usado: false, tarde: false
 };
 let dejarDeEscuchar = null;
 let relojEspera = 0;
@@ -61,7 +63,7 @@ function idNuevo() {
 function guardar() {
   try {
     const { id, nombre, respuestas } = estado;
-    sessionStorage.setItem(GUARDADO, JSON.stringify({ id, nombre, respuestas }));
+    localStorage.setItem(GUARDADO, JSON.stringify({ id, nombre, respuestas }));
   } catch { /* sin almacenamiento: solo se pierde al recargar */ }
 }
 
@@ -128,7 +130,7 @@ function datos() {
       <input name="correo" type="email" autocomplete="email" inputmode="email" maxlength="200" required value="${esc(estado.correo)}">
     </label>
     <label class="ti-casilla"><input type="checkbox" name="acepta" required>
-      <span>Acepto que UNEQ guarde mis datos y me envíe correos con contenido e invitaciones. Puedo darme de baja cuando quiera.</span>
+      <span>Acepto que UNEQ guarde mis datos y mi conexión (el test se hace una sola vez) y me envíe correos con contenido e invitaciones. Puedo darme de baja cuando quiera.</span>
     </label>
     <p class="ti-error" id="ti-error" role="alert"></p>
     <button class="ti-boton" type="submit">Ver mi resultado</button>
@@ -148,11 +150,11 @@ function resultado() {
     <h2>Ya los viste. Ahora aprende a destrabarlos.</h2>
     <p>Te invitamos a nuestro próximo entrenamiento en vivo, para trabajar lo que hoy te está frenando.</p>
     <a class="ti-boton" href="${INVITACION}" target="_blank" rel="noopener">Quiero registrarme</a>
-  </section>
-  <p class="ti-centro"><button class="ti-boton ti-boton--linea" data-accion="repetir">Repetir test</button></p>`;
+  </section>`;
 }
 
 function bloqueAnalisis() {
+  if (estado.usado) return `<h2>Tu análisis 2E</h2><p class="ti-suave">${esc(estado.error)}</p>`;
   if (estado.error) {
     return `<h2>Tu análisis 2E</h2><p class="ti-error" role="alert">${esc(estado.error)}</p>
       <button class="ti-boton" data-accion="reintentar">Intentar de nuevo</button>`;
@@ -179,13 +181,15 @@ function pintarAnalisis() {
 function escuchar() {
   dejarDeEscuchar?.();
   clearTimeout(relojEspera);
-  const fallar = (texto) => { estado.error = texto; pintarAnalisis(); };
+  const fallar = (texto) => { Object.assign(estado, { error: texto, tarde: true }); pintarAnalisis(); };
   relojEspera = setTimeout(() => fallar('Está tardando más de lo normal. Inténtalo de nuevo.'), ESPERA_MAXIMA_MS);
   dejarDeEscuchar = onValue(ref(db, `testIngreso/resultados/${estado.id}`), (snap) => {
     const r = snap.val();
     if (!r) return;
     clearTimeout(relojEspera);
     estado.error = r.estado === 'listo' ? '' : (r.error || 'No pudimos generar tu análisis.');
+    estado.usado = r.estado === 'usado';
+    estado.tarde = false;
     estado.analisis = r.estado === 'listo' ? r.datos : null;
     pintarAnalisis();
   }, () => fallar('No pudimos conectar. Revisa tu internet e inténtalo de nuevo.'));
@@ -193,13 +197,17 @@ function escuchar() {
 
 async function pedirAnalisis() {
   const id = idNuevo();
+  await Promise.race([
+    fetch(AVISO_CONEXION + id, { mode: 'no-cors', cache: 'no-store' }).catch(() => {}),
+    new Promise((ok) => setTimeout(ok, 12000))
+  ]);
   const envio = set(ref(db, `testIngreso/solicitudes/${id}`), {
     nombre: estado.nombre, correo: estado.correo, acepta: true,
     respuestas: estado.respuestas, creadoEn: serverTimestamp()
   });
   // Sin conexión, set() no responde: se avisa en vez de dejar el botón pensando.
   await Promise.race([envio, new Promise((_, no) => setTimeout(() => no(new Error('sin conexión')), 20000))]);
-  Object.assign(estado, { id, analisis: null, error: '' });
+  Object.assign(estado, { id, analisis: null, error: '', usado: false, tarde: false });
   guardar();
 }
 
@@ -323,14 +331,14 @@ raiz.addEventListener('click', async (ev) => {
   const accion = boton.dataset.accion;
   if (accion === 'seguir') { estado.paso += 1; pintar(); }
   if (accion === 'volver') { estado.paso -= 1; pintar(); }
-  if (accion === 'repetir') {
-    dejarDeEscuchar?.();
-    clearTimeout(relojEspera);
-    try { sessionStorage.removeItem(GUARDADO); } catch { /* nada que borrar */ }
-    Object.assign(estado, { paso: 1, id: '', analisis: null, error: '' });
-    pintar();
-  }
   if (accion === 'reintentar') {
+    // Si solo está tardando, se sigue esperando el mismo pedido (no se gasta otro).
+    if (estado.tarde) {
+      Object.assign(estado, { error: '', tarde: false });
+      pintarAnalisis();
+      escuchar();
+      return;
+    }
     // Tras recargar la página no se conserva el correo: se vuelven a pedir los datos.
     if (!estado.correo) { estado.paso = 3; pintar(); return; }
     boton.disabled = true;
@@ -356,9 +364,9 @@ raiz.addEventListener('click', async (ev) => {
   }
 });
 
-// Si recarga la página después de pedir el resultado, lo recupera.
+// Quien ya hizo el test en este equipo vuelve a ver su resultado (no se genera otro).
 try {
-  const previo = JSON.parse(sessionStorage.getItem(GUARDADO));
+  const previo = JSON.parse(localStorage.getItem(GUARDADO));
   if (previo?.id) {
     Object.assign(estado, { id: previo.id, nombre: previo.nombre, paso: 4 });
     Object.assign(estado.respuestas, previo.respuestas);
