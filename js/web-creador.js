@@ -13,6 +13,8 @@ import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/
 import { escaparHtml } from './util-html.js';
 import { ESTRATEGIAS_WEB } from './web-paginas.js';
 import { pintarPagina, enlaceSeguro, tieneFormulario,leerVideo, colorValido, TIPOS_SECCION, TEMA_BASE, ESTILOS, LEGALES, MEDIDAS, CAMPOS_FORMULARIO, camposDe, FUENTES_CSS } from '../web-publica/render.js';
+import { aMarcas, quitarMarcas, alineacionDe, conAlineacion } from '../web-publica/formato.js';
+import { htmlBarraFormato, conectarBarraFormato } from './web-barra-formato.js';
 
 const esc = escaparHtml;
 const SITIO = 'https://web.somosuneq.com';
@@ -214,8 +216,8 @@ function usarPlantilla(id) {
 function campoRelleno(ruta, nombre, ejemplo, largo) {
   const valor = esc(relleno.textos[ruta] || '');
   return `<label class="wc-campo"><span>${nombre}</span>${largo
-    ? `<textarea rows="3" maxlength="4000" data-rtexto="${ruta}" placeholder="${esc(ejemplo || '')}">${valor}</textarea>`
-    : `<input type="text" maxlength="500" data-rtexto="${ruta}" value="${valor}" placeholder="${esc(ejemplo || '')}">`}</label>`;
+    ? `<textarea rows="3" maxlength="4000" data-rtexto="${ruta}" placeholder="${esc(quitarMarcas(ejemplo))}">${valor}</textarea>`
+    : `<input type="text" maxlength="500" data-rtexto="${ruta}" value="${valor}" placeholder="${esc(quitarMarcas(ejemplo))}">`}</label>`;
 }
 
 function campoImagen(donde, nombre, url, medida) {
@@ -333,7 +335,7 @@ function revisarFaltantes() {
   if (/\[completar/i.test(texto)) faltan.push('Hay datos marcados como [completar …].');
   doc.pagina.secciones.forEach((s) => {
     if (s.tipo === 'video' && !leerVideo(s.video)) faltan.push('Hay una sección de video sin video.');
-    if (s.boton && !enlaceSeguro(s.enlace) && !tieneFormulario(doc.pagina)) faltan.push(`El botón «${s.boton}» no tiene enlace.`);
+    if (s.boton && !enlaceSeguro(s.enlace) && !tieneFormulario(doc.pagina)) faltan.push(`El botón «${quitarMarcas(s.boton)}» no tiene enlace.`);
   });
   return [...new Set(faltan)];
 }
@@ -628,10 +630,20 @@ function pintarEditor() {
         </div>
       </div>
       <div data-ajustes-seccion></div>
+      ${htmlBarraFormato()}
       <div class="wc-marco" data-marco><div data-vista></div></div>
     </div>`;
   pintarActivos('cambio');
   pintarVista();
+  conectarBarraFormato(q('[data-barra-formato]'), q('[data-vista]').shadowRoot, {
+    avisar: (m) => decir(m, 'error'),
+    alAlinear(texto, aplicar) {
+      const partes = texto.dataset.ruta.split('.');
+      const ultimo = partes.pop();
+      const objeto = partes.reduce((o, p) => (o ? o[p] : o), doc.pagina);
+      if (objeto) { objeto[ultimo] = aplicar(objeto[ultimo]); sucio = true; }
+    }
+  });
   pintarAjustesSeccion();
 }
 
@@ -660,7 +672,17 @@ function pintarVista() {
       const partes = e.dataset.ruta.split('.');
       const ultimo = partes.pop();
       const objeto = partes.reduce((o, p) => (o ? o[p] : o), doc.pagina);
-      if (objeto) { objeto[ultimo] = e.innerText.replace(/\n{3,}/g, '\n\n').trim(); sucio = true; }
+      if (objeto) { objeto[ultimo] = conAlineacion(aMarcas(e), alineacionDe(objeto[ultimo])); sucio = true; }
+    });
+    // Enter es un salto de línea y lo pegado entra sin el formato de donde venía
+    sombra.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter' || !ev.target.closest('[data-ruta]')) return;
+      ev.preventDefault();
+      document.execCommand('insertLineBreak');
+    });
+    sombra.addEventListener('paste', (ev) => {
+      ev.preventDefault();
+      document.execCommand('insertText', false, ev.clipboardData.getData('text/plain'));
     });
     sombra.addEventListener('click', (ev) => {
       const b = ev.target.closest('[data-control]');
@@ -673,10 +695,7 @@ function pintarVista() {
   const hoja = document.createElement('style');
   hoja.textContent = CSS_EDITOR;
   sombra.prepend(hoja);
-  sombra.querySelectorAll('[data-ruta]').forEach((e) => {
-    e.setAttribute('contenteditable', 'plaintext-only');
-    if (!e.isContentEditable) e.setAttribute('contenteditable', 'true');   // navegadores sin «plaintext-only»
-  });
+  sombra.querySelectorAll('[data-ruta]').forEach((e) => e.setAttribute('contenteditable', 'true'));
   sombra.querySelectorAll('[data-seccion]').forEach((s) => {
     const barra = document.createElement('div');
     barra.className = 'wc-control';
@@ -720,6 +739,7 @@ function htmlCampo(campo, valor, donde, tipo) {
       <label class="btn btn--ghost">${valor ? 'Cambiar imagen' : 'Subir imagen'}<input type="file" accept="image/jpeg,image/png" class="hidden" data-subir="${donde}"></label>
       ${valor ? `<button type="button" class="btn btn--ghost" data-act="quitar-imagen">Quitar</button>` : ''}</span></div>`;
   }
+  valor = quitarMarcas(valor);
   return `<label class="wc-campo"><span>${ETIQUETAS[campo]}</span>${LARGOS.includes(campo)
     ? `<textarea rows="${campo === 'video' ? 2 : 3}" maxlength="4000" ${atributos}>${esc(valor || '')}</textarea>`
     : `<input type="text" maxlength="500" ${atributos} value="${esc(valor || '')}">`}</label>`;

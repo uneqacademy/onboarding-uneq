@@ -77,3 +77,10 @@
 
 #luneq-web .wc-bloque { margin: 0 0 14px; padding: 12px 14px; border: 1px solid #bcd0ea; border-radius: 12px; min-width: 0; }
 #luneq-web .wc-bloque > legend { padding: 0 8px; font-weight: 700; color: #184696; }
+
+#luneq-web .wc-formato { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; padding: 8px 10px; background: #eef3fa; border: 1px solid #bcd0ea; border-radius: 12px; }
+#luneq-web .wc-formato button, #luneq-web .wc-formato label { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 34px; margin: 0; padding: 0 8px; font: inherit; font-size: 14px; color: #0f2145; background: #fff; border: 1px solid #bcd0ea; border-radius: 8px; cursor: pointer; }
+#luneq-web .wc-formato button i[style] { width: 18px; height: 18px; border-radius: 50%; border: 1px solid #8da4c4; }
+#luneq-web .wc-formato label { position: relative; overflow: hidden; }
+#luneq-web .wc-formato label input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+#luneq-web .wc-formato > span { width: 1px; height: 24px; background: #bcd0ea; }
