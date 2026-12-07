@@ -9,6 +9,7 @@
 import { db } from './firebase-config.js';
 import { ref, set, update, push, remove } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { FIJOS, TIPOS, CAMPOS_BASE, valorDe, claveVersion, slug, idCampo, sugerir } from './email-contactos.js';
+import { ingresoDe, ultimaInscripcion } from './email-segmentos.js';
 
 export function crearFormularios(h) {
   const { esc, campo, entrada, area, boton, panel, opcionesListas, nombreLista, lista, valor, decir } = h;
@@ -72,6 +73,15 @@ export function crearFormularios(h) {
     return `<input data-dato="${esc(id)}" type="${tipo}" value="${esc(v)}" maxlength="500"${c.tipo === 'numero' ? ' inputmode="decimal"' : ''}>`;
   }
 
+  function htmlListasDe(c) {
+    const filas = Object.keys(c.listas || {}).filter(nombreLista).sort((a, b) => (ingresoDe(c, a) || 0) - (ingresoDe(c, b) || 0)).map((id) => {
+      const ultima = ultimaInscripcion(c, id);
+      const entro = ingresoDe(c, id) ? `Entró el ${fecha(ingresoDe(c, id))}` : 'Sin fecha de ingreso guardada';
+      return `<div class="em-contacto"><span class="em-fila__texto"><strong>${esc(nombreLista(id))}</strong><small>${esc(entro)}${ultima ? esc(` · Última inscripción: ${fecha(ultima)}`) : ''}</small></span></div>`;
+    }).join('');
+    return filas || '<p class="em-ayuda">No está en ninguna lista.</p>';
+  }
+
   function htmlFicha() {
     const c = (h.datos().contactos || {})[ficha];
     if (!c) { ficha = null; return ''; }
@@ -82,12 +92,13 @@ export function crearFormularios(h) {
     const registros = lista(c.registros).sort(([, a], [, b]) => b.en - a.en);
     return `<div class="em-acciones">${boton('ficha-volver', '← Volver')}${c.estado === 'activo' ? boton('baja', 'Dar de baja', 'btn--ghost', `data-id="${esc(ficha)}"`) : ''}</div>
       ${panel(esc(c.correo), `
-        <p class="em-ayuda">${esc(h.estadoContacto(c))}${lista(c.listas).length ? ` · Listas: ${esc(Object.keys(c.listas || {}).map(nombreLista).filter(Boolean).join(', '))}` : ''}</p>
+        <p class="em-ayuda">${esc(h.estadoContacto(c))}${c.creadoEn ? ` · En la base desde el ${esc(fecha(c.creadoEn))}` : ''}</p>
         ${fila('nombre', 'Nombre', control('nombre', { tipo: 'texto' }, c.nombre || ''))}
         ${fila('apellido', 'Apellido', control('apellido', { tipo: 'texto' }, c.apellido || ''))}
         ${fila('telefono', 'Teléfono', control('telefono', { tipo: 'telefono' }, c.telefono || ''))}
         ${campos().map(([id, def]) => fila(id, def.nombre, control(id, def, valorDe(c, id)))).join('')}
         <div class="em-acciones">${boton('ficha-guardar', 'Guardar cambios', 'btn--primary')}</div>`)}
+      ${panel('Listas', htmlListasDe(c))}
       ${panel('Registros', registros.length
         ? registros.map(([, r]) => `<div class="em-contacto"><span class="em-fila__texto"><strong>${esc(r.origen || '')}</strong><small>${esc(fecha(r.en))}</small></span></div>`).join('')
         : `<p class="em-ayuda">${esc(c.permiso || 'Sin registros desde formularios.')}</p>`)}`;

@@ -32,7 +32,14 @@ export const valorDe = (contacto, campo) => {
    El estado no cambia: quien se dio de baja sigue de baja. */
 export function fusionar(actual, valores, { correo, listaId, origen, en, registroId }) {
   const c = actual ? JSON.parse(JSON.stringify(actual)) : { correo, nombre: "", estado: "activo", permiso: origen, creadoEn: en };
-  if (listaId) c.listas = { ...(c.listas || {}), [listaId]: true };
+  if (listaId) {
+    // listasEn = cuándo entró a cada lista (0 = ya estaba y no se sabe). No cambia si se vuelve a inscribir.
+    const estaba = !!(c.listas || {})[listaId];
+    if (!estaba || (c.listasEn || {})[listaId] === undefined) {
+      c.listasEn = { ...(c.listasEn || {}), [listaId]: estaba ? (c.porFormulario || {})[listaId] || 0 : en };
+    }
+    c.listas = { ...(c.listas || {}), [listaId]: true };
+  }
   Object.entries(valores || {}).forEach(([campo, bruto]) => {
     const v = limpiar(bruto, campo === "nombre" || campo === "apellido" ? 80 : 500);
     if (!v) return;
