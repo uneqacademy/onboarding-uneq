@@ -12,7 +12,7 @@ import { ref as refArchivo, uploadBytes, getDownloadURL } from "https://www.gsta
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-functions.js";
 import { escaparHtml } from './util-html.js';
 import { ESTRATEGIAS_WEB } from './web-paginas.js';
-import { pintarPagina, enlaceSeguro, tieneFormulario,leerVideo, colorValido, TIPOS_SECCION, TEMA_BASE, ESTILOS, FUENTES_CSS } from '../web-publica/render.js';
+import { pintarPagina, enlaceSeguro, tieneFormulario,leerVideo, colorValido, TIPOS_SECCION, TEMA_BASE, ESTILOS, LEGALES, FUENTES_CSS } from '../web-publica/render.js';
 
 const esc = escaparHtml;
 const SITIO = 'https://web.somosuneq.com';
@@ -23,7 +23,7 @@ const nombreTipo = (id) => (TIPOS_PAGINA.find((t) => t.id === id) || {}).nombre 
 
 // Campos que se pueden cambiar en «Ajustes» de cada sección (además de hacer clic en los textos).
 const CAMPOS = {
-  portada: ['sobretitulo', 'titulo', 'texto', 'boton', 'enlace', 'imagen'], video: ['titulo', 'video', 'texto', 'boton', 'enlace'],
+  portada: ['sobretitulo', 'titulo', 'texto', 'boton', 'enlace', 'imagen', 'imagenModo'], video: ['titulo', 'video', 'texto', 'boton', 'enlace'],
   formulario: ['titulo', 'texto', 'boton', 'nota'], lista: ['titulo', 'texto', 'estilo'], texto: ['titulo', 'texto', 'imagen'],
   agenda: ['titulo', 'texto'], clases: ['titulo', 'texto'], precio: ['titulo', 'precio', 'texto', 'boton', 'enlace'],
   preguntas: ['titulo'], llamado: ['titulo', 'texto', 'boton', 'enlace'], pie: ['texto']
@@ -31,7 +31,7 @@ const CAMPOS = {
 const CAMPOS_ITEM = { lista: ['icono', 'titulo', 'texto'], agenda: ['cuando', 'titulo', 'texto'], clases: ['cuando', 'titulo', 'video', 'texto'], precio: ['titulo'], preguntas: ['titulo', 'texto'] };
 const ETIQUETAS = {
   sobretitulo: 'Línea sobre el título', titulo: 'Título', texto: 'Texto', boton: 'Texto del botón', enlace: 'Enlace del botón (https://…, /otra-pagina o #formulario)',
-  imagen: 'Imagen', video: 'Video (código de VTurb o enlace de YouTube o Vimeo)', nota: 'Nota bajo el botón', estilo: 'Forma', precio: 'Precio', cuando: 'Cuándo', icono: 'Icono (un emoji)'
+  imagen: 'Imagen', imagenModo: 'Cómo va la imagen', video: 'Video (código de VTurb o enlace de YouTube o Vimeo)', nota: 'Nota bajo el botón', estilo: 'Forma', precio: 'Precio', cuando: 'Cuándo', icono: 'Icono (un emoji)'
 };
 const LARGOS = ['texto', 'video'];
 const COLORES = [['fondo', 'Fondo'], ['texto', 'Texto'], ['acento', 'Botones'], ['acento2', 'Segundo color'], ['acentoTexto', 'Texto del botón'], ['tarjeta', 'Cajas']];
@@ -46,6 +46,8 @@ let listas = {};
 let modo = 'ia';          // «ia» o «plantilla»
 let ancho = 'telefono';
 let seccionAbierta = null;
+const activos = { ia: [], pl: [], cambio: [] };   // imágenes subidas para la IA, cada una con su instrucción: {url, uso}
+const MAX_ACTIVOS = 6;
 
 const q = (sel) => raiz.querySelector(sel);
 const claveNueva = (n, abc) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => abc[b % abc.length]).join('');
@@ -81,7 +83,11 @@ const opcionesEstilo = (elegido) => [...Object.entries(ESTILOS).map(([id, e]) =>
   .map(([id, n]) => `<option value="${id}"${id === elegido ? ' selected' : ''}>${esc(n)}</option>`).join('');
 
 // Si se eligió un estilo, se aplica tal cual: no queda a criterio de la IA.
-const conEstilo = (pagina, estilo) => (ESTILOS[estilo] ? { ...pagina, tema: { ...ESTILOS[estilo].tema } } : pagina);
+const conEstilo = (pagina, estilo) => {
+  if (!ESTILOS[estilo]) return pagina;
+  const logoUrl = (pagina.tema || {}).logoUrl;   // el logo que se subió no se pierde al cambiar de estilo
+  return { ...pagina, tema: { ...ESTILOS[estilo].tema, ...(logoUrl ? { logoUrl } : {}) } };
+};
 
 // Lo que la IA avisa que no pudo hacer.
 const conAvisos = (texto, avisos) => (avisos && avisos.length ? `${texto} Ojo, esto no se pudo hacer: ${avisos.join(' · ')}` : texto);
@@ -97,6 +103,7 @@ async function cargar() {
 
 function abrirDoc(nuevo, pendiente) {
   doc = nuevo;
+  activos.cambio = [];
   sucio = !!pendiente;
   seccionAbierta = null;
   pintarEditor();
@@ -140,7 +147,7 @@ async function crearConIA() {
   if (instrucciones.length < 15) return decir('Cuéntale a la IA qué quieres en la página (al menos una frase).', 'error');
   if (!puedeDescartar()) return;
   await hacer('La IA está armando tu página. Puede tardar hasta un minuto…', async () => {
-    const { data } = await pedirIA({ accion: 'crear', tipo, instrucciones, estilo });
+    const { data } = await pedirIA({ accion: 'crear', tipo, instrucciones, estilo, activos: activos.ia });
     abrirDoc(paginaNueva(conEstilo(data.pagina, estilo), nombre, tipo), true);
     decir(conAvisos('Lista. Revísala abajo: haz clic en cualquier texto para cambiarlo.', data.avisos), 'ok');
   });
@@ -158,7 +165,7 @@ async function crearPlantilla() {
   if (!porUrl && instrucciones.length < 15) return decir('Describe la plantilla (al menos una frase).', 'error');
   if (!puedeDescartar()) return;
   await hacer(porUrl ? 'Leyendo esa página y armando la plantilla. Puede tardar hasta un minuto…' : 'Armando la plantilla. Puede tardar hasta un minuto…', async () => {
-    const { data } = await pedirIA(porUrl ? { accion: 'url', url, tipo, instrucciones, estilo } : { accion: 'crear', tipo, instrucciones, estilo, plantilla: true });
+    const { data } = await pedirIA({ ...(porUrl ? { accion: 'url', url } : { accion: 'crear', plantilla: true }), tipo, instrucciones, estilo, activos: activos.pl });
     abrirDoc({ clase: 'plantilla', id: push(ref(db, 'webStudio/plantillas')).key, nombre, tipo, pagina: conEstilo(data.pagina, estilo), origen: porUrl ? url.slice(0, 300) : '' }, true);
     await guardar();   // queda guardada para el próximo uso
     decir(conAvisos('Plantilla guardada. Revísala abajo; si cambias algo, pulsa «Guardar plantilla».', data.avisos), 'ok');
@@ -178,9 +185,10 @@ function usarPlantilla(id) {
 
 async function pedirCambio() {
   const pedido = q('[data-cambio]').value.trim();
-  if (pedido.length < 5) return decir('Escribe qué cambio quieres.', 'error');
+  if (pedido.length < 5 && !activos.cambio.length) return decir('Escribe qué cambio quieres.', 'error');
   await hacer('La IA está haciendo el cambio…', async () => {
-    const { data } = await pedirIA({ accion: 'crear', tipo: doc.tipo, instrucciones: pedido, base: doc.pagina, plantilla: doc.clase === 'plantilla' });
+    const { data } = await pedirIA({ accion: 'crear', tipo: doc.tipo, instrucciones: pedido || 'Agrega las imágenes subidas según su uso.', base: doc.pagina, plantilla: doc.clase === 'plantilla', activos: activos.cambio });
+    activos.cambio = [];
     const anterior = doc.pagina;
     doc.pagina = data.pagina;
     if (anterior.formulario) doc.pagina.formulario = anterior.formulario;
@@ -242,6 +250,7 @@ async function conectarFormulario() {
 async function publicar() {
   const slug = aDireccion(doc.slug);
   if (!slug) return decir('Escribe la dirección de la página.', 'error');
+  if (LEGALES.some((l) => l.slug === slug)) return decir(`La dirección «${slug}» es de las páginas legales. Usa otra.`, 'error');
   if (tieneFormulario(doc.pagina) && !((doc.pagina.formulario || {}).listaId && listas[doc.pagina.formulario.listaId])) {
     q('[data-ajustes-pagina]').open = true;
     return decir('Elige en «Ajustes de la página» a qué lista de Email Marketing entran los registros.', 'error');
@@ -296,35 +305,71 @@ async function eliminar(clase, id) {
 
 /* ---------------- Imágenes ---------------- */
 
+const esImagen = (a) => !!a && a.type.startsWith('image/') && a.size <= 10 * 1024 * 1024;
+const NO_IMAGEN = 'Elige una imagen (JPG o PNG) de hasta 10 MB.';
+
+// Achica la imagen, la sube y devuelve su dirección.
+async function subirArchivo(archivo) {
+  const url = URL.createObjectURL(archivo);
+  let blob;
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const escala = Math.min(1, 1600 / img.naturalWidth);
+    const lienzo = document.createElement('canvas');
+    lienzo.width = Math.round(img.naturalWidth * escala);
+    lienzo.height = Math.round(img.naturalHeight * escala);
+    lienzo.getContext('2d').drawImage(img, 0, 0, lienzo.width, lienzo.height);
+    const tipo = archivo.type === 'image/png' ? 'image/png' : 'image/jpeg';
+    blob = await new Promise((ok) => lienzo.toBlob(ok, tipo, 0.85));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  if (!blob || blob.size >= 2 * 1024 * 1024) throw new Error('La imagen sigue siendo muy pesada. Prueba con una JPG más pequeña.');
+  // Misma carpeta (y regla) que las imágenes de los correos: no se reemplazan ni se borran.
+  const donde = refArchivo(storage, `email-imagenes/web-${Date.now()}-${claveNueva(6, 'abcdefghijklmnopqrstuvwxyz')}.${blob.type === 'image/png' ? 'png' : 'jpg'}`);
+  await uploadBytes(donde, blob, { contentType: blob.type, cacheControl: 'public,max-age=31536000' });
+  return getDownloadURL(donde);
+}
+
 async function subirImagen(archivo, destino) {
-  if (!archivo || !archivo.type.startsWith('image/') || archivo.size > 10 * 1024 * 1024) return decir('Elige una imagen (JPG o PNG) de hasta 10 MB.', 'error');
+  if (!esImagen(archivo)) return decir(NO_IMAGEN, 'error');
   await hacer('Subiendo la imagen…', async () => {
-    const url = URL.createObjectURL(archivo);
-    let blob;
-    try {
-      const img = new Image();
-      img.src = url;
-      await img.decode();
-      const escala = Math.min(1, 1600 / img.naturalWidth);
-      const lienzo = document.createElement('canvas');
-      lienzo.width = Math.round(img.naturalWidth * escala);
-      lienzo.height = Math.round(img.naturalHeight * escala);
-      lienzo.getContext('2d').drawImage(img, 0, 0, lienzo.width, lienzo.height);
-      const tipo = archivo.type === 'image/png' ? 'image/png' : 'image/jpeg';
-      blob = await new Promise((ok) => lienzo.toBlob(ok, tipo, 0.85));
-    } finally {
-      URL.revokeObjectURL(url);
-    }
-    if (!blob || blob.size >= 2 * 1024 * 1024) throw new Error('La imagen sigue siendo muy pesada. Prueba con una JPG más pequeña.');
-    // Misma carpeta (y regla) que las imágenes de los correos: no se reemplazan ni se borran.
-    const donde = refArchivo(storage, `email-imagenes/web-${Date.now()}-${claveNueva(6, 'abcdefghijklmnopqrstuvwxyz')}.${blob.type === 'image/png' ? 'png' : 'jpg'}`);
-    await uploadBytes(donde, blob, { contentType: blob.type, cacheControl: 'public,max-age=31536000' });
-    destino.imagen = await getDownloadURL(donde);
+    destino.imagen = await subirArchivo(archivo);
     sucio = true;
     pintarAjustesSeccion();
     pintarVista();
     decir('Imagen puesta.', 'ok');
   });
+}
+
+async function subirActivos(archivos, grupo) {
+  const lista = [...archivos].slice(0, MAX_ACTIVOS - activos[grupo].length);
+  if (!lista.length) return decir(`Puedes subir hasta ${MAX_ACTIVOS} imágenes.`, 'error');
+  if (!lista.every(esImagen)) return decir(NO_IMAGEN, 'error');
+  await hacer('Subiendo las imágenes…', async () => {
+    for (const archivo of lista) {
+      activos[grupo].push({ url: await subirArchivo(archivo), uso: '' });
+      pintarActivos(grupo);
+    }
+    decir('Listo. Escribe al lado de cada imagen cómo usarla.', 'ok');
+  });
+}
+
+const htmlActivos = (grupo) => `<div class="wc-activos" data-activos="${grupo}"></div>`;
+
+function pintarActivos(grupo) {
+  const c = q(`[data-activos="${grupo}"]`);
+  if (!c) return;
+  c.innerHTML = `
+    ${activos[grupo].map((a, i) => `
+      <div class="wc-activo">
+        <img src="${esc(a.url)}" alt="Imagen ${i + 1}">
+        <input type="text" maxlength="200" data-uso="${grupo}:${i}" value="${esc(a.uso)}" placeholder="Cómo usarla: encabezado, fondo de portada, logo, foto del mentor…" aria-label="Cómo usar la imagen ${i + 1}">
+        <button type="button" class="btn btn--ghost" data-act="quitar-activo" data-id="${grupo}:${i}" aria-label="Quitar la imagen ${i + 1}">✕</button>
+      </div>`).join('')}
+    ${activos[grupo].length < MAX_ACTIVOS ? `<label class="btn btn--ghost wc-subir">🖼️ Subir imagen<input type="file" accept="image/jpeg,image/png" multiple class="hidden" data-activo="${grupo}"></label>` : ''}`;
 }
 
 /* ---------------- Pantalla ---------------- */
@@ -345,6 +390,7 @@ function pintarBase() {
         <label class="wc-campo"><span>Tipo de página (aplica sus Skills de Configuración)</span><select data-ia-tipo>${opcionesTipo('')}</select></label>
         <label class="wc-campo"><span>Estilo visual</span><select data-ia-estilo>${opcionesEstilo('laboratorio')}</select></label>
         <label class="wc-campo"><span>Instrucciones</span><textarea rows="5" maxlength="4000" data-ia-instrucciones placeholder="Qué ofreces, a quién, fecha y hora, qué quieres que haga la persona, estilo y colores…"></textarea></label>
+        <div class="wc-campo"><span>Imágenes (opcional)</span>${htmlActivos('ia')}</div>
         <button type="button" class="btn btn--primary" data-act="crear-ia">Crear página</button>
       </div>
       <div data-panel="plantilla">
@@ -361,6 +407,7 @@ function pintarBase() {
             <small>Se toma su estructura y estilo. Los textos, imágenes, logos y marca no se copian.</small></label>
           <label class="wc-campo"><span>Estilo visual</span><select data-pl-estilo>${opcionesEstilo('laboratorio').replace('según mis instrucciones', 'o la página de la URL')}</select></label>
           <label class="wc-campo"><span>Instrucciones</span><textarea rows="4" maxlength="4000" data-pl-instrucciones></textarea></label>
+          <div class="wc-campo"><span>Imágenes (opcional)</span>${htmlActivos('pl')}</div>
           <button type="button" class="btn btn--primary" data-act="crear-plantilla">Crear plantilla</button>
         </details>
       </div>
@@ -409,6 +456,7 @@ function htmlAjustesPagina() {
       <label class="wc-campo"><span>Título de la pestaña del navegador</span><input type="text" maxlength="90" data-pagina-titulo value="${esc(p.titulo || '')}"></label>
       <label class="wc-campo"><span>Estilo visual</span><select data-estilo>${Object.entries(ESTILOS).map(([id, e]) => `<option value="${id}"${(tema.estilo === id || (id === 'claro' && tema.estilo === 'plano')) ? ' selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></label>
       <label class="wc-casilla"><input type="checkbox" data-logo${tema.logo ? ' checked' : ''}> Mostrar el logo de UNEQ arriba</label>
+      ${tema.logoUrl ? '<p class="wc-casilla">Estás usando el logo que subiste. <button type="button" class="btn btn--ghost" data-act="quitar-logo">Quitarlo</button></p>' : ''}
       <div class="wc-colores">${COLORES.map(([c, n]) => `<label>${n}<input type="color" data-color="${c}" value="${colorValido(tema[c]) ? tema[c] : TEMA_BASE[c]}"></label>`).join('')}</div>
       <label class="wc-campo"><span>Tipo de letra</span><select data-fuente>${[['moderna', 'Moderna'], ['elegante', 'Elegante'], ['fuerte', 'Fuerte']].map(([v, n]) => `<option value="${v}"${tema.fuente === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
       ${conForm ? `
@@ -446,6 +494,7 @@ function pintarEditor() {
         ${boton('cambio', doc.id, 'Aplicar')}
         <button type="button" class="btn btn--ghost hidden" data-act="deshacer">Deshacer</button>
       </div>
+      ${htmlActivos('cambio')}
       ${htmlAjustesPagina()}
       <div class="wc-barra-vista">
         <p>Haz clic en un texto para cambiarlo. Con ⚙ cambias enlaces, videos e imágenes.</p>
@@ -457,6 +506,7 @@ function pintarEditor() {
       <div data-ajustes-seccion></div>
       <div class="wc-marco" data-marco><div data-vista></div></div>
     </div>`;
+  pintarActivos('cambio');
   pintarVista();
   pintarAjustesSeccion();
 }
@@ -538,6 +588,9 @@ function htmlCampo(campo, valor, donde) {
   if (campo === 'estilo') {
     return `<label class="wc-campo"><span>${ETIQUETAS[campo]}</span><select ${atributos}>${[['tarjetas', 'Cajas'], ['puntos', 'Lista con ✓'], ['pasos', 'Pasos numerados']].map(([v, n]) => `<option value="${v}"${valor === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
   }
+  if (campo === 'imagenModo') {
+    return `<label class="wc-campo"><span>${ETIQUETAS[campo]}</span><select ${atributos}>${[['abajo', 'Debajo del texto'], ['arriba', 'De encabezado, arriba'], ['fondo', 'De fondo de la portada']].map(([v, n]) => `<option value="${v}"${(valor || 'abajo') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
+  }
   if (campo === 'imagen') {
     return `<div class="wc-campo"><span>${ETIQUETAS[campo]}</span><span class="wc-botones">
       <label class="btn btn--ghost">${valor ? 'Cambiar imagen' : 'Subir imagen'}<input type="file" accept="image/jpeg,image/png" class="hidden" data-subir="${donde}"></label>
@@ -603,6 +656,17 @@ const ACCIONES = {
     });
   },
   cambio: pedirCambio,
+  'quitar-activo'(id) {
+    const [grupo, i] = id.split(':');
+    activos[grupo].splice(Number(i), 1);
+    pintarActivos(grupo);
+  },
+  'quitar-logo'() {
+    delete doc.pagina.tema.logoUrl;
+    sucio = true;
+    pintarEditor();
+    q('[data-ajustes-pagina]').open = true;
+  },
   'cerrar-seccion'() { seccionAbierta = null; pintarAjustesSeccion(); },
   'quitar-imagen'() { delete doc.pagina.secciones[seccionAbierta].imagen; sucio = true; pintarAjustesSeccion(); pintarVista(); },
   'nuevo-item'() {
@@ -625,6 +689,15 @@ function alCambiar(ev) {
   if (e.matches('[data-pl-origen]')) {
     q('[data-campo-url]').classList.toggle('hidden', e.value !== 'url');
     q('[data-pl-estilo]').value = e.value === 'url' ? 'auto' : 'laboratorio';   // desde una URL se sigue su estilo
+    return;
+  }
+  if (e.dataset.activo) {
+    if (ev.type === 'change') subirActivos(e.files, e.dataset.activo);
+    return;
+  }
+  if (e.dataset.uso) {
+    const [grupo, i] = e.dataset.uso.split(':');
+    activos[grupo][Number(i)].uso = e.value;
     return;
   }
   if (!doc) return;
@@ -698,6 +771,8 @@ export async function abrirCreadorWeb(contenedor) {
   pintarBase();
   conectar();
   pintarModo();
+  pintarActivos('ia');
+  pintarActivos('pl');
   pintarPlantillas();
   pintarMisPaginas();
 }
