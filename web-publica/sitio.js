@@ -50,7 +50,7 @@ async function iniciar() {
 
   pintarPagina(destino, pagina, {
     ejecutarVideos: true,
-    enviar: async ({ nombre, correo, whatsapp, trampa, formulario }) => {
+    enviar: async ({ datos, trampa, formulario }) => {
       const f = pagina.formulario || {};
       const gracias = () => {
         const siguiente = enlaceSeguro(f.destino);
@@ -63,7 +63,7 @@ async function iniciar() {
       if (trampa) return gracias();
       if (!/^[A-Za-z0-9_-]{10,80}$/.test(f.clave || '')) throw new Error('El registro no está disponible. Intenta más tarde.');
       const r = await fetch(`${BASE}/emailMarketing/entradas/${f.clave}.json`, {
-        method: 'POST', body: JSON.stringify({ nombre, correo, whatsapp, pagina: slug })
+        method: 'POST', body: JSON.stringify({ ...datos, pagina: slug })
       });
       if (!r.ok) throw new Error('No se pudo enviar. Intenta de nuevo.');
       window.dataLayer = window.dataLayer || [];

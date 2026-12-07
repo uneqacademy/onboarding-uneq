@@ -12,7 +12,7 @@ import { ref as refArchivo, uploadBytes, getDownloadURL } from "https://www.gsta
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-functions.js";
 import { escaparHtml } from './util-html.js';
 import { ESTRATEGIAS_WEB } from './web-paginas.js';
-import { pintarPagina, enlaceSeguro, tieneFormulario,leerVideo, colorValido, TIPOS_SECCION, TEMA_BASE, ESTILOS, LEGALES, MEDIDAS, FUENTES_CSS } from '../web-publica/render.js';
+import { pintarPagina, enlaceSeguro, tieneFormulario,leerVideo, colorValido, TIPOS_SECCION, TEMA_BASE, ESTILOS, LEGALES, MEDIDAS, CAMPOS_FORMULARIO, camposDe, FUENTES_CSS } from '../web-publica/render.js';
 
 const esc = escaparHtml;
 const SITIO = 'https://web.somosuneq.com';
@@ -175,6 +175,11 @@ async function crearPlantilla() {
 
 /* ---------------- Rellenar una plantilla ---------------- */
 
+// Casillas de lo que pide el formulario (`marca` es el atributo con el que se reconocen)
+const htmlCamposForm = (s, marca) => `<div class="wc-campo"><span>El formulario pide</span><div class="wc-radios">${CAMPOS_FORMULARIO.map(([id, n]) =>
+  `<label><input type="checkbox" ${marca} value="${id}"${camposDe(s).includes(id) ? ' checked' : ''}${id === 'correo' ? ' disabled' : ''}> ${n}${id === 'correo' ? ' (siempre)' : ''}</label>`).join('')}</div></div>`;
+const marcarCampo = (s, e) => { s.campos = camposDe({ campos: e.checked ? [...camposDe(s), e.value] : camposDe(s).filter((c) => c !== e.value) }); };
+
 // Dónde puede ir la imagen según la sección
 const MODOS = {
   portada: [['arriba', 'De encabezado, arriba'], ['fondo', 'De fondo de la portada'], ['abajo', 'Debajo del texto']],
@@ -228,6 +233,7 @@ function htmlSeccionRelleno(s, i, hayFormulario) {
     .map((c) => campoRelleno(`${base}.${c}`, NOMBRES[c], s[c], c === 'texto'));
   if (s.boton && !hayFormulario) campos.push(campoRelleno(`${base}.enlace`, 'Enlace del botón', s.enlace || 'https://…'));
   if (s.tipo === 'video') campos.push(campoRelleno(`${base}.video`, 'Video (código de VTurb o enlace de YouTube o Vimeo) · horizontal 16:9', 'Pega aquí tu video', true));
+  if (s.tipo === 'formulario') campos.push(htmlCamposForm(s, `data-rcampoform="${i}"`));
   if (s.pideImagen) {
     campos.push(`<label class="wc-campo"><span>Cómo va la imagen</span><select data-rmodo="${i}">${modosDe(s.tipo)
       .map(([v, n]) => `<option value="${v}"${s.imagenModo === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`);
@@ -354,7 +360,7 @@ async function conectarFormulario() {
   const f = doc.pagina.formulario || {};
   const datos = {
     nombre: `Web: ${doc.nombre}`.slice(0, 80), listaId: f.listaId, activo: true, listo: true,
-    mapa: { nombre: 'nombre', correo: 'correo', whatsapp: 'telefono', pagina: 'ignorar' }
+    mapa: { nombre: 'nombre', apellido: 'apellido', correo: 'correo', whatsapp: 'telefono', pagina: 'ignorar' }
   };
   if (!f.clave) {
     f.clave = claveNueva(32, 'abcdefghijklmnopqrstuvwxyz0123456789');
@@ -730,6 +736,7 @@ function pintarAjustesSeccion() {
       <div class="wc-cabeza"><h4>⚙ ${esc(TIPOS_SECCION[s.tipo])}</h4><button type="button" class="btn btn--ghost" data-act="cerrar-seccion">Listo</button></div>
       ${doc.clase === 'plantilla' && !SIN_IMAGEN.includes(s.tipo) ? `<label class="wc-casilla"><input type="checkbox" data-pideimagen${s.pideImagen ? ' checked' : ''}> Esta sección lleva imagen</label>` : ''}
       ${(CAMPOS[s.tipo] || []).map((campo) => htmlCampo(campo, s[campo], 's', s.tipo)).join('')}
+      ${s.tipo === 'formulario' ? htmlCamposForm(s, 'data-campoform') : ''}
       ${s.tipo === 'pie' ? '' : `<label class="wc-campo"><span>Fondo</span><select data-campo="fondo" data-donde="s">${[['normal', 'Normal'], ['suave', 'Suave'], ['acento', 'Color de los botones']].map(([v, n]) => `<option value="${v}"${(s.fondo || 'normal') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`}
       ${camposItem ? `
         ${(s.items || []).map((x, j) => `<fieldset class="wc-item"><legend>Elemento ${j + 1}</legend>${camposItem.map((campo) => htmlCampo(campo, x[campo], String(j))).join('')}
@@ -819,6 +826,7 @@ function alCambiar(ev) {
   }
   if (relleno && e.closest('[data-rellenar]')) {
     if (e.dataset.rimagen !== undefined) { if (ev.type === 'change') subirRelleno(e.files[0], e.dataset.rimagen); }
+    else if (e.dataset.rcampoform !== undefined) marcarCampo(relleno.pagina.secciones[Number(e.dataset.rcampoform)], e);
     else if (e.dataset.rtexto) relleno.textos[e.dataset.rtexto] = e.value;
     else if (e.matches('[data-rnombre]')) relleno.nombrePagina = e.value;
     else if (e.matches('[data-rinstrucciones]')) relleno.instrucciones = e.value;
@@ -855,7 +863,10 @@ function alCambiar(ev) {
   } else if (e.matches('[data-logo]')) { doc.pagina.tema = { ...TEMA_BASE, ...(doc.pagina.tema || {}), logo: e.checked }; pintarVista(); }
   else if (e.matches('[data-fuente]')) { doc.pagina.tema = { ...TEMA_BASE, ...(doc.pagina.tema || {}), fuente: e.value }; pintarVista(); }
   else if (e.dataset.form) doc.pagina.formulario = { ...(doc.pagina.formulario || {}), [e.dataset.form]: e.value.trim() };
-  else if (e.matches('[data-pideimagen]')) {
+  else if (e.matches('[data-campoform]')) {
+    marcarCampo(doc.pagina.secciones[seccionAbierta], e);
+    pintarVista();
+  } else if (e.matches('[data-pideimagen]')) {
     const s = doc.pagina.secciones[seccionAbierta];
     if (e.checked) s.pideImagen = true; else delete s.pideImagen;
     pintarVista();
