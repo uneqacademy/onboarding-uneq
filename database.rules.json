@@ -304,6 +304,13 @@
         ".write": "auth != null && auth.uid === $uid"
       }
     },
+    "configPublica": {
+      "gtmId": {
+        ".read": true,
+        ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false)",
+        ".validate": "newData.isString() && newData.val().matches(/^GTM-[A-Z0-9]{4,12}$/)"
+      }
+    },
     "configuracion": {
       ".read": "auth != null && (root.child('usuarios').child(auth.uid).exists() || root.child('alumnoPorAuthUid').child(auth.uid).exists())",
       ".write": "auth != null && (root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director')"

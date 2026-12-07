@@ -235,6 +235,24 @@ export function showView(id) {
   document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
   const target = document.getElementById(id);
   if (target) target.classList.remove('hidden');
+  anotarVista(id);
+}
+
+// La app es de una sola página: cada pantalla se anota en la dirección (?vista=…) para que Google Tag
+// Manager y el pixel la cuenten como visita. Solo el nombre de la pantalla, nunca ids ni nombres.
+// La pausa evita contar las pantallas de paso (p. ej. al restaurar tras recargar).
+let esperaVista = null;
+function anotarVista(id) {
+  clearTimeout(esperaVista);
+  esperaVista = setTimeout(() => {
+    try {
+      const url = new URL(window.location.href);
+      const vista = id.replace(/^view-/, '');
+      if (url.searchParams.get('vista') === vista) return;
+      url.searchParams.set('vista', vista);
+      window.history.replaceState(window.history.state, '', url);
+    } catch (err) { /* medir nunca debe romper la app */ }
+  }, 500);
 }
 
 /* --- Menú lateral en celular (cajón deslizante) --- */
@@ -345,6 +363,9 @@ export function setNav(section) {
   if (section === 'dashboard' && MENU_POR_ROL[currentRole]) {
     showView('view-dashboard-general');
     document.getElementById('topbar-title').textContent = 'Dashboard';
+  } else if (section === 'seguimiento') {
+    showView('view-seguimiento');
+    document.getElementById('topbar-title').textContent = 'Seguimiento';
   } else if (section === 'equipo-trabajo') {
     showView('view-equipo-trabajo');
     document.getElementById('topbar-title').textContent = 'Equipo de Trabajo';
