@@ -374,7 +374,7 @@ export function crearTablas(h) {
   const cuando = (c) => c.enviadoEn || c.programadoEn || c.sugeridoEn || c.creadoEn || 0;
 
   function htmlCampanas() {
-    const todas = lista(h.datos().correos).sort(([, a], [, b]) => cuando(b) - cuando(a));
+    const todas = lista(h.datos().correos).filter(([, c]) => c.estado !== 'automatico').sort(([, a], [, b]) => cuando(b) - cuando(a));
     const filas = todas.filter(([, c]) => filtroCampana === 'todas' || grupoDe(c) === filtroCampana);
     const secuencias = new Map();
     if (filtroCampana === 'borradores') {
