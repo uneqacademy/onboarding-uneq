@@ -947,6 +947,24 @@
         ".read": "auth != null && ((root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')) || (auth.token.email != null && root.child('equipoTareas').child('miembros').child(auth.token.email.toLowerCase().replace('.', ',')).child('activo').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))"
       }
     },
+    "webStudio": {
+      ".read": "auth != null && ((root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')) || (auth.token.email != null && root.child('equipoTareas').child('miembros').child(auth.token.email.toLowerCase().replace('.', ',')).child('activo').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))",
+      ".write": "auth != null && ((root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')) || (auth.token.email != null && root.child('equipoTareas').child('miembros').child(auth.token.email.toLowerCase().replace('.', ',')).child('activo').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))"
+    },
+    "webVistas": {
+      "$clave": {
+        ".read": true,
+        ".write": "$clave.matches(/^[a-f0-9]{32}$/) && auth != null && ((root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')) || (auth.token.email != null && root.child('equipoTareas').child('miembros').child(auth.token.email.toLowerCase().replace('.', ',')).child('activo').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))",
+        ".validate": "newData.child('contenido').isString() && newData.child('contenido').val().length <= 200000"
+      }
+    },
+    "webPublicas": {
+      "$direccion": {
+        ".read": true,
+        ".write": "$direccion.matches(/^[a-z0-9-]{1,60}$/) && auth != null && ((root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')) || (auth.token.email != null && root.child('equipoTareas').child('miembros').child(auth.token.email.toLowerCase().replace('.', ',')).child('activo').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))",
+        ".validate": "newData.hasChildren(['contenido', 'paginaId']) && newData.child('contenido').isString() && newData.child('contenido').val().length <= 200000 && (!data.exists() || data.child('paginaId').val() === newData.child('paginaId').val())"
+      }
+    },
     "testIngreso": {
       "solicitudes": {
         "$id": {

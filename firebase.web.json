@@ -1,0 +1,9 @@
+{
+  "hosting": {
+    "site": "uneq-web",
+    "public": "web-publica",
+    "ignore": ["**/.*"],
+    "rewrites": [{ "source": "**", "destination": "/index.html" }],
+    "headers": [{ "source": "**", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }]
+  }
+}

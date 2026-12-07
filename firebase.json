@@ -5,6 +5,7 @@
     "cleanUrls": false,
     "ignore": [
       "firebase.json",
+      "firebase.web.json",
       ".firebaserc",
       "**/.*",
       "**/node_modules/**",

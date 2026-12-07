@@ -1,0 +1,67 @@
+/* Creación de WEB (pestaña de Generación de Contenido del Laboratorio UNEQ). Colores propios: se lee igual con cualquier tema. */
+#luneq-web { display: flex; flex-direction: column; gap: 16px; min-width: 0; color: #0f2145; }
+#luneq-web.hidden { display: none; }
+#luneq-web .hidden { display: none; }
+#luneq-web.wc-ocupado [data-act] { pointer-events: none; opacity: .55; }
+
+#luneq-web .wc-origen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+#luneq-web .wc-opcion { display: flex; flex-direction: column; gap: 4px; padding: 16px; text-align: left; font: inherit; color: #0f2145; background: #fff; border: 2px solid #dae4f0; border-radius: 16px; cursor: pointer; }
+#luneq-web .wc-opcion span { font-size: 13px; color: #55678a; }
+#luneq-web .wc-opcion.is-active { border-color: #009fe3; background: #eaf7fd; }
+#luneq-web .wc-opcion:disabled { opacity: .55; cursor: default; }
+
+#luneq-web .wc-caja { padding: 18px; background: #fff; border: 1px solid #dae4f0; border-radius: 16px; min-width: 0; }
+#luneq-web h3 { margin: 0 0 12px; font-size: 17px; color: #184696; }
+#luneq-web h4 { margin: 0; font-size: 15px; color: #184696; }
+#luneq-web .wc-pestanas, #luneq-web .wc-anchos { display: flex; gap: 8px; flex-wrap: wrap; }
+#luneq-web .wc-pestanas { margin-bottom: 14px; }
+#luneq-web .wc-pestanas button, #luneq-web .wc-anchos button { padding: 8px 16px; font: inherit; font-size: 13.5px; font-weight: 600; color: #184696; background: #eef3fa; border: 1px solid #dae4f0; border-radius: 999px; cursor: pointer; }
+#luneq-web .wc-pestanas button.is-active, #luneq-web .wc-anchos button.is-active { background: #184696; border-color: #184696; color: #fff; }
+
+#luneq-web .wc-campo { display: flex; flex-direction: column; gap: 5px; margin: 0 0 12px; font-size: 13px; font-weight: 600; color: #184696; min-width: 0; text-transform: none; letter-spacing: 0; }
+#luneq-web .wc-campo small { font-weight: 400; color: #55678a; }
+#luneq-web input[type="text"], #luneq-web input[type="url"], #luneq-web select, #luneq-web textarea {
+  width: 100%; min-width: 0; padding: 10px 12px; font: inherit; font-size: 14px; font-weight: 400; color: #0f2145; background: #fff; border: 1px solid #bcd0ea; border-radius: 10px; }
+#luneq-web textarea { resize: vertical; line-height: 1.5; }
+#luneq-web .wc-radios { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 12px; font-size: 13.5px; }
+#luneq-web .wc-radios label { display: flex; align-items: center; gap: 6px; margin: 0; }
+
+#luneq-web .wc-nueva { margin-top: 12px; padding: 12px 14px; border: 1px dashed #bcd0ea; border-radius: 12px; }
+#luneq-web .wc-nueva summary { cursor: pointer; font-weight: 700; color: #184696; }
+#luneq-web .wc-nueva[open] summary { margin-bottom: 14px; }
+
+#luneq-web .wc-fila { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid #e9f0f8; }
+#luneq-web .wc-fila > div:first-child { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+#luneq-web .wc-fila small { color: #55678a; }
+#luneq-web .wc-botones { display: flex; gap: 8px; flex-wrap: wrap; }
+#luneq-web .wc-botones label.btn { margin: 0; cursor: pointer; }
+#luneq-web .wc-vacio { margin: 0 0 4px; color: #55678a; font-size: 13.5px; }
+
+#luneq-web .wc-aviso { margin: 0; padding: 10px 14px; border-radius: 10px; font-size: 14px; background: #eef3fa; overflow-wrap: anywhere; }
+#luneq-web .wc-aviso:empty { display: none; }
+#luneq-web .wc-aviso--ok { background: #e3f6e8; color: #17613a; }
+#luneq-web .wc-aviso--error { background: #fde8ea; color: #9d1c2e; }
+#luneq-web .wc-aviso--espera { background: #fff4d6; color: #6b4e00; }
+
+#luneq-web .wc-cabeza { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+#luneq-web .wc-cabeza h3 { margin: 0; }
+#luneq-web .wc-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 14px; }
+#luneq-web .wc-direccion { display: flex; align-items: center; gap: 4px; min-width: 0; }
+#luneq-web .wc-direccion em { font-style: normal; font-weight: 400; color: #55678a; white-space: nowrap; }
+#luneq-web .wc-cambio { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+#luneq-web .wc-cambio input { flex: 1 1 260px; width: auto; }
+#luneq-web .wc-colores { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; font-size: 13px; }
+#luneq-web .wc-colores label { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0; }
+#luneq-web .wc-colores input { width: 46px; height: 34px; padding: 0; border: 1px solid #bcd0ea; border-radius: 8px; background: none; cursor: pointer; }
+#luneq-web .wc-barra-vista { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin: 16px 0 10px; }
+#luneq-web .wc-barra-vista p { margin: 0; font-size: 13px; color: #55678a; }
+#luneq-web .wc-seccion { margin-bottom: 12px; padding: 14px; background: #fff8ec; border: 1px solid #ffd28a; border-radius: 12px; }
+#luneq-web .wc-item { margin: 0 0 10px; padding: 10px 12px; border: 1px solid #ecd7b0; border-radius: 10px; min-width: 0; }
+#luneq-web .wc-item legend { padding: 0 6px; font-size: 12px; font-weight: 700; color: #55678a; }
+#luneq-web .wc-marco { max-height: 75vh; overflow: auto; border: 1px solid #bcd0ea; border-radius: 14px; background: #fff; }
+#luneq-web .wc-marco--telefono { width: 100%; max-width: 392px; margin: 0 auto; border: 8px solid #12203a; border-radius: 30px; }
+
+@media (max-width: 640px) {
+  #luneq-web .wc-origen { grid-template-columns: 1fr; }
+  #luneq-web .wc-caja { padding: 14px; }
+}
