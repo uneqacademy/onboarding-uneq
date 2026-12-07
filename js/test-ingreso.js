@@ -8,7 +8,7 @@
 import { app } from './firebase-config.js';
 import { getDatabase, ref, set, onValue, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 
-const INVITACION = 'https://www.somosuneq.com/sesionesenvivo';
+const INVITACION = 'https://www.uneqacademy.com/sesionesenvivo';
 const GUARDADO = 'uneq-test-ingreso';
 const ESPERA_MAXIMA_MS = 150000;
 
