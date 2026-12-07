@@ -12,7 +12,7 @@ import { ref as refArchivo, uploadBytes, getDownloadURL } from "https://www.gsta
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-functions.js";
 import { escaparHtml } from './util-html.js';
 import { ESTRATEGIAS_WEB } from './web-paginas.js';
-import { pintarPagina, tieneFormulario, leerVideo, colorValido, TIPOS_SECCION, TEMA_BASE, FUENTES_CSS } from '../web-publica/render.js';
+import { pintarPagina, tieneFormulario, leerVideo, colorValido, TIPOS_SECCION, TEMA_BASE, ESTILOS, FUENTES_CSS } from '../web-publica/render.js';
 
 const esc = escaparHtml;
 const SITIO = 'https://web.somosuneq.com';
@@ -28,13 +28,13 @@ const CAMPOS = {
   agenda: ['titulo', 'texto'], clases: ['titulo', 'texto'], precio: ['titulo', 'precio', 'texto', 'boton', 'enlace'],
   preguntas: ['titulo'], llamado: ['titulo', 'texto', 'boton', 'enlace'], pie: ['texto']
 };
-const CAMPOS_ITEM = { lista: ['titulo', 'texto'], agenda: ['cuando', 'titulo', 'texto'], clases: ['cuando', 'titulo', 'video', 'texto'], precio: ['titulo'], preguntas: ['titulo', 'texto'] };
+const CAMPOS_ITEM = { lista: ['icono', 'titulo', 'texto'], agenda: ['cuando', 'titulo', 'texto'], clases: ['cuando', 'titulo', 'video', 'texto'], precio: ['titulo'], preguntas: ['titulo', 'texto'] };
 const ETIQUETAS = {
   sobretitulo: 'Línea sobre el título', titulo: 'Título', texto: 'Texto', boton: 'Texto del botón', enlace: 'Enlace del botón (https://…, /otra-pagina o #formulario)',
-  imagen: 'Imagen', video: 'Video (código de VTurb o enlace de YouTube o Vimeo)', nota: 'Nota bajo el botón', estilo: 'Forma', precio: 'Precio', cuando: 'Cuándo'
+  imagen: 'Imagen', video: 'Video (código de VTurb o enlace de YouTube o Vimeo)', nota: 'Nota bajo el botón', estilo: 'Forma', precio: 'Precio', cuando: 'Cuándo', icono: 'Icono (un emoji)'
 };
 const LARGOS = ['texto', 'video'];
-const COLORES = [['fondo', 'Fondo'], ['texto', 'Texto'], ['acento', 'Botones'], ['acentoTexto', 'Texto del botón'], ['tarjeta', 'Cajas']];
+const COLORES = [['fondo', 'Fondo'], ['texto', 'Texto'], ['acento', 'Botones'], ['acento2', 'Segundo color'], ['acentoTexto', 'Texto del botón'], ['tarjeta', 'Cajas']];
 
 let raiz = null;          // contenedor de la pestaña
 let doc = null;           // lo abierto abajo: {clase:'pagina'|'plantilla', id, nombre, slug, tipo, pagina, publicada, vistaClave, origen}
@@ -76,6 +76,15 @@ async function hacer(mensaje, tarea) {
 }
 
 const puedeDescartar = () => !sucio || window.confirm('Hay cambios sin guardar abajo. ¿Descartarlos?');
+
+const opcionesEstilo = (elegido) => [...Object.entries(ESTILOS).map(([id, e]) => [id, e.nombre]), ['auto', 'Que lo decida la IA según mis instrucciones']]
+  .map(([id, n]) => `<option value="${id}"${id === elegido ? ' selected' : ''}>${esc(n)}</option>`).join('');
+
+// Si se eligió un estilo, se aplica tal cual: no queda a criterio de la IA.
+const conEstilo = (pagina, estilo) => (ESTILOS[estilo] ? { ...pagina, tema: { ...ESTILOS[estilo].tema } } : pagina);
+
+// Lo que la IA avisa que no pudo hacer.
+const conAvisos = (texto, avisos) => (avisos && avisos.length ? `${texto} Ojo, esto no se pudo hacer: ${avisos.join(' · ')}` : texto);
 
 /* ---------------- Datos ---------------- */
 
@@ -126,13 +135,14 @@ async function crearConIA() {
   const instrucciones = q('[data-ia-instrucciones]').value.trim();
   const tipo = q('[data-ia-tipo]').value;
   const nombre = q('[data-ia-nombre]').value.trim();
+  const estilo = q('[data-ia-estilo]').value;
   if (!nombre) return decir('Ponle un nombre a la página.', 'error');
   if (instrucciones.length < 15) return decir('Cuéntale a la IA qué quieres en la página (al menos una frase).', 'error');
   if (!puedeDescartar()) return;
   await hacer('La IA está armando tu página. Puede tardar hasta un minuto…', async () => {
-    const { data } = await pedirIA({ accion: 'crear', tipo, instrucciones });
-    abrirDoc(paginaNueva(data.pagina, nombre, tipo), true);
-    decir('Lista. Revísala abajo: haz clic en cualquier texto para cambiarlo.', 'ok');
+    const { data } = await pedirIA({ accion: 'crear', tipo, instrucciones, estilo });
+    abrirDoc(paginaNueva(conEstilo(data.pagina, estilo), nombre, tipo), true);
+    decir(conAvisos('Lista. Revísala abajo: haz clic en cualquier texto para cambiarlo.', data.avisos), 'ok');
   });
 }
 
@@ -142,15 +152,16 @@ async function crearPlantilla() {
   const porUrl = q('[data-pl-origen]:checked').value === 'url';
   const url = q('[data-pl-url]').value.trim();
   const instrucciones = q('[data-pl-instrucciones]').value.trim();
+  const estilo = q('[data-pl-estilo]').value;
   if (!nombre) return decir('Ponle un nombre a la plantilla.', 'error');
   if (porUrl && !/^https?:\/\/\S+\.\S+/i.test(url)) return decir('Pega la dirección completa, empezando por https://', 'error');
   if (!porUrl && instrucciones.length < 15) return decir('Describe la plantilla (al menos una frase).', 'error');
   if (!puedeDescartar()) return;
   await hacer(porUrl ? 'Leyendo esa página y armando la plantilla. Puede tardar hasta un minuto…' : 'Armando la plantilla. Puede tardar hasta un minuto…', async () => {
-    const { data } = await pedirIA(porUrl ? { accion: 'url', url, tipo, instrucciones } : { accion: 'crear', tipo, instrucciones, plantilla: true });
-    abrirDoc({ clase: 'plantilla', id: push(ref(db, 'webStudio/plantillas')).key, nombre, tipo, pagina: data.pagina, origen: porUrl ? url.slice(0, 300) : '' }, true);
+    const { data } = await pedirIA(porUrl ? { accion: 'url', url, tipo, instrucciones, estilo } : { accion: 'crear', tipo, instrucciones, estilo, plantilla: true });
+    abrirDoc({ clase: 'plantilla', id: push(ref(db, 'webStudio/plantillas')).key, nombre, tipo, pagina: conEstilo(data.pagina, estilo), origen: porUrl ? url.slice(0, 300) : '' }, true);
     await guardar();   // queda guardada para el próximo uso
-    decir('Plantilla guardada. Revísala abajo; si cambias algo, pulsa «Guardar plantilla».', 'ok');
+    decir(conAvisos('Plantilla guardada. Revísala abajo; si cambias algo, pulsa «Guardar plantilla».', data.avisos), 'ok');
   });
 }
 
@@ -176,7 +187,7 @@ async function pedirCambio() {
     sucio = true;
     seccionAbierta = null;
     pintarEditor();
-    decir('Cambio hecho. Si no te gusta, pulsa «Deshacer».', 'ok');
+    decir(conAvisos('Cambio hecho. Si no te gusta, pulsa «Deshacer».', data.avisos), 'ok');
     const b = q('[data-act="deshacer"]');
     b.classList.remove('hidden');
     b.onclick = () => { doc.pagina = anterior; pintarEditor(); decir('Volvimos a la versión anterior.', 'ok'); };
@@ -332,6 +343,7 @@ function pintarBase() {
       <div data-panel="ia">
         <label class="wc-campo"><span>Nombre de la página</span><input type="text" maxlength="80" data-ia-nombre placeholder="Ej.: Masterclass de enero"></label>
         <label class="wc-campo"><span>Tipo de página (aplica sus Skills de Configuración)</span><select data-ia-tipo>${opcionesTipo('')}</select></label>
+        <label class="wc-campo"><span>Estilo visual</span><select data-ia-estilo>${opcionesEstilo('laboratorio')}</select></label>
         <label class="wc-campo"><span>Instrucciones</span><textarea rows="5" maxlength="4000" data-ia-instrucciones placeholder="Qué ofreces, a quién, fecha y hora, qué quieres que haga la persona, estilo y colores…"></textarea></label>
         <button type="button" class="btn btn--primary" data-act="crear-ia">Crear página</button>
       </div>
@@ -347,6 +359,7 @@ function pintarBase() {
           </div>
           <label class="wc-campo hidden" data-campo-url><span>URL de la página</span><input type="url" maxlength="500" data-pl-url placeholder="https://…">
             <small>Se toma su estructura y estilo. Los textos, imágenes, logos y marca no se copian.</small></label>
+          <label class="wc-campo"><span>Estilo visual</span><select data-pl-estilo>${opcionesEstilo('laboratorio').replace('según mis instrucciones', 'o la página de la URL')}</select></label>
           <label class="wc-campo"><span>Instrucciones</span><textarea rows="4" maxlength="4000" data-pl-instrucciones></textarea></label>
           <button type="button" class="btn btn--primary" data-act="crear-plantilla">Crear plantilla</button>
         </details>
@@ -394,6 +407,8 @@ function htmlAjustesPagina() {
     <details class="wc-nueva" data-ajustes-pagina>
       <summary>🎨 Ajustes de la página${conForm ? ' y registros' : ''}</summary>
       <label class="wc-campo"><span>Título de la pestaña del navegador</span><input type="text" maxlength="90" data-pagina-titulo value="${esc(p.titulo || '')}"></label>
+      <label class="wc-campo"><span>Estilo visual</span><select data-estilo>${Object.entries(ESTILOS).map(([id, e]) => `<option value="${id}"${(tema.estilo === id || (id === 'claro' && tema.estilo === 'plano')) ? ' selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></label>
+      <label class="wc-casilla"><input type="checkbox" data-logo${tema.logo ? ' checked' : ''}> Mostrar el logo de UNEQ arriba</label>
       <div class="wc-colores">${COLORES.map(([c, n]) => `<label>${n}<input type="color" data-color="${c}" value="${colorValido(tema[c]) ? tema[c] : TEMA_BASE[c]}"></label>`).join('')}</div>
       <label class="wc-campo"><span>Tipo de letra</span><select data-fuente>${[['moderna', 'Moderna'], ['elegante', 'Elegante'], ['fuerte', 'Fuerte']].map(([v, n]) => `<option value="${v}"${tema.fuente === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
       ${conForm ? `
@@ -607,7 +622,11 @@ const ACCIONES = {
 
 function alCambiar(ev) {
   const e = ev.target;
-  if (e.matches('[data-pl-origen]')) { q('[data-campo-url]').classList.toggle('hidden', e.value !== 'url'); return; }
+  if (e.matches('[data-pl-origen]')) {
+    q('[data-campo-url]').classList.toggle('hidden', e.value !== 'url');
+    q('[data-pl-estilo]').value = e.value === 'url' ? 'auto' : 'laboratorio';   // desde una URL se sigue su estilo
+    return;
+  }
   if (!doc) return;
   if (e.dataset.subir !== undefined) {
     if (ev.type !== 'change') return;
@@ -618,6 +637,14 @@ function alCambiar(ev) {
   if (e.dataset.doc) doc[e.dataset.doc] = e.dataset.doc === 'slug' && ev.type === 'change' ? (e.value = aDireccion(e.value)) : e.value;
   else if (e.dataset.paginaTitulo !== undefined) doc.pagina.titulo = e.value;
   else if (e.dataset.color) { doc.pagina.tema = { ...TEMA_BASE, ...(doc.pagina.tema || {}), [e.dataset.color]: e.value }; pintarVista(); }
+  else if (e.matches('[data-estilo]')) {
+    if (ev.type !== 'change') return;
+    doc.pagina = conEstilo(doc.pagina, e.value);
+    sucio = true;
+    pintarEditor();
+    q('[data-ajustes-pagina]').open = true;
+    return;
+  } else if (e.matches('[data-logo]')) { doc.pagina.tema = { ...TEMA_BASE, ...(doc.pagina.tema || {}), logo: e.checked }; pintarVista(); }
   else if (e.matches('[data-fuente]')) { doc.pagina.tema = { ...TEMA_BASE, ...(doc.pagina.tema || {}), fuente: e.value }; pintarVista(); }
   else if (e.dataset.form) doc.pagina.formulario = { ...(doc.pagina.formulario || {}), [e.dataset.form]: e.value.trim() };
   else if (e.dataset.campo) {

@@ -11,7 +11,15 @@ export const TIPOS_SECCION = {
   clases: 'Clases', precio: 'Precio', preguntas: 'Preguntas frecuentes', llamado: 'Llamado a la acción', pie: 'Pie de página'
 };
 
-export const TEMA_BASE = { fondo: '#ffffff', texto: '#12203a', acento: '#184696', acentoTexto: '#ffffff', tarjeta: '#f2f6fc', fuente: 'moderna' };
+export const TEMA_BASE = { estilo: 'plano', fondo: '#ffffff', texto: '#12203a', acento: '#184696', acento2: '#009fe3', acentoTexto: '#ffffff', tarjeta: '#f2f6fc', fuente: 'moderna', logo: false };
+
+// Estilos listos. «laboratorio» replica la estética del Laboratorio de UNEQ (oscuro, brillos, rejilla, paneles).
+export const ESTILOS = {
+  laboratorio: { nombre: 'Laboratorio UNEQ (oscuro, con brillos)', tema: { estilo: 'laboratorio', fondo: '#050a1c', texto: '#e8eeff', acento: '#2f76ff', acento2: '#b52ad0', acentoTexto: '#ffffff', tarjeta: '#101b40', fuente: 'moderna', logo: true } },
+  degradado: { nombre: 'Degradados de color UNEQ', tema: { estilo: 'degradado', fondo: '#f6f9ff', texto: '#0f2145', acento: '#184696', acento2: '#009fe3', acentoTexto: '#ffffff', tarjeta: '#ffffff', fuente: 'moderna', logo: true } },
+  claro: { nombre: 'Limpio y claro', tema: { ...TEMA_BASE } }
+};
+export const LOGO = 'https://app.somosuneq.com/assets/logos/isotipo-uneq.png';
 
 const FUENTES = {
   moderna: { titulo: "'Sora', system-ui, sans-serif", texto: "'Inter', system-ui, sans-serif" },
@@ -64,7 +72,7 @@ export function estilos(tema) {
   const color = (c) => (colorValido(t[c]) ? t[c] : TEMA_BASE[c]);
   const f = FUENTES[t.fuente] || FUENTES.moderna;
   return `
-.wp { --fondo:${color('fondo')}; --texto:${color('texto')}; --acento:${color('acento')}; --acento-texto:${color('acentoTexto')}; --tarjeta:${color('tarjeta')};
+.wp { --acento2:${color('acento2')}; --fondo:${color('fondo')}; --texto:${color('texto')}; --acento:${color('acento')}; --acento-texto:${color('acentoTexto')}; --tarjeta:${color('tarjeta')};
   container-type:inline-size; min-height:100%; background:var(--fondo); color:var(--texto); font-family:${f.texto}; font-size:17px; line-height:1.6; text-align:center; overflow-wrap:break-word; }
 .wp *, .wp *::before, .wp *::after { box-sizing:border-box; }
 .wp h1, .wp h2, .wp h3 { font-family:${f.titulo}; line-height:1.18; margin:0; text-wrap:balance; }
@@ -107,6 +115,55 @@ export function estilos(tema) {
 .wp-nota { font-size:13px; opacity:.75; }
 .wp-error { color:#c0273a; font-weight:700; font-size:14px; }
 .wp-pie { padding:28px 20px; font-size:13px; opacity:.75; }
+.wp-logo { width:84px; height:84px; object-fit:contain; }
+.wp-icono { font-size:30px; line-height:1; }
+
+/* ---------- Degradados ---------- */
+.wp--degradado, .wp--laboratorio { position:relative; isolation:isolate; overflow:hidden; }
+.wp--degradado { background:
+  radial-gradient(620px 380px at 0% 0%, color-mix(in srgb, var(--acento2) 28%, transparent), transparent 70%),
+  radial-gradient(560px 420px at 100% 22%, color-mix(in srgb, var(--acento) 24%, transparent), transparent 70%),
+  radial-gradient(700px 460px at 40% 100%, color-mix(in srgb, var(--acento2) 18%, transparent), transparent 70%), var(--fondo); }
+.wp--degradado .wp-sec--suave { background:color-mix(in srgb, var(--tarjeta) 55%, transparent); }
+.wp--degradado .wp-sec--acento { background:linear-gradient(135deg, var(--acento), var(--acento2)); }
+.wp--degradado .wp-boton { background:linear-gradient(135deg, var(--acento), var(--acento2)); box-shadow:0 12px 30px color-mix(in srgb, var(--acento) 38%, transparent); }
+.wp--degradado .wp-sec--acento .wp-boton { background:var(--acento-texto); color:var(--acento); }
+.wp--degradado :is(.wp-tarjeta, form, details) { box-shadow:0 14px 34px rgba(15,33,69,.12); }
+.wp--degradado .wp-tarjeta { border-top:4px solid var(--acento2); }
+
+/* ---------- Laboratorio UNEQ ---------- */
+.wp--laboratorio { --luz:#22d3ee; --rosa:#ff4fa3; --borde:rgba(120,160,255,.24); background:
+  radial-gradient(700px 420px at 8% 0%, color-mix(in srgb, var(--acento) 34%, transparent), transparent 70%),
+  radial-gradient(640px 420px at 100% 12%, color-mix(in srgb, var(--acento2) 30%, transparent), transparent 70%),
+  radial-gradient(760px 460px at 50% 100%, rgba(255,79,163,.16), transparent 70%), var(--fondo); }
+.wp--laboratorio::before { content:''; position:absolute; inset:0; z-index:-1; pointer-events:none;
+  background-image:linear-gradient(rgba(120,160,255,.09) 1px, transparent 1px), linear-gradient(90deg, rgba(120,160,255,.09) 1px, transparent 1px);
+  background-size:36px 36px; -webkit-mask-image:linear-gradient(180deg, #000, rgba(0,0,0,.25) 70%, transparent); mask-image:linear-gradient(180deg, #000, rgba(0,0,0,.25) 70%, transparent); }
+.wp--laboratorio h1, .wp--laboratorio h2, .wp--laboratorio h3 { color:#fff; }
+.wp--laboratorio h1 { text-shadow:0 0 28px color-mix(in srgb, var(--acento) 80%, transparent); }
+.wp--laboratorio h2::after { content:''; display:block; width:72px; height:3px; margin:14px auto 0; border-radius:3px; background:linear-gradient(90deg, var(--luz), var(--acento2), var(--rosa)); box-shadow:0 0 14px var(--luz); }
+.wp--laboratorio .wp-sec--suave { background:rgba(13,22,52,.55); border-top:1px solid var(--borde); border-bottom:1px solid var(--borde); }
+.wp--laboratorio .wp-sec--acento { background:linear-gradient(135deg, #071a4d, color-mix(in srgb, var(--acento) 62%, #071a4d) 55%, color-mix(in srgb, var(--acento2) 60%, #1a0530)); color:#fff; }
+.wp--laboratorio .wp-portada { padding-top:28px; padding-bottom:28px; background:none; border:0; }
+.wp--laboratorio .wp-portada > .wp-caja { position:relative; overflow:hidden; max-width:940px; padding:48px 26px; border-radius:26px; border:1px solid rgba(160,190,255,.35);
+  background:radial-gradient(480px 240px at 100% 0%, rgba(34,211,238,.28), transparent 70%), radial-gradient(440px 260px at 0% 110%, rgba(255,79,163,.26), transparent 70%),
+    linear-gradient(135deg, #071a4d 0%, color-mix(in srgb, var(--acento) 55%, #071a4d) 55%, color-mix(in srgb, var(--acento2) 55%, #14032b) 100%);
+  box-shadow:0 0 50px color-mix(in srgb, var(--acento) 42%, transparent), inset 0 1px 0 rgba(255,255,255,.14); }
+.wp--laboratorio .wp-portada > .wp-caja::before { content:''; position:absolute; left:0; right:0; top:0; height:3px; background:linear-gradient(90deg, transparent, var(--luz), var(--acento2), var(--rosa), transparent); background-size:200% 100%; animation:wp-barrido 5s linear infinite; }
+.wp--laboratorio .wp-portada > .wp-caja::after { content:''; position:absolute; right:-70px; top:-70px; width:200px; height:200px; border-radius:50%; border:1px solid rgba(34,211,238,.35);
+  box-shadow:0 0 0 28px rgba(34,211,238,.05), 0 0 0 58px rgba(181,42,208,.05), 0 0 50px rgba(34,211,238,.35); pointer-events:none; }
+.wp--laboratorio .wp-sobre { padding:6px 16px; border-radius:999px; border:1px solid rgba(34,211,238,.55); color:var(--luz); background:rgba(5,10,28,.45); box-shadow:0 0 18px rgba(34,211,238,.3); opacity:1; }
+.wp--laboratorio .wp-logo { filter:drop-shadow(0 0 18px rgba(34,211,238,.55)); }
+.wp--laboratorio .wp-boton { background:linear-gradient(135deg, var(--acento), var(--acento2)); border:1px solid rgba(255,255,255,.28); box-shadow:0 0 28px color-mix(in srgb, var(--acento) 65%, transparent); }
+.wp--laboratorio :is(.wp-tarjeta, form, details), .wp--laboratorio .wp-sec--suave :is(.wp-tarjeta, form, details) { background:color-mix(in srgb, var(--tarjeta) 82%, transparent); color:var(--texto); border:1px solid var(--borde); box-shadow:0 14px 34px rgba(2,6,20,.5), inset 0 1px 0 rgba(255,255,255,.06); }
+.wp--laboratorio .wp-tarjeta { position:relative; overflow:hidden; }
+.wp--laboratorio .wp-tarjeta::before { content:''; position:absolute; left:0; right:0; top:0; height:3px; background:linear-gradient(90deg, var(--luz), var(--acento2), var(--rosa)); }
+.wp--laboratorio .wp-marca { background:linear-gradient(135deg, var(--luz), var(--acento2)); color:#fff; box-shadow:0 0 14px rgba(34,211,238,.55); }
+.wp--laboratorio .wp-cuando { color:var(--luz); }
+.wp--laboratorio .wp-precio { color:var(--luz); text-shadow:0 0 26px rgba(34,211,238,.6); }
+.wp--laboratorio .wp-video :is(iframe, .wp-hueco) { border:1px solid rgba(34,211,238,.4); box-shadow:0 0 40px color-mix(in srgb, var(--acento) 45%, transparent); }
+@keyframes wp-barrido { to { background-position:-200% 0; } }
+@media (prefers-reduced-motion: reduce) { .wp--laboratorio .wp-portada > .wp-caja::before { animation:none; } }
 `;
 }
 
@@ -122,7 +179,8 @@ function crear(etiqueta, clase, texto) {
    `opciones.enviar(datos)`: qué hacer con el formulario de registro. */
 export function pintarPagina(destino, pagina, opciones = {}) {
   const { editar = false } = opciones;
-  const raiz = crear('div', 'wp');
+  const estilo = ((pagina && pagina.tema) || {}).estilo;
+  const raiz = crear('div', estilo === 'laboratorio' || estilo === 'degradado' ? `wp wp--${estilo}` : 'wp');
 
   // Un texto de la página. Sin texto no se dibuja.
   const t = (padre, etiqueta, clase, valor, ruta) => {
@@ -189,6 +247,13 @@ export function pintarPagina(destino, pagina, opciones = {}) {
     sec.appendChild(caja);
 
     if (s.tipo === 'portada') {
+      sec.classList.add('wp-portada');
+      if (((pagina && pagina.tema) || {}).logo) {
+        const logo = crear('img', 'wp-logo');
+        logo.src = LOGO;
+        logo.alt = 'UNEQ';
+        caja.appendChild(logo);
+      }
       t(caja, 'p', 'wp-sobre', s.sobretitulo, `${ruta}.sobretitulo`);
       t(caja, 'h1', '', s.titulo, `${ruta}.titulo`);
       t(caja, 'p', 'wp-bajada', s.texto, `${ruta}.texto`);
@@ -210,6 +275,7 @@ export function pintarPagina(destino, pagina, opciones = {}) {
       const g = crear('div', 'wp-grilla');
       items.forEach((x, j) => {
         const c = crear('div', 'wp-tarjeta');
+        t(c, 'span', 'wp-icono', x.icono, `${item(j)}.icono`);
         t(c, 'h3', '', x.titulo, `${item(j)}.titulo`);
         t(c, 'p', '', x.texto, `${item(j)}.texto`);
         g.appendChild(c);
