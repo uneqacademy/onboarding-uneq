@@ -52,9 +52,9 @@ export function crearFiltro(h, estados, alAplicar) {
   }
 
   // Parte de adentro del panel (se vuelve a pintar al agregar, quitar o cambiar un campo).
-  function htmlPanel(extra) {
+  function htmlPanel(extra, sinNada = 'Sin condiciones: se ven todos los contactos.') {
     const lista = filtros();
-    return `${conds.length ? conds.map((c, i) => htmlCond(c, i, lista)).join('') : '<p class="em-ayuda">Sin condiciones: se ven todos los contactos.</p>'}
+    return `${conds.length ? conds.map((c, i) => htmlCond(c, i, lista)).join('') : `<p class="em-ayuda">${sinNada}</p>`}
       <div class="em-acciones">${h.boton('filtro-agregar', '+ Agregar condición')}${conds.length ? h.boton('filtro-limpiar', 'Quitar todas') : ''}</div>${extra || ''}`;
   }
 

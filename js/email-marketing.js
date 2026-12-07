@@ -2,7 +2,7 @@
    email-marketing.js — «Email Marketing» de la sub app Laboratorio UNEQ (solo UNEQ, no alumnos)
    ============================================================
    Menú de la sección (una fila bajo el encabezado): Dashboard, Campañas (con «Crea con IA»), Contactos (Todos, Listas y
-   Segmentos), Automatizaciones (Formularios; los correos automáticos están en pausa) y Ajustes.
+   Segmentos), Automatizaciones (Correos automáticos: email-automatizaciones.js; y Formularios) y Ajustes.
    Dashboard: email-dashboard.js. Contactos, listas, segmentos y campañas: email-tablas.js (filtros: email-filtro-ui.js y
    email-segmentos.js; cifras: email-estadisticas.js). Campos, ficha del contacto y formularios: email-formularios.js.
    Datos en emailMarketing/ (reglas: Director/a y Director Estratégico). La IA y el envío por Amazon SES
@@ -20,9 +20,10 @@ import { conBase } from './email-contactos.js';
 import { crearTablas, ESTADOS_CONTACTO } from './email-tablas.js';
 import { crearFormularios } from './email-formularios.js';
 import { crearDashboard } from './email-dashboard.js';
+import { crearAutomaticos } from './email-automatizaciones.js';
 
 const esc = escaparHtml;
-const ESTADOS = { borrador: 'Borrador', programado: 'Programado', enviando: 'Enviando', enviado: 'Enviado', cancelado: 'Detenido', error: 'Con error' };
+const ESTADOS = { borrador: 'Borrador', programado: 'Programado', enviando: 'Enviando', enviado: 'Enviado', cancelado: 'Detenido', error: 'Con error', automatico: 'Automático' };
 const CAMPOS = ['listaId', 'asunto', 'vistaPrevia', 'titulo', 'cuerpo', 'botonTexto', 'botonUrl'];
 const DEL_FORMULARIO = ['listaId', 'asunto', 'vistaPrevia'];   // lo demás sale de los bloques
 const icono = (trazos) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${trazos}</svg>`;
@@ -35,7 +36,7 @@ const PESTANAS = {
   ajustes: ['Ajustes', 'Ajustes', icono('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>')]
 };
 // Lo que muestra cada sección al abrirla, y los nombres antiguos de pantallas que otras partes todavía usan.
-const SUB_INICIAL = { contactos: 'todos', campanas: 'lista', automatizaciones: 'formularios' };
+const SUB_INICIAL = { contactos: 'todos', campanas: 'lista', automatizaciones: 'automaticos' };
 const LEGADO = { listas: ['contactos', 'listas'], formularios: ['automatizaciones', 'formularios'], crear: ['campanas', 'crear'] };
 
 let caja = null;
@@ -86,6 +87,7 @@ export function conectarEmail(cont) {
   formularios.reiniciar();
   tablas.reiniciar();
   dashboard.reiniciar();
+  automaticos.reiniciar();
   tablas.verCampanas('enviadas');
   const raiz = cont.querySelector('#em-raiz');
   caja = raiz;
@@ -94,7 +96,7 @@ export function conectarEmail(cont) {
   raiz.addEventListener('click', alHacerClic);
   raiz.addEventListener('input', alEscribir);
   raiz.addEventListener('change', alCambiar);
-  const pendientes = new Set(['config', 'listas', 'contactos', 'correos', 'campos', 'segmentos', 'formularios', 'formulariosVistos', 'formulariosEstado', 'pendientes', 'metricas', 'estadoSeguimiento']);
+  const pendientes = new Set(['config', 'listas', 'contactos', 'correos', 'campos', 'segmentos', 'formularios', 'formulariosVistos', 'formulariosEstado', 'pendientes', 'metricas', 'estadoSeguimiento', 'automatizaciones', 'autoEstado']);
   [...pendientes].forEach((nodo) => {
     escuchas.push(onValue(ref(db, `emailMarketing/${nodo}`), (s) => {
       if (!raiz.isConnected) return;
@@ -135,7 +137,7 @@ function pintar() {
   else if (vista === 'campanas' && editando) { prepararEditor(); cuerpo.innerHTML = htmlEditor(); }
   else if (vista === 'campanas' && sub === 'crear') { cuerpo.innerHTML = `${menuCampanas()}${htmlCrear()}`; cargarEstrategias(); }
   else if (vista === 'campanas') cuerpo.innerHTML = `${menuCampanas()}${tablas.htmlCampanas()}`;
-  else if (vista === 'automatizaciones') cuerpo.innerHTML = htmlAutomatizaciones();
+  else if (vista === 'automatizaciones') { cuerpo.innerHTML = htmlAutomatizaciones(); automaticos.alPintar(); }
   else cuerpo.innerHTML = htmlAjustes();
   sucio = false;
   if (vista === 'campanas' && editando) { pintarEstado(); pintarVistaPrevia(); }
@@ -154,6 +156,7 @@ function irA(nueva, id = null, subNueva = null) {
   formularios.reiniciar();
   tablas.reiniciar();
   dashboard.reiniciar();
+  automaticos.reiniciar();
   vista = nueva;
   sub = subNueva || SUB_INICIAL[nueva] || '';
   editando = id;
@@ -169,6 +172,7 @@ const chip = (estado) => `<span class="em-chip em-chip--${esc(estado)}">${ESTADO
 
 function detalleDe(c) {
   const r = c.resultado;
+  if (c.estado === 'automatico') return `Se envía solo: ${(datos.automatizaciones || {})[c.automatizacionId]?.activo ? 'su automatización está activa' : 'su automatización está pausada'}.`;
   if (c.estado === 'programado') return `Sale el ${fechaLarga(c.programadoEn)}`;
   if (c.estado === 'enviado') return `${fechaLarga(c.enviadoEn)} · ${r ? `${r.enviados} de ${r.total} enviados${r.fallidos ? `, ${r.fallidos} fallidos` : ''}` : ''}`;
   if (c.estado === 'enviando') return r ? `${r.enviados} de ${r.total} enviados` : 'Preparando el envío…';
@@ -187,25 +191,26 @@ function prepararEditor() {
 function htmlEditor() {
   const c = datos.correos[editando];
   const fijo = enviadoYa(c);
+  const auto = c.estado === 'automatico';
   const x = fijo ? 'disabled' : '';
   const pestana = (ver, nombre) => `<button type="button" class="${verPrevia === ver ? 'is-active' : ''}" data-act="ver-previa" data-id="${ver ? 1 : ''}">${nombre}</button>`;
-  return `<div class="em-acciones">${boton('volver', '← Todos los correos')}</div>
+  return `<div class="em-acciones">${auto ? boton('volver-auto', '← Volver a la automatización', 'btn--ghost', `data-id="${esc(c.automatizacionId || '')}"`) : boton('volver', '← Todos los correos')}</div>
     <div id="em-estado"></div>
     <div class="em-sub em-solo-movil">${pestana(false, 'Editar')}${pestana(true, 'Vista previa')}</div>
     <div class="em-editor${verPrevia ? ' ver-previa' : ''}">
       <div class="em-edicion">
         ${panel('Datos del correo', `
-          ${campo('Lista de contactos', `<select id="em-listaId" ${x}>${opcionesListas(c.listaId, 'Elige una lista…')}</select>`)}
+          ${auto ? '' : campo('Lista de contactos', `<select id="em-listaId" ${x}>${opcionesListas(c.listaId, 'Elige una lista…')}</select>`)}
           ${campo('Asunto', entrada('em-asunto', c.asunto, `maxlength="200" ${x}`))}
           ${campo('Texto de vista previa', entrada('em-vistaPrevia', c.vistaPrevia, `maxlength="200" ${x}`), 'Se lee junto al asunto en la bandeja de entrada.')}`)}
         ${fijo ? '' : panel('Contenido', editor.html())}
         ${fijo ? '' : '<div id="em-revision"></div>'}
-        <div class="em-acciones">${fijo ? '' : boton('guardar', 'Guardar', 'btn--primary')}${boton('duplicar', 'Duplicar')}${c.estado === 'enviando' ? '' : boton('eliminar', 'Eliminar', 'btn--danger')}</div>
-        ${fijo ? '' : panel('Enviar', `
+        <div class="em-acciones">${fijo ? '' : boton('guardar', 'Guardar', 'btn--primary')}${auto ? '' : boton('duplicar', 'Duplicar')}${auto || c.estado === 'enviando' ? '' : boton('eliminar', 'Eliminar', 'btn--danger')}</div>
+        ${fijo ? '' : panel(auto ? 'Probar' : 'Enviar', `
           ${campo('Prueba a este correo', `<input id="em-prueba" type="email" value="${esc(auth.currentUser?.email || '')}">`)}
           <div class="em-acciones">${boton('prueba', 'Enviar prueba')}</div>
-          ${campo('Programar para', `<input id="em-cuando" type="datetime-local" value="${paraSelector(c.programadoEn || (c.sugeridoEn > Date.now() ? c.sugeridoEn : 0))}">`, 'Hora de este computador.')}
-          <div class="em-acciones">${boton('programar', 'Programar', 'btn--primary')}${c.estado === 'programado' ? boton('desprogramar', 'Quitar programación') : ''}${boton('ahora', 'Enviar ahora', 'btn--accent')}</div>`)}
+          ${auto ? '' : `${campo('Programar para', `<input id="em-cuando" type="datetime-local" value="${paraSelector(c.programadoEn || (c.sugeridoEn > Date.now() ? c.sugeridoEn : 0))}">`, 'Hora de este computador.')}
+          <div class="em-acciones">${boton('programar', 'Programar', 'btn--primary')}${c.estado === 'programado' ? boton('desprogramar', 'Quitar programación') : ''}${boton('ahora', 'Enviar ahora', 'btn--accent')}</div>`}`)}
       </div>
       <div class="em-previa">${panel('Vista previa', `
         <div class="em-bandeja" id="em-bandeja"></div>
@@ -307,6 +312,7 @@ const respuestaPedido = (r) => decir(r.mensaje || '', r.estado === 'error' ? 'er
 const ACCIONES = {
   'abrir': (b) => irA('campanas', b.dataset.id),
   'volver': () => irA('campanas'),
+  'volver-auto'(b) { if (irA('automatizaciones', null, 'automaticos')) automaticos.abrir(b.dataset.id); },
   async 'nuevo'() {
     const nuevo = push(ref(db, 'emailMarketing/correos'));
     await set(nuevo, { asunto: '', cuerpo: 'Hola {nombre},\n\n', estado: 'borrador', creadoEn: Date.now() });
@@ -395,7 +401,7 @@ const ACCIONES = {
 
 const comunes = {
   esc, campo, entrada, area, boton, panel, opcionesListas, nombreLista, lista, valor, decir, pintar, irA, sePuedeSalir, pedir, respuestaPedido, $,
-  claveCorreo, correoValido, chip, detalleDe,
+  claveCorreo, correoValido, chip, detalleDe, faltaPara,
   sub: () => sub,
   vista: () => vista,
   ensuciar: () => { sucio = true; },
@@ -408,7 +414,9 @@ const formularios = crearFormularios(comunes);
 const tablas = crearTablas(comunes);
 const dashboard = crearDashboard(comunes);
 const editor = crearEditor(comunes, () => pintarVistaPrevia());
-const accionDe = (nombre) => ACCIONES[nombre] || formularios.acciones[nombre] || tablas.acciones[nombre] || dashboard.acciones[nombre] || editor.acciones[nombre];
+const automaticos = crearAutomaticos(comunes);
+// En Automatizaciones, los filtros son los de la automatización (no los de Contactos).
+const accionDe = (nombre) => (vista === 'automatizaciones' && automaticos.acciones[nombre]) || ACCIONES[nombre] || formularios.acciones[nombre] || tablas.acciones[nombre] || dashboard.acciones[nombre] || editor.acciones[nombre];
 
 async function alHacerClic(e) {
   const tab = e.target.closest('[data-tab]');
@@ -428,6 +436,7 @@ async function alHacerClic(e) {
 
 function alEscribir(e) {
   if (editor.alEscribir(e.target) || e.target.dataset.subir) return;
+  if (vista === 'automatizaciones' && automaticos.alEscribir(e.target)) return;
   if (tablas.alEscribir(e.target)) return;
   if (e.target.id === 'em-prueba' || e.target.id === 'em-cuando' || e.target.readOnly) return;
   sucio = true;
@@ -436,6 +445,7 @@ function alEscribir(e) {
 
 async function alCambiar(e) {
   if (editor.alCambiar(e.target)) return;
+  if (vista === 'automatizaciones' && automaticos.alCambiar(e.target)) return;
   if (tablas.alCambiar(e.target)) return;
   if (e.target.id === 'em-archivo' && e.target.files[0]) { $('#em-csv').value = await e.target.files[0].text(); sucio = true; }
 }
@@ -494,12 +504,12 @@ async function generar(b) {
 
 /* ---------------- Automatizaciones ---------------- */
 
-const SUBS_AUTO = [['formularios', 'Formularios'], ['automaticos', 'Correos automáticos']];
+const SUBS_AUTO = [['automaticos', 'Correos automáticos'], ['formularios', 'Formularios']];
 
 function htmlAutomatizaciones() {
   const menu = `<div class="em-sub">${SUBS_AUTO.map(([k, n]) => `<button type="button" class="${k === sub ? 'is-active' : ''}" data-act="sub" data-id="${k}">${n}</button>`).join('')}</div>`;
   if (sub === 'formularios') return `${menu}${formularios.html()}`;
-  return `${menu}${panel('Correos automáticos', '<p class="em-vacio">Próximamente. Aquí vas a crear los correos que salen solos cuando alguien se registra y, más adelante, flujos con condiciones.</p>')}`;
+  return `${menu}${automaticos.html()}`;
 }
 
 // Submenú de Campañas: sus campañas y el asistente de IA.
