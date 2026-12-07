@@ -19,6 +19,20 @@ export const OPERADORES = {
 const SIN_VALOR = new Set(['vacio', 'no_vacio']);
 export const sinValor = (op) => SIN_VALOR.has(op);
 
+// Cuándo entró a una lista (null = no está o no se sabe). Los antiguos de formulario usan la fecha de su inscripción.
+export function ingresoDe(c, listaId) {
+  if (!c.listas || !c.listas[listaId]) return null;
+  const en = (c.listasEn || {})[listaId];
+  return (en === undefined ? (c.porFormulario || {})[listaId] : en) || null;
+}
+// Si volvió a inscribirse en la misma lista, cuándo fue la última vez.
+export function ultimaInscripcion(c, listaId) {
+  const ultima = (c.porFormulario || {})[listaId];
+  if (!ultima || !c.listas || !c.listas[listaId]) return null;
+  const primera = ingresoDe(c, listaId);
+  return !primera || ultima - primera > 60000 ? ultima : null;
+}
+
 // Campos que se pueden filtrar. «campos» son los campos propios (id → {nombre, tipo, opciones}).
 export function camposFiltro(campos, estados, listas, correos) {
   const fijos = [
@@ -37,9 +51,10 @@ export function camposFiltro(campos, estados, listas, correos) {
   ];
   const propios = Object.entries(campos || {}).map(([id, c]) => {
     const tipo = c.tipo === 'numero' ? 'numero' : c.tipo === 'fecha' ? 'fecha' : c.tipo === 'opciones' ? 'opcion' : 'texto';
-    return { id: `campo:${id}`, nombre: c.nombre || id, tipo, opciones: tipo === 'opcion' ? (c.opciones || []).map((o) => [o, o]) : undefined };
+    return { id: `campo:${id}`, nombre: c.nombre || id, tipo, opciones: tipo === 'opcion' ? String(c.opciones || '').split(',').map((o) => o.trim()).filter(Boolean).map((o) => [o, o]) : undefined };
   });
-  return [...fijos, ...propios];
+  const ingresos = Object.entries(listas || {}).map(([id, l]) => ({ id: `ingreso:${id}`, nombre: `Fecha en que entró a «${l.nombre}»`, tipo: 'fecha' }));
+  return [...fijos, ...ingresos, ...propios];
 }
 
 // Operadores que ofrece cada tipo de campo.
@@ -66,6 +81,7 @@ const inicioDia = (ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); retu
 export function valorCampo(c, clave, campo, ctx = {}) {
   const dato = (id) => { const v = (c.datos || {})[id]; return v === undefined || v === '' ? null : v; };
   if (campo.startsWith('campo:')) return dato(campo.slice(6));
+  if (campo.startsWith('ingreso:')) return ingresoDe(c, campo.slice(8));
   switch (campo) {
     case 'correo': return c.correo || null;
     case 'nombre': case 'apellido': case 'telefono': return c[campo] || null;
@@ -167,4 +183,4 @@ export function limpiarCondiciones(condiciones) {
 }
 
 // Función «tipo de un campo» para coincide(), a partir de la lista de camposFiltro().
-export const tipoDeFiltros = (filtros) => { const m = Object.fromEntries(filtros.map((f) => [f.id, f.tipo])); return (id) => m[id] || 'texto'; };
+export const tipoDeFiltros = (filtros) => { const m = Object.fromEntries(filtros.map((f) => [f.id, f.tipo])); return (id) => m[id] || (String(id).startsWith('ingreso:') ? 'fecha' : 'texto'); };

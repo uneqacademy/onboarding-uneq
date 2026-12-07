@@ -12,7 +12,7 @@ import { db } from './firebase-config.js';
 import { ref, set, update, push, remove } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { fusionar, valorDe, slug } from './email-contactos.js';
 import { crearFiltro } from './email-filtro-ui.js';
-import { describir } from './email-segmentos.js';
+import { describir, ingresoDe, ultimaInscripcion } from './email-segmentos.js';
 import { serieContactos, promedios, cifrasLista } from './email-estadisticas.js';
 import { graficoBarras } from './email-graficos.js';
 
@@ -105,7 +105,13 @@ export function crearTablas(h) {
     return disponibles().filter(([id]) => ids.includes(id));
   }
 
+  const momento = (ms) => (ms ? new Date(ms).toLocaleString('es-CL', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+  // Al ver una lista se suman la fecha en que entró cada persona y, si volvió, la de su última inscripción.
+  const colsDeLista = () => (abierta && abierta.lista ? [['_ingreso', 'Entró a esta lista'], ['_ultima', 'Última inscripción']] : []);
+
   function celda(c, id) {
+    if (id === '_ingreso') return momento(ingresoDe(c, abierta.lista));
+    if (id === '_ultima') return momento(ultimaInscripcion(c, abierta.lista));
     if (id === '_listas') return Object.keys(c.listas || {}).map(h.nombreLista).filter(Boolean).join(', ');
     if (id === '_origen') return c.permiso || '';
     if (id === '_alta') return c.creadoEn ? fecha(c.creadoEn) : '';
@@ -119,7 +125,10 @@ export function crearTablas(h) {
 
   // Lo del alcance actual (todos o una lista), en orden de llegada.
   const universo = () => lista(h.datos().contactos).filter(([, c]) => !(abierta && abierta.lista) || (c.listas && c.listas[abierta.lista]))
-    .sort(([a, x], [b, y]) => (x.creadoEn || 0) - (y.creadoEn || 0) || a.localeCompare(b));
+    .sort(([a, x], [b, y]) => {
+      const cuandoLlego = (c) => (abierta && abierta.lista ? ingresoDe(c, abierta.lista) : c.creadoEn) || 0;
+      return cuandoLlego(x) - cuandoLlego(y) || a.localeCompare(b);
+    });
 
   // Los que se ven: alcance + filtros + estado + buscador.
   function visibles() {
@@ -146,7 +155,7 @@ export function crearTablas(h) {
     const { filas } = visibles();
     const paginas = Math.max(1, Math.ceil(filas.length / porPagina));
     pagina = Math.min(pagina, paginas - 1);
-    const cols = elegidas();
+    const cols = [...colsDeLista(), ...elegidas()];
     if (estado === 'todos' && !cols.some(([id]) => id === '_estado')) cols.push(['_estado', 'Estado']);
     const pag = filas.slice(pagina * porPagina, (pagina + 1) * porPagina);
     const todasMarcadas = pag.length > 0 && pag.every(([clave]) => seleccion.has(clave));
@@ -271,6 +280,7 @@ export function crearTablas(h) {
       const antes = guardados[clave];
       if (!antes) { nuevos++; cambios.push([clave, c]); return; }
       cambios.push([`${clave}/listas/${aLista}`, true]);
+      if ((c.listasEn || {})[aLista] !== undefined && c.listasEn[aLista] !== (antes.listasEn || {})[aLista]) cambios.push([`${clave}/listasEn/${aLista}`, c.listasEn[aLista]]);
       ['nombre', 'apellido', 'telefono'].forEach((k) => { if (c[k] && c[k] !== antes[k]) cambios.push([`${clave}/${k}`, c[k]]); });
       Object.keys(c.datos || {}).forEach((k) => { if (c.datos[k] !== valorDe(antes, k)) cambios.push([`${clave}/datos/${k}`, c.datos[k]]); });
       Object.keys(c.versiones || {}).forEach((k) => { if (!(antes.versiones || {})[k]) cambios.push([`${clave}/versiones/${k}`, c.versiones[k]]); });
@@ -294,7 +304,7 @@ export function crearTablas(h) {
   const csvCelda = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
   function exportar(claves) {
     const contactos = h.datos().contactos || {};
-    const cols = [['correo', 'Correo'], ['nombre', 'Nombre'], ['apellido', 'Apellido'], ['telefono', 'Teléfono'], ...campos().map(([id, c]) => [id, c.nombre]), ['_estado', 'Estado'], ['_listas', 'Listas'], ['_alta', 'Fecha de alta']];
+    const cols = [['correo', 'Correo'], ['nombre', 'Nombre'], ['apellido', 'Apellido'], ['telefono', 'Teléfono'], ...campos().map(([id, c]) => [id, c.nombre]), ['_estado', 'Estado'], ['_listas', 'Listas'], ['_alta', 'Fecha de alta'], ...colsDeLista()];
     const filas = claves.map((k) => contactos[k]).filter(Boolean).map((c) => cols.map(([id]) => csvCelda(id === 'correo' ? c.correo : celda(c, id))).join(','));
     const blob = new Blob([`﻿${cols.map(([, n]) => csvCelda(n)).join(',')}\n${filas.join('\n')}`], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
@@ -479,13 +489,19 @@ export function crearTablas(h) {
     async 'masivo-lista'() {
       const id = valor('#em-masivo-lista');
       if (!id) return decir('Elige a qué lista enviarlos.', 'error');
-      const n = await enBloque((k, c) => { c[`${k}/listas/${id}`] = true; });
+      const ahora = Date.now();
+      const contactos = h.datos().contactos || {};
+      const n = await enBloque((k, c) => {
+        if (((contactos[k] || {}).listas || {})[id]) return;   // ya estaba: conserva su fecha
+        c[`${k}/listas/${id}`] = true;
+        c[`${k}/listasEn/${id}`] = ahora;
+      });
       decir(`${personas(n)} agregado${n === 1 ? '' : 's'} a «${h.nombreLista(id)}».`, 'ok');
     },
     async 'masivo-quitar'() {
       if (!abierta || !abierta.lista || !window.confirm(`¿Quitar ${personas(seleccion.size)} de esta lista? Siguen existiendo en Todos.`)) return;
       const lid = abierta.lista;
-      const n = await enBloque((k, c) => { c[`${k}/listas/${lid}`] = null; });
+      const n = await enBloque((k, c) => { ['listas', 'listasEn', 'porFormulario'].forEach((n2) => { c[`${k}/${n2}/${lid}`] = null; }); });
       seleccion = new Set();
       decir(`${personas(n)} quitado${n === 1 ? '' : 's'} de la lista.`, 'ok');
     },
