@@ -8,7 +8,8 @@
      del Laboratorio UNEQ (laboratorio-uneq.js), y «Editor de Video IA» (editor-video.js).
    - Equipo: la pestaña «Equipo» de Estrategias (estrategias-equipo.js).
    - Checklist: Estrategias (biblioteca y seguimiento, estrategias.js) y, debajo, «Mis tareas» (tareas.js).
-   - Configuración: las 4 etapas del funnel (subapp-funnel.js) y la foto del Asistente Estratégico (subapp-asistente.js).
+   - Configuración: las 4 etapas del funnel (subapp-funnel.js) y la foto del Asistente Estratégico (subapp-asistente.js)
+     y la descripción y Skills de cada página web (subapp-web-config.js).
    - Email Marketing: correos con IA, contactos y envío o programación por Amazon SES (email-marketing.js).
    Cada módulo decide quién ve su entrada del menú; este archivo solo decide las que son propias de la sub app. */
 
@@ -19,6 +20,7 @@ import { htmlAsistente, conectarAsistente } from './subapp-asistente-chat.js';
 import { htmlHistorial, conectarHistorial } from './subapp-historial.js';
 import { cargarPanelInstagram } from './instagram-panel.js';
 import { htmlCajasFunnel, conectarCajasFunnel } from './subapp-funnel.js';
+import { htmlCajaWeb, conectarCajaWeb } from './subapp-web-config.js';
 import { htmlEmail, conectarEmail } from './email-marketing.js';
 
 export const SECCIONES_SUBAPP = ['sub-dashboard', 'sub-historial', 'laboratorio-uneq', 'editor-video', 'sub-equipo', 'sub-email', 'estrategias', 'tareas', 'sub-config'];
@@ -44,6 +46,7 @@ const PANTALLAS = {
     html: () => `
       ${cabecera('Configuración', 'Los ajustes propios del Laboratorio UNEQ.')}
       ${htmlCajasFunnel()}
+      ${htmlCajaWeb()}
       ${htmlConfigAsistente()}
       <div id="sub-config-instagram" class="hidden"></div>
       <div class="sub-grilla">
@@ -56,6 +59,7 @@ const PANTALLAS = {
       conectarConfigAsistente(cont);
       cargarPanelInstagram({ cuenta: 'uneq', raizId: 'sub-config-instagram' });   // la cuenta compartida se conecta aquí
       conectarCajasFunnel(cont, () => pintarMaqueta('sub-config'));
+      conectarCajaWeb(cont, () => pintarMaqueta('sub-config'));
     }
   }
 };
