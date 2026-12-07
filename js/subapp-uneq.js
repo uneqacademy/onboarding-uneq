@@ -21,6 +21,7 @@ import { htmlHistorial, conectarHistorial } from './subapp-historial.js';
 import { cargarPanelInstagram } from './instagram-panel.js';
 import { htmlCajasFunnel, conectarCajasFunnel } from './subapp-funnel.js';
 import { htmlCajaWeb, conectarCajaWeb } from './subapp-web-config.js';
+import { abrirCreadorWeb } from './web-creador.js';
 import { htmlEmail, conectarEmail } from './email-marketing.js';
 
 export const SECCIONES_SUBAPP = ['sub-dashboard', 'sub-historial', 'laboratorio-uneq', 'editor-video', 'sub-equipo', 'sub-email', 'estrategias', 'tareas', 'sub-config'];
@@ -103,7 +104,9 @@ function pintarPestanas() {
     vista.classList.toggle('luneq-instrucciones', seccionActual === 'laboratorio-uneq' && pestanaContenido === 'instrucciones');
     vista.classList.toggle('luneq-web', seccionActual === 'laboratorio-uneq' && pestanaContenido === 'web');
   }
-  document.getElementById('luneq-web')?.classList.toggle('hidden', !(enContenido && seccionActual === 'laboratorio-uneq' && pestanaContenido === 'web'));
+  const enWeb = enContenido && seccionActual === 'laboratorio-uneq' && pestanaContenido === 'web';
+  document.getElementById('luneq-web')?.classList.toggle('hidden', !enWeb);
+  if (enWeb) abrirCreadorWeb(document.getElementById('luneq-web'));
   if (enContenido && seccionActual === 'editor-video') item('laboratorio-uneq').classList.add('is-active');
 }
 

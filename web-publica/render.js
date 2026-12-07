@@ -1,0 +1,324 @@
+/* ============================================================
+   render.js — Dibuja una página de «Creación de WEB»
+   ============================================================
+   Lo usan el sitio público (web.somosuneq.com) y la vista previa de la app: un solo dibujante para que se vean igual.
+   Una página es DATOS, nunca HTML: {titulo, tema, formulario, secciones:[{tipo, …}]}. Todo texto entra con textContent y
+   los enlaces, videos e imágenes se validan aquí, así nada escrito (por una persona o por la IA) se ejecuta.
+   La función web-paginas-ia.js (repo de funciones) entrega esta misma forma. */
+
+export const TIPOS_SECCION = {
+  portada: 'Portada', video: 'Video', formulario: 'Formulario de registro', lista: 'Puntos', texto: 'Texto', agenda: 'Calendario',
+  clases: 'Clases', precio: 'Precio', preguntas: 'Preguntas frecuentes', llamado: 'Llamado a la acción', pie: 'Pie de página'
+};
+
+export const TEMA_BASE = { fondo: '#ffffff', texto: '#12203a', acento: '#184696', acentoTexto: '#ffffff', tarjeta: '#f2f6fc', fuente: 'moderna' };
+
+const FUENTES = {
+  moderna: { titulo: "'Sora', system-ui, sans-serif", texto: "'Inter', system-ui, sans-serif" },
+  elegante: { titulo: "'Playfair Display', Georgia, serif", texto: "'Inter', system-ui, sans-serif" },
+  fuerte: { titulo: "'Archivo Black', 'Sora', system-ui, sans-serif", texto: "'Nunito', system-ui, sans-serif" }
+};
+export const FUENTES_CSS = 'https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700&family=Nunito:wght@400;700&family=Playfair+Display:wght@600;700&family=Sora:wght@600;700&display=swap';
+
+export const PAISES = [['56', 'Chile'], ['54', 'Argentina'], ['591', 'Bolivia'], ['57', 'Colombia'], ['506', 'Costa Rica'], ['593', 'Ecuador'],
+  ['503', 'El Salvador'], ['34', 'España'], ['1', 'EE. UU. y Canadá'], ['502', 'Guatemala'], ['504', 'Honduras'], ['52', 'México'],
+  ['505', 'Nicaragua'], ['507', 'Panamá'], ['595', 'Paraguay'], ['51', 'Perú'], ['598', 'Uruguay'], ['58', 'Venezuela']];
+
+const txt = (v) => (typeof v === 'string' ? v : '');
+const lista = (v) => (Array.isArray(v) ? v : []);
+
+export const colorValido = (v) => /^#[0-9a-f]{6}$/i.test(txt(v));
+
+// Solo direcciones web, correo, teléfono, otra página del sitio o un ancla.
+export function enlaceSeguro(v) {
+  const e = txt(v).trim();
+  if (/^(https?:\/\/|mailto:|tel:)/i.test(e)) return e;
+  if (/^#[a-z0-9-]*$/i.test(e) || /^\/[a-z0-9-]*$/i.test(e)) return e;
+  if (/^(wa\.me|chat\.whatsapp\.com|www\.)\S+$/i.test(e)) return `https://${e}`;
+  return '';
+}
+export const imagenSegura = (v) => (/^https:\/\/[^\s"'<>]+$/i.test(txt(v).trim()) ? txt(v).trim() : '');
+
+// Enlace o código pegado → qué video es. Del código de VTurb solo se toman sus direcciones: el resto se descarta.
+export function leerVideo(v) {
+  const e = txt(v).trim();
+  if (!e) return null;
+  let m = e.match(/https:\/\/scripts\.converteai\.net\/[\w-]+\/(?:ab-test|players)\/([\w-]+)\/(?:v4\/)?player\.js/i);
+  if (m) {
+    const id = (e.match(/<vturb-smartplayer[^>]*\bid=["']([\w-]+)["']/i) || [])[1] || (e.match(/\bid=["']((?:vid|ab)[-_][\w-]+)["']/i) || [])[1] || `vid-${m[1]}`;
+    return { tipo: 'vturb', script: m[0], id };
+  }
+  m = e.match(/https:\/\/scripts\.converteai\.net\/[\w-]+\/(?:ab-test|players)\/[\w-]+\/(?:v4\/)?embed\.html/i);
+  if (m) return { tipo: 'marco', src: m[0] };
+  m = e.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/i);
+  if (m) return { tipo: 'marco', src: `https://www.youtube-nocookie.com/embed/${m[1]}?rel=0` };
+  m = e.match(/vimeo\.com\/(?:video\/)?(\d{6,})/i);
+  if (m) return { tipo: 'marco', src: `https://player.vimeo.com/video/${m[1]}` };
+  return null;
+}
+
+export const tieneFormulario = (pagina) => lista(pagina && pagina.secciones).some((s) => s && s.tipo === 'formulario');
+
+export function estilos(tema) {
+  const t = { ...TEMA_BASE, ...(tema || {}) };
+  const color = (c) => (colorValido(t[c]) ? t[c] : TEMA_BASE[c]);
+  const f = FUENTES[t.fuente] || FUENTES.moderna;
+  return `
+.wp { --fondo:${color('fondo')}; --texto:${color('texto')}; --acento:${color('acento')}; --acento-texto:${color('acentoTexto')}; --tarjeta:${color('tarjeta')};
+  container-type:inline-size; min-height:100%; background:var(--fondo); color:var(--texto); font-family:${f.texto}; font-size:17px; line-height:1.6; text-align:center; overflow-wrap:break-word; }
+.wp *, .wp *::before, .wp *::after { box-sizing:border-box; }
+.wp h1, .wp h2, .wp h3 { font-family:${f.titulo}; line-height:1.18; margin:0; text-wrap:balance; }
+.wp h1 { font-size:clamp(30px, 7.4cqw, 54px); }
+.wp h2 { font-size:clamp(23px, 5cqw, 34px); }
+.wp h3 { font-size:18px; }
+.wp p { margin:0; white-space:pre-line; }
+.wp-sec { padding:48px 20px; }
+.wp-sec--suave { background:var(--tarjeta); }
+.wp-sec--acento { background:var(--acento); color:var(--acento-texto); }
+.wp-caja { max-width:860px; margin:0 auto; display:flex; flex-direction:column; align-items:center; gap:18px; }
+.wp-sobre { font-weight:700; letter-spacing:.08em; text-transform:uppercase; font-size:13px; opacity:.85; }
+.wp-bajada { font-size:clamp(17px, 3.4cqw, 20px); max-width:680px; }
+.wp-boton { display:inline-block; border:0; border-radius:999px; padding:16px 34px; background:var(--acento); color:var(--acento-texto); font:700 17px/1.3 ${f.texto}; text-decoration:none; cursor:pointer; box-shadow:0 8px 22px rgba(0,0,0,.18); }
+.wp-sec--acento .wp-boton { background:var(--acento-texto); color:var(--acento); }
+.wp-boton:disabled { opacity:.6; cursor:default; }
+.wp-img { max-width:100%; border-radius:16px; display:block; }
+.wp-video { width:100%; max-width:800px; }
+.wp-video iframe { width:100%; aspect-ratio:16/9; border:0; border-radius:14px; display:block; }
+.wp-video vturb-smartplayer { display:block; margin:0 auto; width:100%; }
+.wp-hueco { aspect-ratio:16/9; border:2px dashed currentColor; border-radius:14px; display:flex; align-items:center; justify-content:center; padding:20px; opacity:.65; }
+.wp-grilla { width:100%; display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:14px; }
+.wp-tarjeta { background:var(--tarjeta); color:var(--texto); border-radius:16px; padding:22px; display:flex; flex-direction:column; gap:8px; text-align:left; }
+.wp-sec--suave .wp-tarjeta { background:var(--fondo); }
+.wp-filas { width:100%; max-width:680px; display:flex; flex-direction:column; gap:12px; text-align:left; }
+.wp-fila { display:flex; gap:14px; align-items:flex-start; }
+.wp-marca { flex:none; width:30px; height:30px; border-radius:50%; background:var(--acento); color:var(--acento-texto); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px; }
+.wp-sec--acento .wp-marca { background:var(--acento-texto); color:var(--acento); }
+.wp-cuando { font-weight:700; color:var(--acento); }
+.wp details { width:100%; max-width:720px; background:var(--tarjeta); color:var(--texto); border-radius:14px; padding:16px 20px; text-align:left; }
+.wp-sec--suave details { background:var(--fondo); }
+.wp summary { cursor:pointer; font-weight:700; }
+.wp details p { margin-top:10px; }
+.wp-precio { font-family:${f.titulo}; font-size:clamp(34px, 8cqw, 54px); line-height:1.1; }
+.wp form { width:100%; max-width:440px; display:flex; flex-direction:column; gap:12px; background:var(--tarjeta); color:var(--texto); padding:24px; border-radius:18px; box-shadow:0 10px 30px rgba(0,0,0,.12); }
+.wp-sec--suave form { background:var(--fondo); }
+.wp input, .wp select { width:100%; min-width:0; padding:14px; border:1px solid #c5d0e0; border-radius:10px; background:#fff; color:#12203a; font:16px ${f.texto}; }
+.wp-tel { display:grid; grid-template-columns:130px minmax(0, 1fr); gap:8px; }
+.wp-trampa { position:absolute !important; left:-9999px; width:1px; height:1px; opacity:0; }
+.wp-nota { font-size:13px; opacity:.75; }
+.wp-error { color:#c0273a; font-weight:700; font-size:14px; }
+.wp-pie { padding:28px 20px; font-size:13px; opacity:.75; }
+`;
+}
+
+function crear(etiqueta, clase, texto) {
+  const e = document.createElement(etiqueta);
+  if (clase) e.className = clase;
+  if (texto !== undefined) e.textContent = texto;
+  return e;
+}
+
+/* `opciones.editar`: cada texto queda marcado con su ruta (data-ruta) y se ve aunque esté vacío en los campos principales.
+   `opciones.ejecutarVideos`: carga el reproductor de VTurb (solo en web.somosuneq.com, nunca dentro de la app).
+   `opciones.enviar(datos)`: qué hacer con el formulario de registro. */
+export function pintarPagina(destino, pagina, opciones = {}) {
+  const { editar = false } = opciones;
+  const raiz = crear('div', 'wp');
+
+  // Un texto de la página. Sin texto no se dibuja.
+  const t = (padre, etiqueta, clase, valor, ruta) => {
+    if (!txt(valor)) return null;
+    const e = crear(etiqueta, clase, valor);
+    if (editar) e.dataset.ruta = ruta;
+    padre.appendChild(e);
+    return e;
+  };
+  const boton = (padre, s, ruta, destinoPorDefecto) => {
+    if (!txt(s.boton)) return;
+    const a = t(padre, 'a', 'wp-boton', s.boton, `${ruta}.boton`);
+    const href = enlaceSeguro(s.enlace) || destinoPorDefecto;
+    if (href && !editar) {
+      a.href = href;
+      if (/^https?:/i.test(href)) a.rel = 'noopener';
+    }
+  };
+  const imagen = (padre, s) => {
+    const src = imagenSegura(s.imagen);
+    if (!src) return;
+    const img = crear('img', 'wp-img');
+    img.src = src;
+    img.alt = txt(s.imagenTexto);
+    img.loading = 'lazy';
+    padre.appendChild(img);
+  };
+  const video = (padre, valor, siFalta) => {
+    const v = leerVideo(valor);
+    const caja = crear('div', 'wp-video');
+    if (v && v.tipo === 'marco') {
+      const marco = crear('iframe');
+      marco.src = v.src;
+      marco.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';
+      marco.allowFullscreen = true;
+      marco.title = 'Video';
+      caja.appendChild(marco);
+    } else if (v && v.tipo === 'vturb' && opciones.ejecutarVideos) {
+      const reproductor = document.createElement('vturb-smartplayer');
+      reproductor.id = v.id;
+      caja.appendChild(reproductor);
+      const s = document.createElement('script');
+      s.src = v.script;
+      s.async = true;
+      caja.appendChild(s);
+    } else if (v) {
+      caja.appendChild(crear('div', 'wp-hueco', '▶ Video de VTurb (se ve con «Ver en el navegador»)'));
+    } else if (editar) {
+      caja.appendChild(crear('div', 'wp-hueco', siFalta || '▶ Falta el video: pégalo en ⚙ Ajustes de esta sección'));
+    } else return;
+    padre.appendChild(caja);
+  };
+
+  const hayFormulario = tieneFormulario(pagina);
+
+  lista(pagina && pagina.secciones).forEach((s, i) => {
+    if (!s || !TIPOS_SECCION[s.tipo]) return;
+    const ruta = `secciones.${i}`;
+    const sec = crear('section', `wp-sec wp-sec--${s.fondo === 'suave' || s.fondo === 'acento' ? s.fondo : 'normal'}`);
+    sec.dataset.seccion = String(i);
+    if (s.tipo === 'formulario') sec.id = 'formulario';
+    if (s.tipo === 'pie') sec.className = 'wp-pie';
+    const caja = crear('div', 'wp-caja');
+    sec.appendChild(caja);
+
+    if (s.tipo === 'portada') {
+      t(caja, 'p', 'wp-sobre', s.sobretitulo, `${ruta}.sobretitulo`);
+      t(caja, 'h1', '', s.titulo, `${ruta}.titulo`);
+      t(caja, 'p', 'wp-bajada', s.texto, `${ruta}.texto`);
+      imagen(caja, s);
+      boton(caja, s, ruta, hayFormulario ? '#formulario' : '');
+    } else if (s.tipo === 'pie') {
+      t(caja, 'p', '', s.texto, `${ruta}.texto`);
+    } else {
+      t(caja, 'h2', '', s.titulo, `${ruta}.titulo`);
+      if (s.tipo === 'precio') t(caja, 'div', 'wp-precio', s.precio, `${ruta}.precio`);
+      if (s.tipo === 'video') video(caja, s.video);
+      t(caja, 'p', 'wp-bajada', s.texto, `${ruta}.texto`);
+    }
+
+    const items = lista(s.items);
+    const item = (j) => `${ruta}.items.${j}`;
+    if (s.tipo === 'texto') imagen(caja, s);
+    if (s.tipo === 'lista' && s.estilo !== 'puntos' && s.estilo !== 'pasos') {
+      const g = crear('div', 'wp-grilla');
+      items.forEach((x, j) => {
+        const c = crear('div', 'wp-tarjeta');
+        t(c, 'h3', '', x.titulo, `${item(j)}.titulo`);
+        t(c, 'p', '', x.texto, `${item(j)}.texto`);
+        g.appendChild(c);
+      });
+      caja.appendChild(g);
+    } else if (s.tipo === 'lista' || s.tipo === 'precio' || s.tipo === 'agenda') {
+      const g = crear('div', 'wp-filas');
+      items.forEach((x, j) => {
+        const f = crear('div', 'wp-fila');
+        f.appendChild(crear('span', 'wp-marca', s.estilo === 'pasos' || s.tipo === 'agenda' ? String(j + 1) : '✓'));
+        const c = crear('div');
+        t(c, 'p', 'wp-cuando', x.cuando, `${item(j)}.cuando`);
+        t(c, 'h3', '', x.titulo, `${item(j)}.titulo`);
+        t(c, 'p', '', x.texto, `${item(j)}.texto`);
+        f.appendChild(c);
+        g.appendChild(f);
+      });
+      if (items.length) caja.appendChild(g);
+    } else if (s.tipo === 'clases') {
+      items.forEach((x, j) => {
+        const c = crear('div', 'wp-caja');
+        t(c, 'p', 'wp-cuando', x.cuando, `${item(j)}.cuando`);
+        t(c, 'h3', '', x.titulo, `${item(j)}.titulo`);
+        video(c, x.video, '▶ Clase sin video: pégalo en ⚙ Ajustes (sin video se muestra solo el texto)');
+        t(c, 'p', '', x.texto, `${item(j)}.texto`);
+        caja.appendChild(c);
+      });
+    } else if (s.tipo === 'preguntas') {
+      items.forEach((x, j) => {
+        const d = crear('details');
+        if (editar) d.open = true;
+        t(d, 'summary', '', x.titulo, `${item(j)}.titulo`);
+        t(d, 'p', '', x.texto, `${item(j)}.texto`);
+        caja.appendChild(d);
+      });
+    }
+
+    if (s.tipo === 'formulario') caja.appendChild(formulario(s, ruta, t, opciones));
+    if (s.tipo === 'precio' || s.tipo === 'llamado' || s.tipo === 'video') boton(caja, s, ruta, hayFormulario ? '#formulario' : '');
+    raiz.appendChild(sec);
+  });
+
+  const hoja = document.createElement('style');
+  hoja.textContent = estilos(pagina && pagina.tema);
+  destino.replaceChildren(hoja, raiz);
+  return raiz;
+}
+
+function formulario(s, ruta, t, opciones) {
+  const f = crear('form');
+  f.noValidate = false;
+  const campo = (nombre, tipo, texto, auto) => {
+    const c = crear('input');
+    c.name = nombre;
+    c.type = tipo;
+    c.placeholder = texto;
+    c.setAttribute('aria-label', texto);
+    c.autocomplete = auto;
+    c.required = true;
+    c.maxLength = 120;
+    return c;
+  };
+  f.appendChild(campo('nombre', 'text', 'Tu nombre', 'given-name'));
+  f.appendChild(campo('correo', 'email', 'Tu correo', 'email'));
+  const tel = crear('div', 'wp-tel');
+  const pais = crear('select');
+  pais.name = 'pais';
+  pais.setAttribute('aria-label', 'Código de país');
+  PAISES.forEach(([codigo, nombre]) => {
+    const o = crear('option', '', `+${codigo} ${nombre}`);
+    o.value = codigo;
+    pais.appendChild(o);
+  });
+  const numero = campo('whatsapp', 'tel', 'Tu WhatsApp', 'tel-national');
+  numero.maxLength = 20;
+  tel.append(pais, numero);
+  f.appendChild(tel);
+  const trampa = crear('input', 'wp-trampa');   // los robots lo llenan; las personas no lo ven
+  trampa.name = 'empresa';
+  trampa.tabIndex = -1;
+  trampa.autocomplete = 'off';
+  trampa.setAttribute('aria-hidden', 'true');
+  f.appendChild(trampa);
+  // En el editor es un <span>: dentro de un <button> no se puede escribir.
+  const enviar = crear(opciones.editar ? 'span' : 'button', 'wp-boton', txt(s.boton) || 'Quiero mi lugar');
+  if (!opciones.editar) enviar.type = 'submit';
+  if (opciones.editar) enviar.dataset.ruta = `${ruta}.boton`;
+  f.appendChild(enviar);
+  t(f, 'p', 'wp-nota', txt(s.nota) || 'Al registrarte aceptas recibir correos y mensajes de UNEQ. Puedes salir cuando quieras.', `${ruta}.nota`);
+  const error = crear('p', 'wp-error');
+  error.setAttribute('role', 'alert');
+  f.appendChild(error);
+
+  f.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    if (opciones.editar || !opciones.enviar) return;
+    error.textContent = '';
+    enviar.disabled = true;
+    try {
+      const digitos = numero.value.replace(/\D/g, '');
+      if (digitos.length < 6) throw new Error('Revisa tu número de WhatsApp.');
+      await opciones.enviar({
+        nombre: f.elements.nombre.value.trim(), correo: f.elements.correo.value.trim(),
+        whatsapp: `+${pais.value} ${digitos}`, trampa: trampa.value, formulario: f
+      });
+    } catch (err) {
+      error.textContent = err.message || 'No se pudo enviar. Intenta de nuevo.';
+      enviar.disabled = false;
+    }
+  });
+  return f;
+}

@@ -7,7 +7,8 @@
 # Solo el repo uneqacademy/onboarding-uneq, desde la rama main, puede actuar como la
 # cuenta de servicio github-hosting-deploy (eso se define en Google Cloud).
 #
-# Solo se despliega el sitio "uneq-app" (lo define firebase.json); el sitio de hitos no se toca.
+# Se despliegan "uneq-app" (firebase.json) y "uneq-web" (firebase.web.json, páginas de web.somosuneq.com);
+# el sitio de hitos no se toca.
 # Las funciones y las reglas de Firebase NO se publican aquí: siguen siendo manuales.
 
 name: Deploy a Firebase Hosting
@@ -47,6 +48,11 @@ jobs:
 
       - name: Desplegar a Firebase Hosting
         run: npx --yes firebase-tools@15.34.0 deploy --only hosting --project onboarding-uneq --non-interactive
+
+      - name: Desplegar el sitio de las páginas web (web.somosuneq.com)
+        run: |
+          cp js/gtm.js web-publica/gtm.js
+          npx --yes firebase-tools@15.34.0 deploy --only hosting --config firebase.web.json --project onboarding-uneq --non-interactive
 
       - name: Comprobar que la versión publicada es la nueva
         run: |

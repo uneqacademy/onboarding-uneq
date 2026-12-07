@@ -1,0 +1,676 @@
+/* ============================================================
+   web-creador.js — Pestaña «Creación de WEB» del Laboratorio UNEQ (creación libre)
+   ============================================================
+   Arriba se elige cómo crear (Full IA o con plantilla); abajo queda la vista previa, donde se cambian los textos haciendo
+   clic. El dibujo es el mismo del sitio público (web-publica/render.js).
+   Datos: webStudio/paginas y webStudio/plantillas (equipo del Laboratorio); webVistas/{clave} (borrador para «Ver en el
+   navegador») y webPublicas/{dirección} (lo publicado). La IA entra por `laboratorioEstrategia` con etapa «web». */
+
+import { db, storage, app } from './firebase-config.js';
+import { ref, get, set, push, update, remove } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
+import { ref as refArchivo, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-storage.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-functions.js";
+import { escaparHtml } from './util-html.js';
+import { ESTRATEGIAS_WEB } from './web-paginas.js';
+import { pintarPagina, tieneFormulario, leerVideo, colorValido, TIPOS_SECCION, TEMA_BASE, FUENTES_CSS } from '../web-publica/render.js';
+
+const esc = escaparHtml;
+const SITIO = 'https://web.somosuneq.com';
+const pedirIA = (datos) => httpsCallable(getFunctions(app), 'laboratorioEstrategia', { timeout: 185000 })({ etapa: 'web', ...datos });
+
+const TIPOS_PAGINA = ESTRATEGIAS_WEB.flatMap((e) => e.paginas.map((p) => ({ id: p.id, nombre: `${e.id.toUpperCase()} · ${p.nombre}` })));
+const nombreTipo = (id) => (TIPOS_PAGINA.find((t) => t.id === id) || {}).nombre || 'Página libre';
+
+// Campos que se pueden cambiar en «Ajustes» de cada sección (además de hacer clic en los textos).
+const CAMPOS = {
+  portada: ['sobretitulo', 'titulo', 'texto', 'boton', 'enlace', 'imagen'], video: ['titulo', 'video', 'texto', 'boton', 'enlace'],
+  formulario: ['titulo', 'texto', 'boton', 'nota'], lista: ['titulo', 'texto', 'estilo'], texto: ['titulo', 'texto', 'imagen'],
+  agenda: ['titulo', 'texto'], clases: ['titulo', 'texto'], precio: ['titulo', 'precio', 'texto', 'boton', 'enlace'],
+  preguntas: ['titulo'], llamado: ['titulo', 'texto', 'boton', 'enlace'], pie: ['texto']
+};
+const CAMPOS_ITEM = { lista: ['titulo', 'texto'], agenda: ['cuando', 'titulo', 'texto'], clases: ['cuando', 'titulo', 'video', 'texto'], precio: ['titulo'], preguntas: ['titulo', 'texto'] };
+const ETIQUETAS = {
+  sobretitulo: 'Línea sobre el título', titulo: 'Título', texto: 'Texto', boton: 'Texto del botón', enlace: 'Enlace del botón (https://…, /otra-pagina o #formulario)',
+  imagen: 'Imagen', video: 'Video (código de VTurb o enlace de YouTube o Vimeo)', nota: 'Nota bajo el botón', estilo: 'Forma', precio: 'Precio', cuando: 'Cuándo'
+};
+const LARGOS = ['texto', 'video'];
+const COLORES = [['fondo', 'Fondo'], ['texto', 'Texto'], ['acento', 'Botones'], ['acentoTexto', 'Texto del botón'], ['tarjeta', 'Cajas']];
+
+let raiz = null;          // contenedor de la pestaña
+let doc = null;           // lo abierto abajo: {clase:'pagina'|'plantilla', id, nombre, slug, tipo, pagina, publicada, vistaClave, origen}
+let sucio = false;
+let ocupado = false;
+let paginas = {};
+let plantillas = {};
+let listas = {};
+let modo = 'ia';          // «ia» o «plantilla»
+let ancho = 'telefono';
+let seccionAbierta = null;
+
+const q = (sel) => raiz.querySelector(sel);
+const claveNueva = (n, abc) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => abc[b % abc.length]).join('');
+const aDireccion = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+const copia = (o) => JSON.parse(JSON.stringify(o));
+const leerPagina = (texto) => { try { const p = JSON.parse(texto); return p && Array.isArray(p.secciones) ? p : null; } catch (err) { return null; } };
+const opcionesTipo = (elegido) => `<option value="">Página libre</option>${TIPOS_PAGINA.map((t) => `<option value="${t.id}"${t.id === elegido ? ' selected' : ''}>${esc(t.nombre)}</option>`).join('')}`;
+
+function decir(texto, clase = '') {
+  const e = q('[data-aviso]');
+  if (!e) return;
+  e.textContent = texto;
+  e.className = `wc-aviso${clase ? ` wc-aviso--${clase}` : ''}`;
+}
+
+const errorDe = (err) => (err && err.message && !/^(internal|INTERNAL)$/.test(err.message) ? err.message : 'Algo falló. Intenta de nuevo.');
+
+// Una tarea a la vez, con los botones apagados y el motivo si falla.
+async function hacer(mensaje, tarea) {
+  if (ocupado) return;
+  ocupado = true;
+  raiz.classList.add('wc-ocupado');
+  decir(mensaje, 'espera');
+  try { await tarea(); }
+  catch (err) { console.error('Creación de WEB:', err); decir(errorDe(err), 'error'); }
+  ocupado = false;
+  raiz.classList.remove('wc-ocupado');
+}
+
+const puedeDescartar = () => !sucio || window.confirm('Hay cambios sin guardar abajo. ¿Descartarlos?');
+
+/* ---------------- Datos ---------------- */
+
+async function cargar() {
+  const [a, b, c] = await Promise.all([get(ref(db, 'webStudio/paginas')), get(ref(db, 'webStudio/plantillas')), get(ref(db, 'emailMarketing/listas'))]);
+  paginas = a.val() || {};
+  plantillas = b.val() || {};
+  listas = c.val() || {};
+}
+
+function abrirDoc(nuevo, pendiente) {
+  doc = nuevo;
+  sucio = !!pendiente;
+  seccionAbierta = null;
+  pintarEditor();
+  q('[data-editor]').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+const docDePagina = (id) => {
+  const p = paginas[id];
+  const pagina = p && leerPagina(p.contenido);
+  return pagina && { clase: 'pagina', id, nombre: p.nombre || '', slug: p.slug || '', tipo: p.tipo || '', pagina, publicada: p.publicada || '', vistaClave: p.vistaClave || '' };
+};
+
+function paginaNueva(pagina, nombre, tipo) {
+  return { clase: 'pagina', id: push(ref(db, 'webStudio/paginas')).key, nombre, slug: aDireccion(nombre), tipo, pagina, publicada: '', vistaClave: '' };
+}
+
+async function guardar() {
+  const contenido = JSON.stringify(doc.pagina);
+  if (contenido.length > 200000) throw new Error('La página es demasiado larga. Quita alguna sección.');
+  const nombre = doc.nombre.trim() || (doc.clase === 'pagina' ? 'Página sin nombre' : 'Plantilla sin nombre');
+  const datos = doc.clase === 'pagina'
+    ? { nombre, slug: doc.slug, tipo: doc.tipo, contenido, publicada: doc.publicada, vistaClave: doc.vistaClave, actualizadaEn: Date.now() }
+    : { nombre, tipo: doc.tipo, contenido, origen: doc.origen || '', vistaClave: doc.vistaClave || '', actualizadaEn: Date.now() };
+  const donde = doc.clase === 'pagina' ? 'paginas' : 'plantillas';
+  await set(ref(db, `webStudio/${donde}/${doc.id}`), datos);
+  (doc.clase === 'pagina' ? paginas : plantillas)[doc.id] = datos;
+  doc.nombre = nombre;
+  sucio = false;
+  pintarPlantillas();
+  pintarMisPaginas();
+}
+
+/* ---------------- Crear ---------------- */
+
+async function crearConIA() {
+  const instrucciones = q('[data-ia-instrucciones]').value.trim();
+  const tipo = q('[data-ia-tipo]').value;
+  const nombre = q('[data-ia-nombre]').value.trim();
+  if (!nombre) return decir('Ponle un nombre a la página.', 'error');
+  if (instrucciones.length < 15) return decir('Cuéntale a la IA qué quieres en la página (al menos una frase).', 'error');
+  if (!puedeDescartar()) return;
+  await hacer('La IA está armando tu página. Puede tardar hasta un minuto…', async () => {
+    const { data } = await pedirIA({ accion: 'crear', tipo, instrucciones });
+    abrirDoc(paginaNueva(data.pagina, nombre, tipo), true);
+    decir('Lista. Revísala abajo: haz clic en cualquier texto para cambiarlo.', 'ok');
+  });
+}
+
+async function crearPlantilla() {
+  const nombre = q('[data-pl-nombre]').value.trim();
+  const tipo = q('[data-pl-tipo]').value;
+  const porUrl = q('[data-pl-origen]:checked').value === 'url';
+  const url = q('[data-pl-url]').value.trim();
+  const instrucciones = q('[data-pl-instrucciones]').value.trim();
+  if (!nombre) return decir('Ponle un nombre a la plantilla.', 'error');
+  if (porUrl && !/^https?:\/\/\S+\.\S+/i.test(url)) return decir('Pega la dirección completa, empezando por https://', 'error');
+  if (!porUrl && instrucciones.length < 15) return decir('Describe la plantilla (al menos una frase).', 'error');
+  if (!puedeDescartar()) return;
+  await hacer(porUrl ? 'Leyendo esa página y armando la plantilla. Puede tardar hasta un minuto…' : 'Armando la plantilla. Puede tardar hasta un minuto…', async () => {
+    const { data } = await pedirIA(porUrl ? { accion: 'url', url, tipo, instrucciones } : { accion: 'crear', tipo, instrucciones, plantilla: true });
+    abrirDoc({ clase: 'plantilla', id: push(ref(db, 'webStudio/plantillas')).key, nombre, tipo, pagina: data.pagina, origen: porUrl ? url.slice(0, 300) : '' }, true);
+    await guardar();   // queda guardada para el próximo uso
+    decir('Plantilla guardada. Revísala abajo; si cambias algo, pulsa «Guardar plantilla».', 'ok');
+  });
+}
+
+function usarPlantilla(id) {
+  const p = plantillas[id];
+  const pagina = p && leerPagina(p.contenido);
+  if (!pagina || !puedeDescartar()) return;
+  const nombre = window.prompt('Nombre de la nueva página:', p.nombre);
+  if (!nombre || !nombre.trim()) return;
+  delete pagina.formulario;   // cada página elige su propia lista
+  abrirDoc(paginaNueva(pagina, nombre.trim(), p.tipo || ''), true);
+  decir('Copia de la plantilla lista. Cambia lo que quieras y guárdala.', 'ok');
+}
+
+async function pedirCambio() {
+  const pedido = q('[data-cambio]').value.trim();
+  if (pedido.length < 5) return decir('Escribe qué cambio quieres.', 'error');
+  await hacer('La IA está haciendo el cambio…', async () => {
+    const { data } = await pedirIA({ accion: 'crear', tipo: doc.tipo, instrucciones: pedido, base: doc.pagina, plantilla: doc.clase === 'plantilla' });
+    const anterior = doc.pagina;
+    doc.pagina = data.pagina;
+    if (anterior.formulario) doc.pagina.formulario = anterior.formulario;
+    sucio = true;
+    seccionAbierta = null;
+    pintarEditor();
+    decir('Cambio hecho. Si no te gusta, pulsa «Deshacer».', 'ok');
+    const b = q('[data-act="deshacer"]');
+    b.classList.remove('hidden');
+    b.onclick = () => { doc.pagina = anterior; pintarEditor(); decir('Volvimos a la versión anterior.', 'ok'); };
+  });
+}
+
+/* ---------------- Publicar ---------------- */
+
+function revisarFaltantes() {
+  const faltan = [];
+  const texto = JSON.stringify(doc.pagina);
+  if (/\[completar/i.test(texto)) faltan.push('Hay datos marcados como [completar …].');
+  doc.pagina.secciones.forEach((s) => {
+    if (s.tipo === 'video' && !leerVideo(s.video)) faltan.push('Hay una sección de video sin video.');
+    if (['precio', 'llamado'].includes(s.tipo) && s.boton && !s.enlace && !tieneFormulario(doc.pagina)) faltan.push(`El botón «${s.boton}» no tiene enlace.`);
+  });
+  return [...new Set(faltan)];
+}
+
+async function verEnNavegador() {
+  const ventana = window.open('', '_blank');   // se abre antes de guardar para que el navegador no la bloquee
+  await hacer('Preparando la vista previa…', async () => {
+    try {
+      if (!doc.vistaClave) doc.vistaClave = claveNueva(32, '0123456789abcdef');
+      await set(ref(db, `webVistas/${doc.vistaClave}`), { contenido: JSON.stringify(doc.pagina), en: Date.now() });
+      await guardar();
+    } catch (err) {
+      if (ventana) ventana.close();
+      throw err;
+    }
+    const url = `${SITIO}/?vista=${doc.vistaClave}`;
+    if (ventana) { ventana.opener = null; ventana.location.replace(url); decir('Vista previa abierta en otra pestaña.', 'ok'); }
+    else decir(`Tu navegador bloqueó la pestaña. Ábrela aquí: ${url}`, 'ok');
+  });
+}
+
+// Cada página con registro tiene su propia conexión en Email Marketing, ya asignada.
+async function conectarFormulario() {
+  const f = doc.pagina.formulario || {};
+  const datos = {
+    nombre: `Web: ${doc.nombre}`.slice(0, 80), listaId: f.listaId, activo: true, listo: true,
+    mapa: { nombre: 'nombre', correo: 'correo', whatsapp: 'telefono', pagina: 'ignorar' }
+  };
+  if (!f.clave) {
+    f.clave = claveNueva(32, 'abcdefghijklmnopqrstuvwxyz0123456789');
+    datos.creadoEn = Date.now();
+  }
+  await update(ref(db, `emailMarketing/formularios/${f.clave}`), datos);
+  doc.pagina.formulario = f;
+}
+
+async function publicar() {
+  const slug = aDireccion(doc.slug);
+  if (!slug) return decir('Escribe la dirección de la página.', 'error');
+  if (tieneFormulario(doc.pagina) && !((doc.pagina.formulario || {}).listaId && listas[doc.pagina.formulario.listaId])) {
+    q('[data-ajustes-pagina]').open = true;
+    return decir('Elige en «Ajustes de la página» a qué lista de Email Marketing entran los registros.', 'error');
+  }
+  const faltan = revisarFaltantes();
+  const aviso = faltan.length ? `Antes de publicar, ojo:\n• ${faltan.join('\n• ')}\n\n` : '';
+  if (!window.confirm(`${aviso}¿Publicar en ${SITIO}/${slug}? La podrá ver cualquier persona con el enlace.`)) return;
+  await hacer('Publicando…', async () => {
+    const actual = (await get(ref(db, `webPublicas/${slug}`))).val();
+    if (actual && actual.paginaId !== doc.id) throw new Error(`La dirección «${slug}» ya la usa otra página. Cambia la dirección.`);
+    if (tieneFormulario(doc.pagina)) await conectarFormulario();
+    const anterior = doc.publicada;
+    doc.slug = slug;
+    await set(ref(db, `webPublicas/${slug}`), { contenido: JSON.stringify(doc.pagina), paginaId: doc.id, publicadaEn: Date.now() });
+    if (anterior && anterior !== slug) await remove(ref(db, `webPublicas/${anterior}`));
+    doc.publicada = slug;
+    await guardar();
+    pintarEditor();
+    decir(`Publicada en ${SITIO}/${slug}`, 'ok');
+  });
+}
+
+async function despublicar(id) {
+  const p = paginas[id];
+  if (!p || !p.publicada || !window.confirm(`¿Sacar de internet ${SITIO}/${p.publicada}? La página queda guardada como borrador.`)) return;
+  await hacer('Sacando de internet…', async () => {
+    await remove(ref(db, `webPublicas/${p.publicada}`));
+    await update(ref(db, `webStudio/paginas/${id}`), { publicada: '' });
+    p.publicada = '';
+    if (doc && doc.id === id) { doc.publicada = ''; pintarEditor(); }
+    pintarMisPaginas();
+    decir('Ya no está publicada.', 'ok');
+  });
+}
+
+async function eliminar(clase, id) {
+  const cosa = (clase === 'pagina' ? paginas : plantillas)[id];
+  if (!cosa) return;
+  const extra = cosa.publicada ? ` También deja de verse en ${SITIO}/${cosa.publicada}.` : '';
+  if (!window.confirm(`¿Eliminar «${cosa.nombre}»?${extra} No se puede deshacer.`)) return;
+  await hacer('Eliminando…', async () => {
+    if (cosa.publicada) await remove(ref(db, `webPublicas/${cosa.publicada}`));
+    if (cosa.vistaClave) await remove(ref(db, `webVistas/${cosa.vistaClave}`));
+    await remove(ref(db, `webStudio/${clase === 'pagina' ? 'paginas' : 'plantillas'}/${id}`));
+    delete (clase === 'pagina' ? paginas : plantillas)[id];
+    if (doc && doc.id === id) { doc = null; sucio = false; pintarEditor(); }
+    pintarPlantillas();
+    pintarMisPaginas();
+    decir('Eliminada.', 'ok');
+  });
+}
+
+/* ---------------- Imágenes ---------------- */
+
+async function subirImagen(archivo, destino) {
+  if (!archivo || !archivo.type.startsWith('image/') || archivo.size > 10 * 1024 * 1024) return decir('Elige una imagen (JPG o PNG) de hasta 10 MB.', 'error');
+  await hacer('Subiendo la imagen…', async () => {
+    const url = URL.createObjectURL(archivo);
+    let blob;
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const escala = Math.min(1, 1600 / img.naturalWidth);
+      const lienzo = document.createElement('canvas');
+      lienzo.width = Math.round(img.naturalWidth * escala);
+      lienzo.height = Math.round(img.naturalHeight * escala);
+      lienzo.getContext('2d').drawImage(img, 0, 0, lienzo.width, lienzo.height);
+      const tipo = archivo.type === 'image/png' ? 'image/png' : 'image/jpeg';
+      blob = await new Promise((ok) => lienzo.toBlob(ok, tipo, 0.85));
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+    if (!blob || blob.size >= 2 * 1024 * 1024) throw new Error('La imagen sigue siendo muy pesada. Prueba con una JPG más pequeña.');
+    // Misma carpeta (y regla) que las imágenes de los correos: no se reemplazan ni se borran.
+    const donde = refArchivo(storage, `email-imagenes/web-${Date.now()}-${claveNueva(6, 'abcdefghijklmnopqrstuvwxyz')}.${blob.type === 'image/png' ? 'png' : 'jpg'}`);
+    await uploadBytes(donde, blob, { contentType: blob.type, cacheControl: 'public,max-age=31536000' });
+    destino.imagen = await getDownloadURL(donde);
+    sucio = true;
+    pintarAjustesSeccion();
+    pintarVista();
+    decir('Imagen puesta.', 'ok');
+  });
+}
+
+/* ---------------- Pantalla ---------------- */
+
+function pintarBase() {
+  raiz.innerHTML = `
+    <div class="wc-origen" role="group" aria-label="De dónde parte la página">
+      <button type="button" class="wc-opcion is-active"><strong>✍️ Creación libre</strong><span>Tú decides qué crear.</span></button>
+      <button type="button" class="wc-opcion" disabled><strong>🎯 En base a estrategia</strong><span>Todas las páginas de una estrategia. Muy pronto.</span></button>
+    </div>
+    <div class="wc-caja">
+      <div class="wc-pestanas" role="tablist">
+        <button type="button" role="tab" data-modo="ia">✨ Full IA</button>
+        <button type="button" role="tab" data-modo="plantilla">🧩 Con plantilla</button>
+      </div>
+      <div data-panel="ia">
+        <label class="wc-campo"><span>Nombre de la página</span><input type="text" maxlength="80" data-ia-nombre placeholder="Ej.: Masterclass de enero"></label>
+        <label class="wc-campo"><span>Tipo de página (aplica sus Skills de Configuración)</span><select data-ia-tipo>${opcionesTipo('')}</select></label>
+        <label class="wc-campo"><span>Instrucciones</span><textarea rows="5" maxlength="4000" data-ia-instrucciones placeholder="Qué ofreces, a quién, fecha y hora, qué quieres que haga la persona, estilo y colores…"></textarea></label>
+        <button type="button" class="btn btn--primary" data-act="crear-ia">Crear página</button>
+      </div>
+      <div data-panel="plantilla">
+        <div data-plantillas></div>
+        <details class="wc-nueva" data-nueva>
+          <summary>➕ Crear nueva plantilla</summary>
+          <label class="wc-campo"><span>Nombre de la plantilla</span><input type="text" maxlength="80" data-pl-nombre></label>
+          <label class="wc-campo"><span>Tipo de página</span><select data-pl-tipo>${opcionesTipo('')}</select></label>
+          <div class="wc-radios">
+            <label><input type="radio" name="wc-origen" value="texto" data-pl-origen checked> Describiéndola</label>
+            <label><input type="radio" name="wc-origen" value="url" data-pl-origen> Desde la URL de otra página</label>
+          </div>
+          <label class="wc-campo hidden" data-campo-url><span>URL de la página</span><input type="url" maxlength="500" data-pl-url placeholder="https://…">
+            <small>Se toma su estructura y estilo. Los textos, imágenes, logos y marca no se copian.</small></label>
+          <label class="wc-campo"><span>Instrucciones</span><textarea rows="4" maxlength="4000" data-pl-instrucciones></textarea></label>
+          <button type="button" class="btn btn--primary" data-act="crear-plantilla">Crear plantilla</button>
+        </details>
+      </div>
+    </div>
+    <p class="wc-aviso" data-aviso role="status" aria-live="polite"></p>
+    <div data-editor></div>
+    <div class="wc-caja"><h3>Mis páginas</h3><div data-mias></div></div>`;
+}
+
+function pintarModo() {
+  raiz.querySelectorAll('[data-modo]').forEach((b) => { const si = b.dataset.modo === modo; b.classList.toggle('is-active', si); b.setAttribute('aria-selected', String(si)); });
+  raiz.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== modo));
+}
+
+const porFecha = (o) => Object.entries(o).sort(([, a], [, b]) => (b.actualizadaEn || 0) - (a.actualizadaEn || 0));
+const boton = (act, id, texto, clase = 'btn--ghost') => `<button type="button" class="btn ${clase}" data-act="${act}" data-id="${esc(id)}">${texto}</button>`;
+
+function pintarPlantillas() {
+  const c = q('[data-plantillas]');
+  c.innerHTML = porFecha(plantillas).map(([id, p]) => `
+    <div class="wc-fila">
+      <div><strong>${esc(p.nombre)}</strong><small>${esc(nombreTipo(p.tipo))}${p.origen ? ' · desde URL' : ''}</small></div>
+      <div class="wc-botones">${boton('usar', id, 'Usar', 'btn--primary')}${boton('abrir-plantilla', id, 'Ver y editar')}${boton('borrar-plantilla', id, 'Eliminar')}</div>
+    </div>`).join('') || '<p class="wc-vacio">Todavía no hay plantillas. Crea la primera aquí abajo.</p>';
+}
+
+function pintarMisPaginas() {
+  const c = q('[data-mias]');
+  c.innerHTML = porFecha(paginas).map(([id, p]) => `
+    <div class="wc-fila">
+      <div><strong>${esc(p.nombre)}</strong><small>${p.publicada
+    ? `🟢 Publicada · <a href="${SITIO}/${esc(p.publicada)}" target="_blank" rel="noopener">web.somosuneq.com/${esc(p.publicada)}</a>`
+    : '⚪ Borrador'}</small></div>
+      <div class="wc-botones">${boton('abrir-pagina', id, 'Abrir', 'btn--primary')}${p.publicada ? boton('despublicar', id, 'Sacar de internet') : ''}${boton('borrar-pagina', id, 'Eliminar')}</div>
+    </div>`).join('') || '<p class="wc-vacio">Aquí quedarán las páginas que crees.</p>';
+}
+
+function htmlAjustesPagina() {
+  const p = doc.pagina;
+  const tema = { ...TEMA_BASE, ...(p.tema || {}) };
+  const f = p.formulario || {};
+  const conForm = doc.clase === 'pagina' && tieneFormulario(p);
+  return `
+    <details class="wc-nueva" data-ajustes-pagina>
+      <summary>🎨 Ajustes de la página${conForm ? ' y registros' : ''}</summary>
+      <label class="wc-campo"><span>Título de la pestaña del navegador</span><input type="text" maxlength="90" data-pagina-titulo value="${esc(p.titulo || '')}"></label>
+      <div class="wc-colores">${COLORES.map(([c, n]) => `<label>${n}<input type="color" data-color="${c}" value="${colorValido(tema[c]) ? tema[c] : TEMA_BASE[c]}"></label>`).join('')}</div>
+      <label class="wc-campo"><span>Tipo de letra</span><select data-fuente>${[['moderna', 'Moderna'], ['elegante', 'Elegante'], ['fuerte', 'Fuerte']].map(([v, n]) => `<option value="${v}"${tema.fuente === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+      ${conForm ? `
+        <label class="wc-campo"><span>Los registros entran a esta lista de Email Marketing</span><select data-form="listaId"><option value="">Elige una lista…</option>${Object.entries(listas).map(([id, l]) => `<option value="${esc(id)}"${id === f.listaId ? ' selected' : ''}>${esc((l && l.nombre) || id)}</option>`).join('')}</select>
+          ${Object.keys(listas).length ? '' : '<small>Primero crea una lista en Email Marketing → Contactos → Listas.</small>'}</label>
+        <label class="wc-campo"><span>Después de registrarse, ir a (enlace del grupo o /otra-pagina)</span><input type="text" maxlength="500" data-form="destino" value="${esc(f.destino || '')}" placeholder="/bienvenida"></label>
+        <label class="wc-campo"><span>Si no hay enlace, mostrar este mensaje</span><input type="text" maxlength="200" data-form="gracias" value="${esc(f.gracias || '')}" placeholder="¡Listo! Ya quedó tu registro."></label>` : ''}
+    </details>`;
+}
+
+function pintarEditor() {
+  const c = q('[data-editor]');
+  if (!doc) { c.innerHTML = ''; return; }
+  const esPagina = doc.clase === 'pagina';
+  c.innerHTML = `
+    <div class="wc-caja wc-editor">
+      <div class="wc-cabeza">
+        <h3>${esPagina ? 'Tu página' : 'Plantilla'}</h3>
+        ${boton('cerrar', doc.id, 'Cerrar')}
+      </div>
+      <div class="wc-datos">
+        <label class="wc-campo"><span>Nombre</span><input type="text" maxlength="80" data-doc="nombre" value="${esc(doc.nombre)}"></label>
+        ${esPagina
+    ? `<label class="wc-campo"><span>Dirección</span><span class="wc-direccion"><em>web.somosuneq.com/</em><input type="text" maxlength="60" data-doc="slug" value="${esc(doc.slug)}"></span></label>`
+    : `<label class="wc-campo"><span>Tipo de página</span><select data-doc="tipo">${opcionesTipo(doc.tipo)}</select></label>`}
+      </div>
+      <div class="wc-botones">
+        ${boton('guardar', doc.id, esPagina ? 'Guardar borrador' : 'Guardar plantilla')}
+        ${boton('ver', doc.id, '👁 Ver en el navegador')}
+        ${esPagina ? boton('publicar', doc.id, doc.publicada ? 'Publicar cambios' : 'Publicar', 'btn--primary') : ''}
+        ${esPagina ? boton('como-plantilla', doc.id, 'Guardar como plantilla') : ''}
+      </div>
+      <div class="wc-cambio">
+        <input type="text" maxlength="1000" data-cambio placeholder="Pide un cambio a la IA: «agrega preguntas frecuentes», «fondo oscuro»…" aria-label="Pedir un cambio a la IA">
+        ${boton('cambio', doc.id, 'Aplicar')}
+        <button type="button" class="btn btn--ghost hidden" data-act="deshacer">Deshacer</button>
+      </div>
+      ${htmlAjustesPagina()}
+      <div class="wc-barra-vista">
+        <p>Haz clic en un texto para cambiarlo. Con ⚙ cambias enlaces, videos e imágenes.</p>
+        <div class="wc-anchos">
+          <button type="button" data-ancho="telefono">📱 Teléfono</button>
+          <button type="button" data-ancho="computador">💻 Computador</button>
+        </div>
+      </div>
+      <div data-ajustes-seccion></div>
+      <div class="wc-marco" data-marco><div data-vista></div></div>
+    </div>`;
+  pintarVista();
+  pintarAjustesSeccion();
+}
+
+const CSS_EDITOR = `
+[data-ruta] { outline:1px dashed transparent; outline-offset:3px; cursor:text; min-width:1ch; }
+[data-ruta]:hover { outline-color:#ff9f1a; }
+[data-ruta]:focus { outline:2px solid #ff9f1a; }
+[data-seccion] { position:relative; }
+.wc-control { position:absolute; top:6px; right:6px; display:flex; gap:4px; z-index:2; }
+.wc-control button { font:700 13px system-ui,sans-serif; border:0; border-radius:8px; min-width:30px; height:30px; background:rgba(12,24,52,.82); color:#fff; cursor:pointer; }
+.wp-pie { padding-top:44px; }
+`;
+
+function pintarVista() {
+  const donde = q('[data-vista]');
+  if (!donde) return;
+  q('[data-marco]').classList.toggle('wc-marco--telefono', ancho === 'telefono');
+  raiz.querySelectorAll('[data-ancho]').forEach((b) => b.classList.toggle('is-active', b.dataset.ancho === ancho));
+  // La vista vive en su propia «burbuja» (shadow DOM): ni la app cambia la página ni la página cambia la app.
+  const sombra = donde.shadowRoot || donde.attachShadow({ mode: 'open' });
+  if (!donde.dataset.conectado) {
+    donde.dataset.conectado = '1';
+    sombra.addEventListener('input', (ev) => {
+      const e = ev.target.closest('[data-ruta]');
+      if (!e) return;
+      const partes = e.dataset.ruta.split('.');
+      const ultimo = partes.pop();
+      const objeto = partes.reduce((o, p) => (o ? o[p] : o), doc.pagina);
+      if (objeto) { objeto[ultimo] = e.innerText.replace(/\n{3,}/g, '\n\n').trim(); sucio = true; }
+    });
+    sombra.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-control]');
+      if (b) return controlSeccion(b.dataset.control, Number(b.closest('[data-seccion]').dataset.seccion));
+      if (ev.target.closest('a, summary')) ev.preventDefault();   // en el editor no se navega ni se cierran preguntas
+    });
+    sombra.addEventListener('submit', (ev) => ev.preventDefault());
+  }
+  pintarPagina(sombra, doc.pagina, { editar: true });
+  const hoja = document.createElement('style');
+  hoja.textContent = CSS_EDITOR;
+  sombra.prepend(hoja);
+  sombra.querySelectorAll('[data-ruta]').forEach((e) => {
+    e.setAttribute('contenteditable', 'plaintext-only');
+    if (!e.isContentEditable) e.setAttribute('contenteditable', 'true');   // navegadores sin «plaintext-only»
+  });
+  sombra.querySelectorAll('[data-seccion]').forEach((s) => {
+    const barra = document.createElement('div');
+    barra.className = 'wc-control';
+    barra.innerHTML = '<button type="button" data-control="ajustes" title="Ajustes de la sección">⚙</button><button type="button" data-control="subir" title="Subir">↑</button><button type="button" data-control="bajar" title="Bajar">↓</button><button type="button" data-control="quitar" title="Quitar sección">✕</button>';
+    s.appendChild(barra);
+  });
+}
+
+function controlSeccion(accion, i) {
+  const s = doc.pagina.secciones;
+  if (accion === 'ajustes') {
+    seccionAbierta = seccionAbierta === i ? null : i;
+    pintarAjustesSeccion();
+    if (seccionAbierta !== null) q('[data-ajustes-seccion]').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    return;
+  }
+  if (accion === 'quitar') {
+    if (!window.confirm(`¿Quitar la sección «${TIPOS_SECCION[s[i].tipo]}»?`)) return;
+    s.splice(i, 1);
+  } else {
+    const j = accion === 'subir' ? i - 1 : i + 1;
+    if (j < 0 || j >= s.length) return;
+    [s[i], s[j]] = [s[j], s[i]];
+  }
+  seccionAbierta = null;
+  sucio = true;
+  pintarAjustesSeccion();
+  pintarVista();
+}
+
+function htmlCampo(campo, valor, donde) {
+  const atributos = `data-campo="${campo}" data-donde="${donde}"`;
+  if (campo === 'estilo') {
+    return `<label class="wc-campo"><span>${ETIQUETAS[campo]}</span><select ${atributos}>${[['tarjetas', 'Cajas'], ['puntos', 'Lista con ✓'], ['pasos', 'Pasos numerados']].map(([v, n]) => `<option value="${v}"${valor === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
+  }
+  if (campo === 'imagen') {
+    return `<div class="wc-campo"><span>${ETIQUETAS[campo]}</span><span class="wc-botones">
+      <label class="btn btn--ghost">${valor ? 'Cambiar imagen' : 'Subir imagen'}<input type="file" accept="image/jpeg,image/png" class="hidden" data-subir="${donde}"></label>
+      ${valor ? `<button type="button" class="btn btn--ghost" data-act="quitar-imagen">Quitar</button>` : ''}</span></div>`;
+  }
+  return `<label class="wc-campo"><span>${ETIQUETAS[campo]}</span>${LARGOS.includes(campo)
+    ? `<textarea rows="${campo === 'video' ? 2 : 3}" maxlength="4000" ${atributos}>${esc(valor || '')}</textarea>`
+    : `<input type="text" maxlength="500" ${atributos} value="${esc(valor || '')}">`}</label>`;
+}
+
+function pintarAjustesSeccion() {
+  const c = q('[data-ajustes-seccion]');
+  if (!c) return;
+  const s = seccionAbierta === null ? null : doc.pagina.secciones[seccionAbierta];
+  if (!s) { c.innerHTML = ''; return; }
+  const camposItem = CAMPOS_ITEM[s.tipo];
+  c.innerHTML = `
+    <div class="wc-seccion">
+      <div class="wc-cabeza"><h4>⚙ ${esc(TIPOS_SECCION[s.tipo])}</h4><button type="button" class="btn btn--ghost" data-act="cerrar-seccion">Listo</button></div>
+      ${(CAMPOS[s.tipo] || []).map((campo) => htmlCampo(campo, s[campo], 's')).join('')}
+      ${s.tipo === 'pie' ? '' : `<label class="wc-campo"><span>Fondo</span><select data-campo="fondo" data-donde="s">${[['normal', 'Normal'], ['suave', 'Suave'], ['acento', 'Color de los botones']].map(([v, n]) => `<option value="${v}"${(s.fondo || 'normal') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`}
+      ${camposItem ? `
+        ${(s.items || []).map((x, j) => `<fieldset class="wc-item"><legend>Elemento ${j + 1}</legend>${camposItem.map((campo) => htmlCampo(campo, x[campo], String(j))).join('')}
+          <button type="button" class="btn btn--ghost" data-act="quitar-item" data-id="${j}">Quitar elemento</button></fieldset>`).join('')}
+        <button type="button" class="btn btn--ghost" data-act="nuevo-item">➕ Agregar elemento</button>` : ''}
+    </div>`;
+}
+
+/* ---------------- Eventos ---------------- */
+
+const ACCIONES = {
+  'crear-ia': crearConIA,
+  'crear-plantilla': crearPlantilla,
+  usar: (id) => usarPlantilla(id),
+  'abrir-plantilla'(id) {
+    const p = plantillas[id];
+    const pagina = p && leerPagina(p.contenido);
+    if (pagina && puedeDescartar()) abrirDoc({ clase: 'plantilla', id, nombre: p.nombre, tipo: p.tipo || '', pagina, origen: p.origen || '', vistaClave: p.vistaClave || '' });
+  },
+  'abrir-pagina'(id) {
+    const d = docDePagina(id);
+    if (d && puedeDescartar()) abrirDoc(d);
+  },
+  'borrar-plantilla': (id) => eliminar('plantilla', id),
+  'borrar-pagina': (id) => eliminar('pagina', id),
+  despublicar,
+  cerrar() { if (puedeDescartar()) { doc = null; sucio = false; pintarEditor(); decir(''); } },
+  guardar: () => hacer('Guardando…', async () => { await guardar(); decir('Guardado ✓', 'ok'); }),
+  ver: verEnNavegador,
+  publicar,
+  'como-plantilla': () => {
+    const nombre = window.prompt('Nombre de la plantilla:', doc.nombre);
+    if (!nombre || !nombre.trim()) return;
+    return hacer('Guardando la plantilla…', async () => {
+      const pagina = copia(doc.pagina);
+      delete pagina.formulario;
+      const nueva = push(ref(db, 'webStudio/plantillas'));
+      const datos = { nombre: nombre.trim().slice(0, 80), tipo: doc.tipo, contenido: JSON.stringify(pagina), origen: '', actualizadaEn: Date.now() };
+      await set(nueva, datos);
+      plantillas[nueva.key] = datos;
+      pintarPlantillas();
+      decir('Plantilla guardada. La encuentras en «Con plantilla».', 'ok');
+    });
+  },
+  cambio: pedirCambio,
+  'cerrar-seccion'() { seccionAbierta = null; pintarAjustesSeccion(); },
+  'quitar-imagen'() { delete doc.pagina.secciones[seccionAbierta].imagen; sucio = true; pintarAjustesSeccion(); pintarVista(); },
+  'nuevo-item'() {
+    const s = doc.pagina.secciones[seccionAbierta];
+    s.items = [...(s.items || []), { titulo: 'Nuevo elemento' }];
+    sucio = true;
+    pintarAjustesSeccion();
+    pintarVista();
+  },
+  'quitar-item'(j) {
+    doc.pagina.secciones[seccionAbierta].items.splice(Number(j), 1);
+    sucio = true;
+    pintarAjustesSeccion();
+    pintarVista();
+  }
+};
+
+function alCambiar(ev) {
+  const e = ev.target;
+  if (e.matches('[data-pl-origen]')) { q('[data-campo-url]').classList.toggle('hidden', e.value !== 'url'); return; }
+  if (!doc) return;
+  if (e.dataset.subir !== undefined) {
+    if (ev.type !== 'change') return;
+    const s = doc.pagina.secciones[seccionAbierta];
+    subirImagen(e.files[0], s);
+    return;
+  }
+  if (e.dataset.doc) doc[e.dataset.doc] = e.dataset.doc === 'slug' && ev.type === 'change' ? (e.value = aDireccion(e.value)) : e.value;
+  else if (e.dataset.paginaTitulo !== undefined) doc.pagina.titulo = e.value;
+  else if (e.dataset.color) { doc.pagina.tema = { ...TEMA_BASE, ...(doc.pagina.tema || {}), [e.dataset.color]: e.value }; pintarVista(); }
+  else if (e.matches('[data-fuente]')) { doc.pagina.tema = { ...TEMA_BASE, ...(doc.pagina.tema || {}), fuente: e.value }; pintarVista(); }
+  else if (e.dataset.form) doc.pagina.formulario = { ...(doc.pagina.formulario || {}), [e.dataset.form]: e.value.trim() };
+  else if (e.dataset.campo) {
+    const s = doc.pagina.secciones[seccionAbierta];
+    const objeto = s && (e.dataset.donde === 's' ? s : s.items[Number(e.dataset.donde)]);
+    if (!objeto) return;
+    objeto[e.dataset.campo] = e.value;
+    pintarVista();
+  } else return;
+  sucio = true;
+}
+
+function conectar() {
+  raiz.addEventListener('click', (ev) => {
+    const modoNuevo = ev.target.closest('[data-modo]');
+    if (modoNuevo) { modo = modoNuevo.dataset.modo; pintarModo(); return; }
+    const anchoNuevo = ev.target.closest('[data-ancho]');
+    if (anchoNuevo) { ancho = anchoNuevo.dataset.ancho; pintarVista(); return; }
+    const b = ev.target.closest('[data-act]');
+    if (!b || ocupado) return;
+    const accion = ACCIONES[b.dataset.act];
+    if (accion) accion(b.dataset.id);
+  });
+  raiz.addEventListener('input', alCambiar);
+  raiz.addEventListener('change', alCambiar);
+  window.addEventListener('beforeunload', (ev) => { if (sucio) ev.preventDefault(); });
+}
+
+let montado = false;
+// La llama subapp-uneq.js cada vez que se muestra la pestaña.
+export async function abrirCreadorWeb(contenedor) {
+  if (!contenedor || montado) return;
+  montado = true;
+  raiz = contenedor;
+  if (!document.getElementById('wc-fuentes')) {
+    const l = document.createElement('link');
+    l.id = 'wc-fuentes';
+    l.rel = 'stylesheet';
+    l.href = FUENTES_CSS;
+    document.head.appendChild(l);
+  }
+  raiz.innerHTML = '<p class="wc-vacio">Cargando…</p>';
+  try {
+    await cargar();
+  } catch (err) {
+    console.error('Creación de WEB:', err);
+    raiz.innerHTML = '<p class="wc-vacio">No se pudo cargar. Revisa tu conexión y tu acceso, y vuelve a abrir la pestaña.</p>';
+    montado = false;
+    return;
+  }
+  pintarBase();
+  conectar();
+  pintarModo();
+  pintarPlantillas();
+  pintarMisPaginas();
+}
