@@ -46,8 +46,9 @@ let listas = {};
 let modo = 'ia';          // «ia» o «plantilla»
 let ancho = 'telefono';
 let seccionAbierta = null;
-const activos = { ia: [], pl: [], cambio: [] };   // imágenes subidas para la IA, cada una con su instrucción: {url, uso}
+const activos = { ia: [], cambio: [] };   // imágenes subidas para la IA, cada una con su instrucción: {url, uso}
 const MAX_ACTIVOS = 6;
+let relleno = null;       // plantilla que se está rellenando: {nombre, tipo, pagina, nombrePagina, textos:{ruta: valor}, estilo, instrucciones}
 
 const q = (sel) => raiz.querySelector(sel);
 const claveNueva = (n, abc) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => abc[b % abc.length]).join('');
@@ -102,6 +103,7 @@ async function cargar() {
 }
 
 function abrirDoc(nuevo, pendiente) {
+  if (relleno) { relleno = null; pintarRelleno(); }
   doc = nuevo;
   activos.cambio = [];
   sucio = !!pendiente;
@@ -159,28 +161,135 @@ async function crearPlantilla() {
   const porUrl = q('[data-pl-origen]:checked').value === 'url';
   const url = q('[data-pl-url]').value.trim();
   const instrucciones = q('[data-pl-instrucciones]').value.trim();
-  const estilo = q('[data-pl-estilo]').value;
   if (!nombre) return decir('Ponle un nombre a la plantilla.', 'error');
   if (porUrl && !/^https?:\/\/\S+\.\S+/i.test(url)) return decir('Pega la dirección completa, empezando por https://', 'error');
   if (!porUrl && instrucciones.length < 15) return decir('Describe la plantilla (al menos una frase).', 'error');
   if (!puedeDescartar()) return;
   await hacer(porUrl ? 'Leyendo esa página y armando la plantilla. Puede tardar hasta un minuto…' : 'Armando la plantilla. Puede tardar hasta un minuto…', async () => {
-    const { data } = await pedirIA({ ...(porUrl ? { accion: 'url', url } : { accion: 'crear', plantilla: true }), tipo, instrucciones, estilo, activos: activos.pl });
-    abrirDoc({ clase: 'plantilla', id: push(ref(db, 'webStudio/plantillas')).key, nombre, tipo, pagina: conEstilo(data.pagina, estilo), origen: porUrl ? url.slice(0, 300) : '' }, true);
+    const { data } = await pedirIA({ ...(porUrl ? { accion: 'url', url } : { accion: 'crear', plantilla: true }), tipo, instrucciones });
+    abrirDoc({ clase: 'plantilla', id: push(ref(db, 'webStudio/plantillas')).key, nombre, tipo, pagina: conEstilo(data.pagina, 'laboratorio'), origen: porUrl ? url.slice(0, 300) : '' }, true);
     await guardar();   // queda guardada para el próximo uso
     decir(conAvisos('Plantilla guardada. Revísala abajo; si cambias algo, pulsa «Guardar plantilla».', data.avisos), 'ok');
   });
 }
 
+/* ---------------- Rellenar una plantilla ---------------- */
+
+const MEDIDAS = {
+  logo: 'PNG sin fondo, 600 × 200 px',
+  arriba: '1600 × 600 px (horizontal)',
+  fondo: '1600 × 900 px (horizontal; se oscurece para que se lea el texto)',
+  abajo: '1200 × 800 px',
+  texto: '1200 × 800 px'
+};
+const NOMBRES = { sobretitulo: 'Línea sobre el título', titulo: 'Título', texto: 'Texto', boton: 'Texto del botón', precio: 'Precio', nota: 'Nota bajo el botón', cuando: 'Cuándo' };
+
 function usarPlantilla(id) {
   const p = plantillas[id];
   const pagina = p && leerPagina(p.contenido);
   if (!pagina || !puedeDescartar()) return;
-  const nombre = window.prompt('Nombre de la nueva página:', p.nombre);
-  if (!nombre || !nombre.trim()) return;
   delete pagina.formulario;   // cada página elige su propia lista
-  abrirDoc(paginaNueva(pagina, nombre.trim(), p.tipo || ''), true);
-  decir('Copia de la plantilla lista. Cambia lo que quieras y guárdala.', 'ok');
+  if (pagina.tema) delete pagina.tema.logoUrl;
+  const portada = pagina.secciones.find((s) => s.tipo === 'portada');
+  if (portada && !portada.imagenModo) portada.imagenModo = portada.imagen ? 'abajo' : 'arriba';
+  doc = null;
+  sucio = false;
+  pintarEditor();
+  relleno = { nombre: p.nombre, tipo: p.tipo || '', pagina, nombrePagina: '', textos: {}, logo: '', estilo: 'laboratorio', instrucciones: '' };
+  pintarRelleno();
+  decir('');
+  q('[data-rellenar]').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function campoRelleno(ruta, nombre, ejemplo, largo) {
+  const valor = esc(relleno.textos[ruta] || '');
+  return `<label class="wc-campo"><span>${nombre}</span>${largo
+    ? `<textarea rows="3" maxlength="4000" data-rtexto="${ruta}" placeholder="${esc(ejemplo || '')}">${valor}</textarea>`
+    : `<input type="text" maxlength="500" data-rtexto="${ruta}" value="${valor}" placeholder="${esc(ejemplo || '')}">`}</label>`;
+}
+
+function campoImagen(donde, nombre, url, medida) {
+  return `<div class="wc-campo"><span>${nombre} <small>· ${medida}</small></span>
+    <div class="wc-activo">${url ? `<img src="${esc(url)}" alt="">` : ''}
+      <label class="btn btn--ghost wc-subir">${url ? 'Cambiar' : '🖼️ Subir'}<input type="file" accept="image/jpeg,image/png" class="hidden" data-rimagen="${donde}"></label>
+      ${url ? `<button type="button" class="btn btn--ghost" data-act="quitar-rimagen" data-id="${donde}">Quitar</button>` : ''}</div></div>`;
+}
+
+function htmlSeccionRelleno(s, i, hayFormulario) {
+  const base = `secciones.${i}`;
+  const campos = ['sobretitulo', 'titulo', 'precio', 'texto', 'boton', 'nota']
+    .filter((c) => s[c] || (c === 'titulo' && s.tipo !== 'pie') || (c === 'texto' && ['portada', 'texto', 'pie'].includes(s.tipo)))
+    .map((c) => campoRelleno(`${base}.${c}`, NOMBRES[c], s[c], c === 'texto'));
+  if (s.boton && !hayFormulario) campos.push(campoRelleno(`${base}.enlace`, 'Enlace del botón', s.enlace || 'https://…'));
+  if (s.tipo === 'video') campos.push(campoRelleno(`${base}.video`, 'Video (código de VTurb o enlace de YouTube o Vimeo) · horizontal 16:9', 'Pega aquí tu video', true));
+  if (s.tipo === 'portada') {
+    campos.push(`<label class="wc-campo"><span>Cómo va la imagen</span><select data-rmodo="${i}">${[['arriba', 'De encabezado, arriba'], ['fondo', 'De fondo de la portada'], ['abajo', 'Debajo del texto']]
+      .map(([v, n]) => `<option value="${v}"${s.imagenModo === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`);
+    campos.push(campoImagen(i, 'Imagen de la portada', s.imagen, MEDIDAS[s.imagenModo]));
+  }
+  if (s.tipo === 'texto') campos.push(campoImagen(i, 'Imagen (opcional)', s.imagen, MEDIDAS.texto));
+  const items = (s.items || []).map((x, j) => `<fieldset class="wc-item"><legend>Elemento ${j + 1}</legend>
+    ${['cuando', 'titulo', 'texto'].filter((c) => x[c]).map((c) => campoRelleno(`${base}.items.${j}.${c}`, NOMBRES[c], x[c], c === 'texto')).join('')}
+    ${s.tipo === 'clases' ? campoRelleno(`${base}.items.${j}.video`, 'Video de la clase · 16:9', 'Pega aquí el video', true) : ''}</fieldset>`).join('');
+  return `<fieldset class="wc-bloque"><legend>${i + 1}. ${esc(TIPOS_SECCION[s.tipo] || s.tipo)}</legend>${campos.join('')}${items}</fieldset>`;
+}
+
+function pintarRelleno() {
+  const c = q('[data-rellenar]');
+  if (!relleno) { c.innerHTML = ''; return; }
+  const hayFormulario = tieneFormulario(relleno.pagina);
+  c.innerHTML = `
+    <div class="wc-caja">
+      <div class="wc-cabeza"><h3>Usar plantilla: ${esc(relleno.nombre)}</h3><button type="button" class="btn btn--ghost" data-act="cerrar-relleno">Cancelar</button></div>
+      <p class="wc-vacio">Completa lo que tengas. El texto que dejes vacío queda con el ejemplo en gris; la imagen que no subas, no se muestra.</p>
+      <label class="wc-campo"><span>Nombre de la página</span><input type="text" maxlength="80" data-rnombre value="${esc(relleno.nombrePagina)}"></label>
+      <label class="wc-campo"><span>Estilo visual</span><select data-restilo>${[...Object.entries(ESTILOS).map(([id, e]) => [id, e.nombre]), ['instrucciones', 'Definirlo con mis instrucciones']]
+    .map(([id, n]) => `<option value="${id}"${relleno.estilo === id ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      <label class="wc-campo${relleno.estilo === 'instrucciones' ? '' : ' hidden'}" data-rcampo-estilo><span>Cómo quieres el estilo</span><textarea rows="3" maxlength="1500" data-rinstrucciones placeholder="Ej.: fondo blanco, botones verdes, letra elegante">${esc(relleno.instrucciones)}</textarea></label>
+      ${campoImagen('logo', 'Logo (opcional; si no subes uno va el de UNEQ)', relleno.logo, MEDIDAS.logo)}
+      ${relleno.pagina.secciones.map((s, i) => htmlSeccionRelleno(s, i, hayFormulario)).join('')}
+      <button type="button" class="btn btn--primary" data-act="crear-relleno">Crear página</button>
+    </div>`;
+}
+
+async function subirRelleno(archivo, donde) {
+  if (!esImagen(archivo)) return decir(NO_IMAGEN, 'error');
+  await hacer('Subiendo la imagen…', async () => {
+    const url = await subirArchivo(archivo);
+    if (donde === 'logo') relleno.logo = url;
+    else relleno.pagina.secciones[Number(donde)].imagen = url;
+    pintarRelleno();
+    decir('Imagen puesta.', 'ok');
+  });
+}
+
+async function crearDesdePlantilla() {
+  const nombre = relleno.nombrePagina.trim();
+  if (!nombre) return decir('Ponle un nombre a la página.', 'error');
+  const { estilo, instrucciones } = relleno;
+  if (estilo === 'instrucciones' && instrucciones.trim().length < 5) return decir('Describe el estilo que quieres.', 'error');
+  let pagina = copia(relleno.pagina);
+  Object.entries(relleno.textos).forEach(([ruta, valor]) => {
+    if (!valor.trim()) return;
+    const partes = ruta.split('.');
+    const ultimo = partes.pop();
+    const objeto = partes.reduce((o, p) => (o ? o[p] : o), pagina);
+    if (objeto) objeto[ultimo] = valor.trim();
+  });
+  pagina.secciones.forEach((s) => { if (!s.imagen) delete s.imagenModo; });
+  await hacer(estilo === 'instrucciones' ? 'La IA está definiendo el estilo…' : 'Creando la página…', async () => {
+    if (estilo === 'instrucciones') {
+      // De la IA se toma solo el diseño: los textos, imágenes y secciones quedan tal como se llenaron.
+      const { data } = await pedirIA({ accion: 'crear', tipo: relleno.tipo, base: pagina, instrucciones: `Cambia SOLO el diseño (tema: estilo, colores y letra), sin tocar textos ni secciones: ${instrucciones.trim()}` });
+      pagina.tema = { ...(pagina.tema || {}), ...(data.pagina.tema || {}) };
+    } else pagina = conEstilo(pagina, estilo);
+    if (relleno.logo) pagina.tema = { ...(pagina.tema || {}), logoUrl: relleno.logo };
+    const tipo = relleno.tipo;
+    relleno = null;
+    pintarRelleno();
+    abrirDoc(paginaNueva(pagina, nombre, tipo), true);
+    decir('Página lista. Revísala abajo y guárdala o publícala.', 'ok');
+  });
 }
 
 async function pedirCambio() {
@@ -394,6 +503,7 @@ function pintarBase() {
         <button type="button" class="btn btn--primary" data-act="crear-ia">Crear página</button>
       </div>
       <div data-panel="plantilla">
+        <p class="wc-vacio">La plantilla es el esqueleto. Al usarla te pide los textos, imágenes y videos, y ahí eliges el estilo.</p>
         <div data-plantillas></div>
         <details class="wc-nueva" data-nueva>
           <summary>➕ Crear nueva plantilla</summary>
@@ -404,14 +514,13 @@ function pintarBase() {
             <label><input type="radio" name="wc-origen" value="url" data-pl-origen> Desde la URL de otra página</label>
           </div>
           <label class="wc-campo hidden" data-campo-url><span>URL de la página</span><input type="url" maxlength="500" data-pl-url placeholder="https://…">
-            <small>Se toma su estructura y estilo. Los textos, imágenes, logos y marca no se copian.</small></label>
-          <label class="wc-campo"><span>Estilo visual</span><select data-pl-estilo>${opcionesEstilo('laboratorio').replace('según mis instrucciones', 'o la página de la URL')}</select></label>
-          <label class="wc-campo"><span>Instrucciones</span><textarea rows="4" maxlength="4000" data-pl-instrucciones></textarea></label>
-          <div class="wc-campo"><span>Imágenes (opcional)</span>${htmlActivos('pl')}</div>
+            <small>Se toma su estructura. Los textos, imágenes, logos y marca no se copian.</small></label>
+          <label class="wc-campo"><span>Qué secciones necesita</span><textarea rows="4" maxlength="4000" data-pl-instrucciones placeholder="Ej.: encabezado con imagen, video, 3 beneficios, preguntas frecuentes y botón final"></textarea></label>
           <button type="button" class="btn btn--primary" data-act="crear-plantilla">Crear plantilla</button>
         </details>
       </div>
     </div>
+    <div data-rellenar></div>
     <p class="wc-aviso" data-aviso role="status" aria-live="polite"></p>
     <div data-editor></div>
     <div class="wc-caja"><h3>Mis páginas</h3><div data-mias></div></div>`;
@@ -454,11 +563,12 @@ function htmlAjustesPagina() {
     <details class="wc-nueva" data-ajustes-pagina>
       <summary>🎨 Ajustes de la página${conForm ? ' y registros' : ''}</summary>
       <label class="wc-campo"><span>Título de la pestaña del navegador</span><input type="text" maxlength="90" data-pagina-titulo value="${esc(p.titulo || '')}"></label>
+      ${doc.clase === 'plantilla' ? '<p class="wc-vacio">El estilo y los colores se eligen al usar la plantilla.</p>' : `
       <label class="wc-campo"><span>Estilo visual</span><select data-estilo>${Object.entries(ESTILOS).map(([id, e]) => `<option value="${id}"${(tema.estilo === id || (id === 'claro' && tema.estilo === 'plano')) ? ' selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></label>
       <label class="wc-casilla"><input type="checkbox" data-logo${tema.logo ? ' checked' : ''}> Mostrar el logo de UNEQ arriba</label>
       ${tema.logoUrl ? '<p class="wc-casilla">Estás usando el logo que subiste. <button type="button" class="btn btn--ghost" data-act="quitar-logo">Quitarlo</button></p>' : ''}
       <div class="wc-colores">${COLORES.map(([c, n]) => `<label>${n}<input type="color" data-color="${c}" value="${colorValido(tema[c]) ? tema[c] : TEMA_BASE[c]}"></label>`).join('')}</div>
-      <label class="wc-campo"><span>Tipo de letra</span><select data-fuente>${[['moderna', 'Moderna'], ['elegante', 'Elegante'], ['fuerte', 'Fuerte']].map(([v, n]) => `<option value="${v}"${tema.fuente === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label class="wc-campo"><span>Tipo de letra</span><select data-fuente>${[['moderna', 'Moderna'], ['elegante', 'Elegante'], ['fuerte', 'Fuerte']].map(([v, n]) => `<option value="${v}"${tema.fuente === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`}
       ${conForm ? `
         <label class="wc-campo"><span>Los registros entran a esta lista de Email Marketing</span><select data-form="listaId"><option value="">Elige una lista…</option>${Object.entries(listas).map(([id, l]) => `<option value="${esc(id)}"${id === f.listaId ? ' selected' : ''}>${esc((l && l.nombre) || id)}</option>`).join('')}</select>
           ${Object.keys(listas).length ? '' : '<small>Primero crea una lista en Email Marketing → Contactos → Listas.</small>'}</label>
@@ -656,6 +766,13 @@ const ACCIONES = {
     });
   },
   cambio: pedirCambio,
+  'crear-relleno': crearDesdePlantilla,
+  'cerrar-relleno'() { relleno = null; pintarRelleno(); decir(''); },
+  'quitar-rimagen'(donde) {
+    if (donde === 'logo') relleno.logo = '';
+    else delete relleno.pagina.secciones[Number(donde)].imagen;
+    pintarRelleno();
+  },
   'quitar-activo'(id) {
     const [grupo, i] = id.split(':');
     activos[grupo].splice(Number(i), 1);
@@ -688,7 +805,15 @@ function alCambiar(ev) {
   const e = ev.target;
   if (e.matches('[data-pl-origen]')) {
     q('[data-campo-url]').classList.toggle('hidden', e.value !== 'url');
-    q('[data-pl-estilo]').value = e.value === 'url' ? 'auto' : 'laboratorio';   // desde una URL se sigue su estilo
+    return;
+  }
+  if (relleno && e.closest('[data-rellenar]')) {
+    if (e.dataset.rimagen !== undefined) { if (ev.type === 'change') subirRelleno(e.files[0], e.dataset.rimagen); }
+    else if (e.dataset.rtexto) relleno.textos[e.dataset.rtexto] = e.value;
+    else if (e.matches('[data-rnombre]')) relleno.nombrePagina = e.value;
+    else if (e.matches('[data-rinstrucciones]')) relleno.instrucciones = e.value;
+    else if (e.matches('[data-restilo]')) { relleno.estilo = e.value; q('[data-rcampo-estilo]').classList.toggle('hidden', e.value !== 'instrucciones'); }
+    else if (e.dataset.rmodo !== undefined && ev.type === 'change') { relleno.pagina.secciones[Number(e.dataset.rmodo)].imagenModo = e.value; pintarRelleno(); }
     return;
   }
   if (e.dataset.activo) {
@@ -772,7 +897,6 @@ export async function abrirCreadorWeb(contenedor) {
   conectar();
   pintarModo();
   pintarActivos('ia');
-  pintarActivos('pl');
   pintarPlantillas();
   pintarMisPaginas();
 }
