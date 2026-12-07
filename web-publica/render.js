@@ -6,6 +6,8 @@
    los enlaces, videos e imágenes se validan aquí, así nada escrito (por una persona o por la IA) se ejecuta.
    La función web-paginas-ia.js (repo de funciones) entrega esta misma forma. */
 
+import { ponerTexto, quitarMarcas } from './formato.js';
+
 export const TIPOS_SECCION = {
   portada: 'Portada', video: 'Video', formulario: 'Formulario de registro', lista: 'Puntos', texto: 'Texto', agenda: 'Calendario',
   clases: 'Clases', precio: 'Precio', preguntas: 'Preguntas frecuentes', llamado: 'Llamado a la acción', pie: 'Pie de página',
@@ -59,6 +61,8 @@ export const PAISES = [['56', 'Chile'], ['54', 'Argentina'], ['591', 'Bolivia'],
   ['505', 'Nicaragua'], ['507', 'Panamá'], ['595', 'Paraguay'], ['51', 'Perú'], ['598', 'Uruguay'], ['58', 'Venezuela']];
 
 const txt = (v) => (typeof v === 'string' ? v : '');
+// Un elemento con texto que puede traer formato
+const conFormato = (e, valor) => { ponerTexto(e, valor); return e; };
 const lista = (v) => (Array.isArray(v) ? v : []);
 
 export const colorValido = (v) => /^#[0-9a-f]{6}$/i.test(txt(v));
@@ -101,7 +105,9 @@ export function estilos(tema) {
 .wp { --acento2:${color('acento2')}; --fondo:${color('fondo')}; --texto:${color('texto')}; --acento:${color('acento')}; --acento-texto:${color('acentoTexto')}; --tarjeta:${color('tarjeta')};
   container-type:inline-size; min-height:100%; display:flex; flex-direction:column; justify-content:center; background:var(--fondo); color:var(--texto); font-family:${f.texto}; font-size:17px; line-height:1.6; text-align:center; overflow-wrap:break-word; }
 .wp *, .wp *::before, .wp *::after { box-sizing:border-box; }
-.wp h1, .wp h2, .wp h3 { font-family:${f.titulo}; line-height:1.18; margin:0; text-wrap:balance; }
+.wp h1, .wp h2, .wp h3 { font-family:${f.titulo}; line-height:1.18; margin:0; text-wrap:balance; white-space:pre-line; }
+.wp-grande, .wp font[size="5"] { font-size:1.3em; }
+.wp-chico, .wp font[size="2"] { font-size:.8em; }
 .wp h1 { font-size:clamp(30px, 7.4cqw, 54px); }
 .wp h2 { font-size:clamp(23px, 5cqw, 34px); }
 .wp h3 { font-size:18px; }
@@ -228,7 +234,7 @@ export function pintarPagina(destino, pagina, opciones = {}) {
   // Un texto de la página. Sin texto no se dibuja.
   const t = (padre, etiqueta, clase, valor, ruta) => {
     if (!txt(valor)) return null;
-    const e = crear(etiqueta, clase, valor);
+    const e = conFormato(crear(etiqueta, clase), valor);
     if (editar) e.dataset.ruta = ruta;
     padre.appendChild(e);
     return e;
@@ -316,7 +322,7 @@ export function pintarPagina(destino, pagina, opciones = {}) {
       if (!fondo && s.imagenModo !== 'arriba') imagen(caja, s);
       boton(caja, s, ruta, hayFormulario ? '#formulario' : '');
     } else if (s.tipo === 'pie') {
-      const lineas = txt(s.texto).split('\n').filter((l) => !SOLO_LEGALES.test(l)).join('\n').trim();
+      const lineas = txt(s.texto).split('\n').filter((l) => !SOLO_LEGALES.test(quitarMarcas(l))).join('\n').trim();
       t(caja, 'p', '', lineas, `${ruta}.texto`);
     } else if (s.tipo === 'documento') {
       sec.classList.add('wp-documento');
@@ -456,7 +462,7 @@ function formulario(s, ruta, t, opciones) {
   trampa.setAttribute('aria-hidden', 'true');
   f.appendChild(trampa);
   // En el editor es un <span>: dentro de un <button> no se puede escribir.
-  const enviar = crear(opciones.editar ? 'span' : 'button', 'wp-boton', txt(s.boton) || 'Quiero mi lugar');
+  const enviar = conFormato(crear(opciones.editar ? 'span' : 'button', 'wp-boton'), txt(s.boton) || 'Quiero mi lugar');
   if (!opciones.editar) enviar.type = 'submit';
   if (opciones.editar) enviar.dataset.ruta = `${ruta}.boton`;
   f.appendChild(enviar);
