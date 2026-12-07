@@ -12,7 +12,7 @@ import { ref as refArchivo, uploadBytes, getDownloadURL } from "https://www.gsta
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-functions.js";
 import { escaparHtml } from './util-html.js';
 import { ESTRATEGIAS_WEB } from './web-paginas.js';
-import { pintarPagina, enlaceSeguro, tieneFormulario,leerVideo, colorValido, TIPOS_SECCION, TEMA_BASE, ESTILOS, LEGALES, FUENTES_CSS } from '../web-publica/render.js';
+import { pintarPagina, enlaceSeguro, tieneFormulario,leerVideo, colorValido, TIPOS_SECCION, TEMA_BASE, ESTILOS, LEGALES, MEDIDAS, FUENTES_CSS } from '../web-publica/render.js';
 
 const esc = escaparHtml;
 const SITIO = 'https://web.somosuneq.com';
@@ -23,10 +23,10 @@ const nombreTipo = (id) => (TIPOS_PAGINA.find((t) => t.id === id) || {}).nombre 
 
 // Campos que se pueden cambiar en «Ajustes» de cada sección (además de hacer clic en los textos).
 const CAMPOS = {
-  portada: ['sobretitulo', 'titulo', 'texto', 'boton', 'enlace', 'imagen', 'imagenModo'], video: ['titulo', 'video', 'texto', 'boton', 'enlace'],
-  formulario: ['titulo', 'texto', 'boton', 'nota'], lista: ['titulo', 'texto', 'estilo'], texto: ['titulo', 'texto', 'imagen'],
-  agenda: ['titulo', 'texto'], clases: ['titulo', 'texto'], precio: ['titulo', 'precio', 'texto', 'boton', 'enlace'],
-  preguntas: ['titulo'], llamado: ['titulo', 'texto', 'boton', 'enlace'], pie: ['texto']
+  portada: ['sobretitulo', 'titulo', 'texto', 'boton', 'enlace', 'imagen', 'imagenModo'], video: ['titulo', 'video', 'texto', 'boton', 'enlace', 'imagen', 'imagenModo'],
+  formulario: ['titulo', 'texto', 'boton', 'nota'], lista: ['titulo', 'texto', 'estilo', 'imagen', 'imagenModo'], texto: ['titulo', 'texto', 'imagen', 'imagenModo'],
+  agenda: ['titulo', 'texto', 'imagen', 'imagenModo'], clases: ['titulo', 'texto', 'imagen', 'imagenModo'], precio: ['titulo', 'precio', 'texto', 'boton', 'enlace', 'imagen', 'imagenModo'],
+  preguntas: ['titulo', 'imagen', 'imagenModo'], llamado: ['titulo', 'texto', 'boton', 'enlace', 'imagen', 'imagenModo'], pie: ['texto']
 };
 const CAMPOS_ITEM = { lista: ['icono', 'titulo', 'texto'], agenda: ['cuando', 'titulo', 'texto'], clases: ['cuando', 'titulo', 'video', 'texto'], precio: ['titulo'], preguntas: ['titulo', 'texto'] };
 const ETIQUETAS = {
@@ -175,13 +175,13 @@ async function crearPlantilla() {
 
 /* ---------------- Rellenar una plantilla ---------------- */
 
-const MEDIDAS = {
-  logo: 'PNG sin fondo, 600 × 200 px',
-  arriba: '1600 × 600 px (horizontal)',
-  fondo: '1600 × 900 px (horizontal; se oscurece para que se lea el texto)',
-  abajo: '1200 × 800 px',
-  texto: '1200 × 800 px'
+// Dónde puede ir la imagen según la sección
+const MODOS = {
+  portada: [['arriba', 'De encabezado, arriba'], ['fondo', 'De fondo de la portada'], ['abajo', 'Debajo del texto']],
+  otras: [['abajo', 'Debajo del texto'], ['izquierda', 'A la izquierda del texto'], ['derecha', 'A la derecha del texto']]
 };
+const modosDe = (tipo) => (tipo === 'portada' ? MODOS.portada : MODOS.otras);
+const SIN_IMAGEN = ['formulario', 'pie'];
 const NOMBRES = { sobretitulo: 'Línea sobre el título', titulo: 'Título', texto: 'Texto', boton: 'Texto del botón', precio: 'Precio', nota: 'Nota bajo el botón', cuando: 'Cuándo' };
 
 function usarPlantilla(id) {
@@ -190,8 +190,13 @@ function usarPlantilla(id) {
   if (!pagina || !puedeDescartar()) return;
   delete pagina.formulario;   // cada página elige su propia lista
   if (pagina.tema) delete pagina.tema.logoUrl;
-  const portada = pagina.secciones.find((s) => s.tipo === 'portada');
-  if (portada && !portada.imagenModo) portada.imagenModo = portada.imagen ? 'abajo' : 'arriba';
+  // Una plantilla sin huecos marcados (las primeras) ofrece imagen en la portada y en las secciones de texto
+  const marcada = pagina.secciones.some((s) => s.pideImagen);
+  pagina.secciones.forEach((s) => {
+    if (!marcada && ['portada', 'texto'].includes(s.tipo)) s.pideImagen = true;
+    if (s.imagen) s.pideImagen = true;
+    if (s.pideImagen && !s.imagenModo) s.imagenModo = s.tipo === 'portada' && !s.imagen ? 'arriba' : 'abajo';
+  });
   doc = null;
   sucio = false;
   pintarEditor();
@@ -217,17 +222,17 @@ function campoImagen(donde, nombre, url, medida) {
 
 function htmlSeccionRelleno(s, i, hayFormulario) {
   const base = `secciones.${i}`;
+  const soloImagen = s.tipo === 'texto' && s.pideImagen && !s.titulo && !s.texto;
   const campos = ['sobretitulo', 'titulo', 'precio', 'texto', 'boton', 'nota']
-    .filter((c) => s[c] || (c === 'titulo' && s.tipo !== 'pie') || (c === 'texto' && ['portada', 'texto', 'pie'].includes(s.tipo)))
+    .filter((c) => s[c] || (!soloImagen && ((c === 'titulo' && s.tipo !== 'pie') || (c === 'texto' && ['portada', 'texto', 'pie'].includes(s.tipo)))))
     .map((c) => campoRelleno(`${base}.${c}`, NOMBRES[c], s[c], c === 'texto'));
   if (s.boton && !hayFormulario) campos.push(campoRelleno(`${base}.enlace`, 'Enlace del botón', s.enlace || 'https://…'));
   if (s.tipo === 'video') campos.push(campoRelleno(`${base}.video`, 'Video (código de VTurb o enlace de YouTube o Vimeo) · horizontal 16:9', 'Pega aquí tu video', true));
-  if (s.tipo === 'portada') {
-    campos.push(`<label class="wc-campo"><span>Cómo va la imagen</span><select data-rmodo="${i}">${[['arriba', 'De encabezado, arriba'], ['fondo', 'De fondo de la portada'], ['abajo', 'Debajo del texto']]
+  if (s.pideImagen) {
+    campos.push(`<label class="wc-campo"><span>Cómo va la imagen</span><select data-rmodo="${i}">${modosDe(s.tipo)
       .map(([v, n]) => `<option value="${v}"${s.imagenModo === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`);
-    campos.push(campoImagen(i, 'Imagen de la portada', s.imagen, MEDIDAS[s.imagenModo]));
+    campos.push(campoImagen(i, 'Imagen', s.imagen, MEDIDAS[s.imagenModo]));
   }
-  if (s.tipo === 'texto') campos.push(campoImagen(i, 'Imagen (opcional)', s.imagen, MEDIDAS.texto));
   const items = (s.items || []).map((x, j) => `<fieldset class="wc-item"><legend>Elemento ${j + 1}</legend>
     ${['cuando', 'titulo', 'texto'].filter((c) => x[c]).map((c) => campoRelleno(`${base}.items.${j}.${c}`, NOMBRES[c], x[c], c === 'texto')).join('')}
     ${s.tipo === 'clases' ? campoRelleno(`${base}.items.${j}.video`, 'Video de la clase · 16:9', 'Pega aquí el video', true) : ''}</fieldset>`).join('');
@@ -276,7 +281,10 @@ async function crearDesdePlantilla() {
     const objeto = partes.reduce((o, p) => (o ? o[p] : o), pagina);
     if (objeto) objeto[ultimo] = valor.trim();
   });
-  pagina.secciones.forEach((s) => { if (!s.imagen) delete s.imagenModo; });
+  pagina.secciones.forEach((s) => {
+    if (!s.imagen) delete s.imagenModo;
+    delete s.pideImagen;
+  });
   await hacer(estilo === 'instrucciones' ? 'La IA está definiendo el estilo…' : 'Creando la página…', async () => {
     if (estilo === 'instrucciones') {
       // De la IA se toma solo el diseño: los textos, imágenes y secciones quedan tal como se llenaron.
@@ -693,13 +701,13 @@ function controlSeccion(accion, i) {
   pintarVista();
 }
 
-function htmlCampo(campo, valor, donde) {
+function htmlCampo(campo, valor, donde, tipo) {
   const atributos = `data-campo="${campo}" data-donde="${donde}"`;
   if (campo === 'estilo') {
     return `<label class="wc-campo"><span>${ETIQUETAS[campo]}</span><select ${atributos}>${[['tarjetas', 'Cajas'], ['puntos', 'Lista con ✓'], ['pasos', 'Pasos numerados']].map(([v, n]) => `<option value="${v}"${valor === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
   }
   if (campo === 'imagenModo') {
-    return `<label class="wc-campo"><span>${ETIQUETAS[campo]}</span><select ${atributos}>${[['abajo', 'Debajo del texto'], ['arriba', 'De encabezado, arriba'], ['fondo', 'De fondo de la portada']].map(([v, n]) => `<option value="${v}"${(valor || 'abajo') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
+    return `<label class="wc-campo"><span>${ETIQUETAS[campo]}</span><select ${atributos}>${modosDe(tipo).map(([v, n]) => `<option value="${v}"${(valor || 'abajo') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
   }
   if (campo === 'imagen') {
     return `<div class="wc-campo"><span>${ETIQUETAS[campo]}</span><span class="wc-botones">
@@ -720,7 +728,8 @@ function pintarAjustesSeccion() {
   c.innerHTML = `
     <div class="wc-seccion">
       <div class="wc-cabeza"><h4>⚙ ${esc(TIPOS_SECCION[s.tipo])}</h4><button type="button" class="btn btn--ghost" data-act="cerrar-seccion">Listo</button></div>
-      ${(CAMPOS[s.tipo] || []).map((campo) => htmlCampo(campo, s[campo], 's')).join('')}
+      ${doc.clase === 'plantilla' && !SIN_IMAGEN.includes(s.tipo) ? `<label class="wc-casilla"><input type="checkbox" data-pideimagen${s.pideImagen ? ' checked' : ''}> Esta sección lleva imagen</label>` : ''}
+      ${(CAMPOS[s.tipo] || []).map((campo) => htmlCampo(campo, s[campo], 's', s.tipo)).join('')}
       ${s.tipo === 'pie' ? '' : `<label class="wc-campo"><span>Fondo</span><select data-campo="fondo" data-donde="s">${[['normal', 'Normal'], ['suave', 'Suave'], ['acento', 'Color de los botones']].map(([v, n]) => `<option value="${v}"${(s.fondo || 'normal') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`}
       ${camposItem ? `
         ${(s.items || []).map((x, j) => `<fieldset class="wc-item"><legend>Elemento ${j + 1}</legend>${camposItem.map((campo) => htmlCampo(campo, x[campo], String(j))).join('')}
@@ -757,6 +766,7 @@ const ACCIONES = {
     return hacer('Guardando la plantilla…', async () => {
       const pagina = copia(doc.pagina);
       delete pagina.formulario;
+      pagina.secciones.forEach((s) => { if (s.imagen) s.pideImagen = true; });
       const nueva = push(ref(db, 'webStudio/plantillas'));
       const datos = { nombre: nombre.trim().slice(0, 80), tipo: doc.tipo, contenido: JSON.stringify(pagina), origen: '', actualizadaEn: Date.now() };
       await set(nueva, datos);
@@ -845,7 +855,11 @@ function alCambiar(ev) {
   } else if (e.matches('[data-logo]')) { doc.pagina.tema = { ...TEMA_BASE, ...(doc.pagina.tema || {}), logo: e.checked }; pintarVista(); }
   else if (e.matches('[data-fuente]')) { doc.pagina.tema = { ...TEMA_BASE, ...(doc.pagina.tema || {}), fuente: e.value }; pintarVista(); }
   else if (e.dataset.form) doc.pagina.formulario = { ...(doc.pagina.formulario || {}), [e.dataset.form]: e.value.trim() };
-  else if (e.dataset.campo) {
+  else if (e.matches('[data-pideimagen]')) {
+    const s = doc.pagina.secciones[seccionAbierta];
+    if (e.checked) s.pideImagen = true; else delete s.pideImagen;
+    pintarVista();
+  } else if (e.dataset.campo) {
     const s = doc.pagina.secciones[seccionAbierta];
     const objeto = s && (e.dataset.donde === 's' ? s : s.items[Number(e.dataset.donde)]);
     if (!objeto) return;
