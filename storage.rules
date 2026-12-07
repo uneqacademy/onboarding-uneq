@@ -125,6 +125,14 @@ service firebase.storage {
       allow delete: if equipo() && request.auth.uid == uid;
     }
 
+    // Imágenes de los correos de Email Marketing. Los correos las muestran con su dirección con token (sin sesión);
+    // no se reemplazan ni se borran, para que los correos ya enviados las sigan mostrando.
+    match /email-imagenes/{archivo} {
+      allow get: if equipo();
+      allow create: if equipo() && request.resource.size < 2 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|gif)');
+    }
+
     // --- Contratos: solo el equipo ---
     match /acuerdos/{cicloId} {
       allow read: if equipo();

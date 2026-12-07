@@ -14,6 +14,8 @@ import { db, auth } from './firebase-config.js';
 import { escaparHtml } from './util-html.js';
 import { ref, get, set, update, push, remove, onValue, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { renderCorreo, urlSegura } from './email-plantilla.js';
+import { crearEditor, resumenDe } from './email-editor.js';
+import { revisarCorreo } from './email-revision.js';
 import { conBase } from './email-contactos.js';
 import { crearTablas, ESTADOS_CONTACTO } from './email-tablas.js';
 import { crearFormularios } from './email-formularios.js';
@@ -22,6 +24,7 @@ import { crearDashboard } from './email-dashboard.js';
 const esc = escaparHtml;
 const ESTADOS = { borrador: 'Borrador', programado: 'Programado', enviando: 'Enviando', enviado: 'Enviado', cancelado: 'Detenido', error: 'Con error' };
 const CAMPOS = ['listaId', 'asunto', 'vistaPrevia', 'titulo', 'cuerpo', 'botonTexto', 'botonUrl'];
+const DEL_FORMULARIO = ['listaId', 'asunto', 'vistaPrevia'];   // lo demás sale de los bloques
 const icono = (trazos) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${trazos}</svg>`;
 // Menú de la sección: nombre, nombre corto (pantallas angostas) e ícono.
 const PESTANAS = {
@@ -42,6 +45,8 @@ let vista = 'dashboard';
 let sub = '';               // subsección de la pestaña (Todos/Listas/Segmentos, Mis campañas/Crea con IA, Formularios…)
 let editando = null;        // id del correo abierto
 let sucio = false;          // hay algo escrito sin guardar en la pantalla actual
+let anchoPrevia = 640;      // vista previa: 640 escritorio, 375 teléfono
+let verPrevia = false;      // en el teléfono: se ve la vista previa en vez de la edición
 let aviso = { texto: '', tipo: '' };
 
 const lista = (x) => Object.entries(x || {}).filter(([, v]) => v);
@@ -84,6 +89,8 @@ export function conectarEmail(cont) {
   tablas.verCampanas('enviadas');
   const raiz = cont.querySelector('#em-raiz');
   caja = raiz;
+  editor.olvidar();
+  editor.conectar(raiz);
   raiz.addEventListener('click', alHacerClic);
   raiz.addEventListener('input', alEscribir);
   raiz.addEventListener('change', alCambiar);
@@ -125,13 +132,14 @@ function pintar() {
   if (conFicha) cuerpo.innerHTML = formularios.htmlFicha();
   else if (vista === 'dashboard') cuerpo.innerHTML = dashboard.html();
   else if (vista === 'contactos') cuerpo.innerHTML = tablas.htmlContactos();
-  else if (vista === 'campanas' && editando) cuerpo.innerHTML = htmlEditor();
+  else if (vista === 'campanas' && editando) { prepararEditor(); cuerpo.innerHTML = htmlEditor(); }
   else if (vista === 'campanas' && sub === 'crear') { cuerpo.innerHTML = `${menuCampanas()}${htmlCrear()}`; cargarEstrategias(); }
   else if (vista === 'campanas') cuerpo.innerHTML = `${menuCampanas()}${tablas.htmlCampanas()}`;
   else if (vista === 'automatizaciones') cuerpo.innerHTML = htmlAutomatizaciones();
   else cuerpo.innerHTML = htmlAjustes();
   sucio = false;
   if (vista === 'campanas' && editando) { pintarEstado(); pintarVistaPrevia(); }
+  else verPrevia = false;
 }
 
 const sePuedeSalir = () => {
@@ -168,22 +176,31 @@ function detalleDe(c) {
   return c.sugeridoEn ? `Fecha sugerida: ${fechaLarga(c.sugeridoEn)}` : 'Sin fecha';
 }
 
+const enviadoYa = (c) => c.estado === 'enviado' || c.estado === 'enviando';
+
+// Carga los bloques del correo abierto (uno ya enviado se ve como salió, sin el encabezado predeterminado de ahora).
+function prepararEditor() {
+  const c = datos.correos[editando];
+  editor.abrir(editando, c, enviadoYa(c) ? {} : datos.config);
+}
+
 function htmlEditor() {
   const c = datos.correos[editando];
-  const fijo = c.estado === 'enviado' || c.estado === 'enviando';
+  const fijo = enviadoYa(c);
   const x = fijo ? 'disabled' : '';
+  const pestana = (ver, nombre) => `<button type="button" class="${verPrevia === ver ? 'is-active' : ''}" data-act="ver-previa" data-id="${ver ? 1 : ''}">${nombre}</button>`;
   return `<div class="em-acciones">${boton('volver', '← Todos los correos')}</div>
     <div id="em-estado"></div>
-    <div class="em-editor">
-      <div>
-        ${panel('Contenido', `
+    <div class="em-sub em-solo-movil">${pestana(false, 'Editar')}${pestana(true, 'Vista previa')}</div>
+    <div class="em-editor${verPrevia ? ' ver-previa' : ''}">
+      <div class="em-edicion">
+        ${panel('Datos del correo', `
           ${campo('Lista de contactos', `<select id="em-listaId" ${x}>${opcionesListas(c.listaId, 'Elige una lista…')}</select>`)}
           ${campo('Asunto', entrada('em-asunto', c.asunto, `maxlength="200" ${x}`))}
-          ${campo('Texto de vista previa', entrada('em-vistaPrevia', c.vistaPrevia, `maxlength="200" ${x}`), 'Se lee junto al asunto en la bandeja de entrada.')}
-          ${campo('Título dentro del correo', entrada('em-titulo', c.titulo, `maxlength="200" ${x}`))}
-          ${campo('Texto', area('em-cuerpo-texto', c.cuerpo, 14, `maxlength="20000" ${x}`), `{nombre} pone el primer nombre. También: {apellido}, {telefono}${lista(datos.campos).map(([id]) => `, {${esc(id)}}`).join('')}. **palabra** la deja en negrita.`)}
-          <div class="field-grid">${campo('Texto del botón', entrada('em-botonTexto', c.botonTexto, `maxlength="60" ${x}`))}${campo('Enlace del botón', entrada('em-botonUrl', c.botonUrl, `maxlength="500" placeholder="https://" ${x}`))}</div>
-          <div class="em-acciones">${fijo ? '' : boton('guardar', 'Guardar', 'btn--primary')}${boton('duplicar', 'Duplicar')}${c.estado === 'enviando' ? '' : boton('eliminar', 'Eliminar', 'btn--danger')}</div>`)}
+          ${campo('Texto de vista previa', entrada('em-vistaPrevia', c.vistaPrevia, `maxlength="200" ${x}`), 'Se lee junto al asunto en la bandeja de entrada.')}`)}
+        ${fijo ? '' : panel('Contenido', editor.html())}
+        ${fijo ? '' : '<div id="em-revision"></div>'}
+        <div class="em-acciones">${fijo ? '' : boton('guardar', 'Guardar', 'btn--primary')}${boton('duplicar', 'Duplicar')}${c.estado === 'enviando' ? '' : boton('eliminar', 'Eliminar', 'btn--danger')}</div>
         ${fijo ? '' : panel('Enviar', `
           ${campo('Prueba a este correo', `<input id="em-prueba" type="email" value="${esc(auth.currentUser?.email || '')}">`)}
           <div class="em-acciones">${boton('prueba', 'Enviar prueba')}</div>
@@ -192,8 +209,8 @@ function htmlEditor() {
       </div>
       <div class="em-previa">${panel('Vista previa', `
         <div class="em-bandeja" id="em-bandeja"></div>
-        <div class="em-acciones">${boton('ancho', 'Escritorio', 'btn--ghost is-active', 'data-ancho="100%"')}${boton('ancho', 'Teléfono', 'btn--ghost', 'data-ancho="375px"')}</div>
-        <iframe id="em-iframe" title="Vista previa del correo" sandbox=""></iframe>`)}</div>
+        <div class="em-acciones">${boton('ancho', 'Escritorio', anchoPrevia === 640 ? 'btn--ghost is-active' : 'btn--ghost', 'data-ancho="640"')}${boton('ancho', 'Teléfono', anchoPrevia === 375 ? 'btn--ghost is-active' : 'btn--ghost', 'data-ancho="375"')}</div>
+        <div class="em-marco" id="em-marco"><iframe id="em-iframe" title="Vista previa del correo" sandbox="allow-same-origin"></iframe></div>`)}</div>
     </div>`;
 }
 
@@ -205,8 +222,10 @@ function pintarEstado() {
 
 function leerEditor() {
   const c = { ...datos.correos[editando] };
-  CAMPOS.forEach((k) => { const s = k === 'cuerpo' ? '#em-cuerpo-texto' : `#em-${k}`; if ($(s)) c[k] = valor(s); });
-  return c;
+  DEL_FORMULARIO.forEach((k) => { if ($(`#em-${k}`)) c[k] = valor(`#em-${k}`); });
+  if (enviadoYa(c)) return c;
+  const bloques = editor.bloques();
+  return { ...c, bloques, ...resumenDe(bloques) };
 }
 
 function pintarVistaPrevia() {
@@ -214,16 +233,45 @@ function pintarVistaPrevia() {
   if (!marco) return;
   const muestra = { apellido: 'Pérez', telefono: '+56 9 1234 5678', correo: 'camila@correo.com' };
   lista(datos.campos).forEach(([id, c]) => { muestra[id] = c.nombre; });
-  const m = renderCorreo({ correo: leerEditor(), config: datos.config, nombre: 'Camila', campos: muestra, enlaceBaja: '#' });
-  marco.srcdoc = m.html;
-  $('#em-bandeja').innerHTML = `<strong>${esc(m.asunto || 'Sin asunto')}</strong><span>${esc(leerEditor().vistaPrevia || '')}</span>`;
+  const c = leerEditor();
+  const fijo = enviadoYa(c);
+  const m = renderCorreo({ correo: c, config: fijo ? { ...datos.config, encabezado: null } : datos.config, nombre: 'Camila', campos: muestra, enlaceBaja: '#' });
+  const pagina = m.html.replace('<head>', '<head><base target="_blank">');
+  // Cambiar solo el contenido mantiene el lugar donde se estaba mirando.
+  const doc = marco.contentDocument;
+  if (marco.dataset.listo && doc && doc.body) doc.body.innerHTML = new DOMParser().parseFromString(pagina, 'text/html').body.innerHTML;
+  else { marco.srcdoc = pagina; marco.addEventListener('load', () => { marco.dataset.listo = '1'; }, { once: true }); }
+  $('#em-bandeja').innerHTML = `<strong>${esc(m.asunto || 'Sin asunto')}</strong><span>${esc(c.vistaPrevia || '')}</span>`;
+  ajustarPrevia();
+  const rev = $('#em-revision');
+  if (rev) {
+    const { avisos, kb } = revisarCorreo({ asunto: c.asunto, bloques: c.bloques, html: m.html });
+    rev.innerHTML = avisos.length
+      ? `<div class="em-aviso em-aviso--ojo"><strong>Revisa antes de enviar (pesa ${kb} KB):</strong><ul>${avisos.map((a) => `<li>${esc(a)}</li>`).join('')}</ul></div>`
+      : `<div class="em-aviso em-aviso--ok">Sin observaciones. El correo pesa ${kb} KB.</div>`;
+  }
 }
+
+// La vista previa se dibuja al ancho real (escritorio o teléfono) y se reduce para que quepa.
+function ajustarPrevia() {
+  const caja2 = $('#em-marco');
+  const marco = $('#em-iframe');
+  if (!caja2 || !marco || !caja2.clientWidth) return;
+  const escala = Math.min(1, caja2.clientWidth / anchoPrevia);
+  marco.style.width = `${anchoPrevia}px`;
+  marco.style.height = `${Math.round(620 / escala)}px`;
+  marco.style.transform = `scale(${escala})`;
+  marco.style.left = `${Math.max(0, (caja2.clientWidth - anchoPrevia * escala) / 2)}px`;
+}
+window.addEventListener('resize', ajustarPrevia);
 
 async function guardar(extra = {}) {
   const c = leerEditor();
-  if (c.botonUrl && !urlSegura(c.botonUrl)) throw new Error('El enlace del botón debe empezar con https://');
+  const mal = (c.bloques || []).find((b) => b.enlace && !urlSegura(b.enlace));
+  if (mal) throw new Error(`El enlace «${mal.enlace}» debe empezar con https://`);
   const cambios = { actualizadoEn: Date.now(), ...extra };
   CAMPOS.forEach((k) => { cambios[k] = c[k] || ''; });
+  cambios.bloques = c.bloques;
   sucio = false;
   await update(ref(db, `emailMarketing/correos/${editando}`), cambios);
 }
@@ -231,7 +279,8 @@ async function guardar(extra = {}) {
 // Lo que falta para poder enviar (mismas condiciones que revisa el servidor).
 function faltaPara(c, conLista) {
   if (!datos.config?.remitenteCorreo || !datos.config?.identificacion) return 'Completa el remitente y la identificación en Ajustes.';
-  if (!c.asunto || !c.cuerpo) return 'El correo necesita asunto y texto.';
+  if (!c.asunto || !c.cuerpo) return 'El correo necesita asunto y al menos un bloque de texto.';
+  if ((c.bloques && Object.values(c.bloques) || []).some((b) => b.tipo === 'boton' && !urlSegura(b.enlace))) return 'Hay un botón sin enlace (debe empezar con https://). Complétalo o elimínalo.';
   if (conLista && !c.listaId) return 'Elige la lista de contactos.';
   if (conLista && !activosDe(c.listaId)) return 'Esa lista no tiene contactos activos.';
   return '';
@@ -268,6 +317,7 @@ const ACCIONES = {
     const c = datos.correos[editando].estado === 'enviado' ? datos.correos[editando] : leerEditor();
     const copia = { estado: 'borrador', creadoEn: Date.now() };
     CAMPOS.forEach((k) => { copia[k] = c[k] || ''; });
+    if (c.bloques) copia.bloques = Object.values(c.bloques);
     const nuevo = push(ref(db, 'emailMarketing/correos'));
     await set(nuevo, copia);
     sucio = false;
@@ -314,7 +364,14 @@ const ACCIONES = {
   async 'detener'() { await set(ref(db, `emailMarketing/detener/${editando}`), true); decir('Deteniendo el envío. Lo ya enviado no se puede recuperar.'); },
   'ancho'(b) {
     caja.querySelectorAll('[data-ancho]').forEach((x) => x.classList.toggle('is-active', x === b));
-    $('#em-iframe').style.width = b.dataset.ancho;
+    anchoPrevia = Number(b.dataset.ancho);
+    ajustarPrevia();
+  },
+  'ver-previa'(b) {
+    verPrevia = !!b.dataset.id;
+    caja.querySelectorAll('[data-act="ver-previa"]').forEach((x) => x.classList.toggle('is-active', x === b));
+    $('.em-editor').classList.toggle('ver-previa', verPrevia);
+    ajustarPrevia();
   },
   async 'programar-secuencia'(b) {
     const borradores = lista(datos.correos).filter(([, c]) => c.secuenciaId === b.dataset.id && c.estado === 'borrador').sort(([, a], [, z]) => a.sugeridoEn - z.sugeridoEn);
@@ -341,6 +398,7 @@ const comunes = {
   claveCorreo, correoValido, chip, detalleDe,
   sub: () => sub,
   vista: () => vista,
+  ensuciar: () => { sucio = true; },
   datos: () => datos,
   caja: () => caja,
   limpiar: () => { sucio = false; },
@@ -349,7 +407,8 @@ const comunes = {
 const formularios = crearFormularios(comunes);
 const tablas = crearTablas(comunes);
 const dashboard = crearDashboard(comunes);
-const accionDe = (nombre) => ACCIONES[nombre] || formularios.acciones[nombre] || tablas.acciones[nombre] || dashboard.acciones[nombre];
+const editor = crearEditor(comunes, () => pintarVistaPrevia());
+const accionDe = (nombre) => ACCIONES[nombre] || formularios.acciones[nombre] || tablas.acciones[nombre] || dashboard.acciones[nombre] || editor.acciones[nombre];
 
 async function alHacerClic(e) {
   const tab = e.target.closest('[data-tab]');
@@ -368,6 +427,7 @@ async function alHacerClic(e) {
 }
 
 function alEscribir(e) {
+  if (editor.alEscribir(e.target) || e.target.dataset.subir) return;
   if (tablas.alEscribir(e.target)) return;
   if (e.target.id === 'em-prueba' || e.target.id === 'em-cuando' || e.target.readOnly) return;
   sucio = true;
@@ -375,6 +435,7 @@ function alEscribir(e) {
 }
 
 async function alCambiar(e) {
+  if (editor.alCambiar(e.target)) return;
   if (tablas.alCambiar(e.target)) return;
   if (e.target.id === 'em-archivo' && e.target.files[0]) { $('#em-csv').value = await e.target.files[0].text(); sucio = true; }
 }
@@ -478,6 +539,6 @@ async function guardarAjustes() {
   if (c.cola && !/^https:\/\/sqs\.[a-z]{2}-[a-z]+-\d\.amazonaws\.com\/\d{12}\/[A-Za-z0-9_-]{1,80}$/.test(c.cola)) return decir('Esa dirección no es una cola de Amazon (empieza con https://sqs.).', 'error');
   if (!c.conjunto !== !c.cola) return decir('Para medir aperturas y clics completa el conjunto y la cola, o deja ambos vacíos.', 'error');
   sucio = false;
-  await set(ref(db, 'emailMarketing/config'), c);
+  await update(ref(db, 'emailMarketing/config'), c);   // sin borrar el encabezado predeterminado
   decir('Ajustes guardados.', 'ok');
 }
