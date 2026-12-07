@@ -8,6 +8,8 @@
       "firebase.web.json",
       ".firebaserc",
       "**/.*",
+      "**/.*/**",
+      "**/gha-creds-*.json",
       "**/node_modules/**",
       "CLAUDE.md",
       "CNAME",
