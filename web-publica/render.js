@@ -73,7 +73,7 @@ export function estilos(tema) {
   const f = FUENTES[t.fuente] || FUENTES.moderna;
   return `
 .wp { --acento2:${color('acento2')}; --fondo:${color('fondo')}; --texto:${color('texto')}; --acento:${color('acento')}; --acento-texto:${color('acentoTexto')}; --tarjeta:${color('tarjeta')};
-  container-type:inline-size; min-height:100%; background:var(--fondo); color:var(--texto); font-family:${f.texto}; font-size:17px; line-height:1.6; text-align:center; overflow-wrap:break-word; }
+  container-type:inline-size; min-height:100%; display:flex; flex-direction:column; justify-content:center; background:var(--fondo); color:var(--texto); font-family:${f.texto}; font-size:17px; line-height:1.6; text-align:center; overflow-wrap:break-word; }
 .wp *, .wp *::before, .wp *::after { box-sizing:border-box; }
 .wp h1, .wp h2, .wp h3 { font-family:${f.titulo}; line-height:1.18; margin:0; text-wrap:balance; }
 .wp h1 { font-size:clamp(30px, 7.4cqw, 54px); }
