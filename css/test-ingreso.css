@@ -1,0 +1,88 @@
+/* Página pública /test: fondo oscuro, colores Efecto 2E (azul y morado). */
+:root {
+  --fondo: #070914;
+  --tarjeta: #10142a;
+  --borde: #232a4d;
+  --texto: #eef1ff;
+  --suave: #a6aed3;
+  --azul: #2f76ff;
+  --morado: #8e0da4;
+  --degrade: linear-gradient(100deg, var(--azul), var(--morado));
+}
+* { box-sizing: border-box; }
+html { background: var(--fondo); color-scheme: dark; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(700px 420px at 8% -5%, rgba(47, 118, 255, .22), transparent 70%),
+    radial-gradient(700px 480px at 100% 12%, rgba(142, 13, 164, .22), transparent 70%),
+    var(--fondo);
+  color: var(--texto);
+  font: 16px/1.6 Inter, system-ui, sans-serif;
+}
+h1, h2, h3 { font-family: Sora, Inter, sans-serif; line-height: 1.25; margin: 0 0 12px; }
+h1 { font-size: clamp(28px, 6vw, 40px); }
+h2 { font-size: 22px; }
+h3 { font-size: 17px; }
+p { margin: 0 0 14px; }
+a { color: #8fb4ff; }
+
+.ti-marca { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 22px 16px 6px; font: 700 18px Sora, sans-serif; letter-spacing: .18em; }
+.ti-contenedor { width: min(680px, 100% - 32px); margin: 0 auto; padding: 18px 0 24px; }
+.ti-pie { text-align: center; padding: 8px 16px 28px; font-size: 13px; }
+.ti-pie a { color: var(--suave); }
+
+.ti-tarjeta { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 18px; padding: 22px; margin-bottom: 18px; }
+.ti-centro { text-align: center; }
+.ti-suave { color: var(--suave); }
+.ti-sup { font-size: 12px; font-weight: 700; letter-spacing: .16em; color: #8fb4ff; text-transform: uppercase; margin-bottom: 8px; }
+
+.ti-boton {
+  display: inline-block; width: 100%; max-width: 360px; border: 0; border-radius: 999px; padding: 15px 26px;
+  background: var(--degrade); color: #fff; font: 700 16px Inter, sans-serif; text-align: center; text-decoration: none; cursor: pointer;
+}
+.ti-boton:hover:not(:disabled) { filter: brightness(1.12); }
+.ti-boton:disabled { opacity: .55; cursor: default; }
+.ti-boton--linea { background: transparent; border: 1px solid var(--borde); color: var(--suave); max-width: 160px; }
+.ti-acciones { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.ti-acciones .ti-boton:last-child { margin-left: auto; max-width: 280px; }
+
+.ti-avance { height: 6px; background: var(--borde); border-radius: 99px; overflow: hidden; margin-bottom: 18px; }
+.ti-avance span { display: block; height: 100%; background: var(--degrade); }
+
+.ti-pregunta { padding: 16px 0; border-top: 1px solid var(--borde); }
+.ti-pregunta label { display: block; font-weight: 600; margin-bottom: 10px; }
+.ti-deslizador { display: flex; align-items: center; gap: 14px; }
+.ti-deslizador input { flex: 1; min-width: 0; height: 28px; accent-color: var(--azul); cursor: pointer; }
+.ti-deslizador output { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border-radius: 12px; background: var(--degrade); font-weight: 700; }
+.ti-anclas { display: flex; justify-content: space-between; gap: 16px; font-size: 12px; color: var(--suave); padding-right: 56px; }
+.ti-anclas span:last-child { text-align: right; }
+
+.ti-campo { display: block; margin-bottom: 14px; font-weight: 600; text-align: left; }
+.ti-campo input { display: block; width: 100%; margin-top: 6px; padding: 13px 14px; border-radius: 12px; border: 1px solid var(--borde); background: #090c1b; color: var(--texto); font: 400 16px Inter, sans-serif; }
+.ti-campo input:focus { outline: 2px solid var(--azul); border-color: transparent; }
+.ti-casilla { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--suave); text-align: left; margin-bottom: 18px; }
+.ti-casilla input { width: 20px; height: 20px; flex: none; accent-color: var(--azul); margin-top: 1px; }
+.ti-error { color: #ff8f9c; font-size: 14px; min-height: 1.4em; }
+
+.ti-barra { display: grid; grid-template-columns: minmax(100px, 38%) 1fr 26px; gap: 10px; align-items: center; margin: 11px 0; font-size: 14px; }
+.ti-barra__pista { height: 12px; background: #080b19; border-radius: 99px; overflow: hidden; }
+.ti-barra__pista span { display: block; height: 100%; border-radius: 99px; }
+.ti-barra__valor { text-align: right; font-weight: 700; }
+.ti-barra--top { font-weight: 700; }
+
+.ti-invitacion { background: linear-gradient(135deg, rgba(47, 118, 255, .25), rgba(142, 13, 164, .32)), var(--tarjeta); text-align: center; padding: 30px 22px; }
+
+.ti-girando { display: inline-block; width: 15px; height: 15px; margin-right: 8px; vertical-align: -2px; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: ti-giro .8s linear infinite; }
+@keyframes ti-giro { to { transform: rotate(360deg); } }
+
+/* Informe que se convierte en PDF (fuera de pantalla). */
+.ti-informe { position: fixed; left: -10000px; top: 0; width: 720px; background: var(--fondo); color: var(--texto); }
+.ti-informe .ti-tarjeta { margin: 0; }
+.ti-informe ul { margin: 0 0 14px; padding-left: 20px; }
+.ti-paso { margin-bottom: 12px; }
+
+@media (max-width: 520px) {
+  .ti-tarjeta { padding: 18px 16px; }
+}

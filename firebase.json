@@ -16,7 +16,9 @@
     ],
     "rewrites": [
       { "source": "/agenda", "destination": "/agendamiento/agendamiento.html" },
-      { "source": "/agenda/", "destination": "/agendamiento/agendamiento.html" }
+      { "source": "/agenda/", "destination": "/agendamiento/agendamiento.html" },
+      { "source": "/test", "destination": "/test.html" },
+      { "source": "/test/", "destination": "/test.html" }
     ],
     "redirects": [
       { "source": "/closer", "destination": "/", "type": 302 },
