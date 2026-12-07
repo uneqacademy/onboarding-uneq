@@ -65,3 +65,5 @@
   #luneq-web .wc-origen { grid-template-columns: 1fr; }
   #luneq-web .wc-caja { padding: 14px; }
 }
+
+#luneq-web .wc-casilla { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 13.5px; }
