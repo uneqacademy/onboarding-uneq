@@ -4,7 +4,7 @@
    No usa sesión ni el SDK de Firebase: lee solo ESA página (webPublicas/{dirección} o webVistas/{clave}); las reglas no
    dejan listar. El registro entra a Email Marketing como el de cualquier formulario web (emailMarketing/entradas). */
 
-import { pintarPagina, enlaceSeguro, FUENTES_CSS } from './render.js';
+import { pintarPagina, enlaceSeguro, colorValido, FUENTES_CSS, TEMA_BASE } from './render.js';
 
 const BASE = 'https://onboarding-uneq-default-rtdb.firebaseio.com';
 const destino = document.getElementById('pagina');
@@ -40,6 +40,9 @@ async function iniciar() {
   const pagina = JSON.parse(dato.contenido);
 
   document.title = pagina.titulo || 'UNEQ';
+  // El fondo del documento es el de la página: así no asoma blanco al rebotar el desplazamiento ni en pantallas altas
+  const fondo = pagina.tema && pagina.tema.fondo;
+  document.documentElement.style.background = colorValido(fondo) ? fondo : TEMA_BASE.fondo;
   const fuentes = document.createElement('link');
   fuentes.rel = 'stylesheet';
   fuentes.href = FUENTES_CSS;
