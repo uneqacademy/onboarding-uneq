@@ -155,7 +155,7 @@ export function crearFormularios(h) {
 
   function htmlAsignacion(token, f) {
     const vistos = lista((h.datos().formulariosVistos || {})[token]);
-    if (!vistos.length) return '<p class="em-vacio">Todavía no ha llegado ningún registro. Haz uno de prueba en tu página: los campos aparecerán aquí solos.</p>';
+    if (!vistos.length) return '<p class="em-vacio">Todavía no ha llegado ningún registro. Haz uno de prueba en tu página: los campos aparecerán aquí solos. Si se llaman igual que los de otra conexión, quedarán asignados sin que hagas nada.</p>';
     const usados = new Set(Object.values(f.mapa || {}));
     const filas = vistos.map(([k, v]) => {
       let elegido = (f.mapa || {})[k] || '';
@@ -183,7 +183,7 @@ export function crearFormularios(h) {
         <p class="em-ayuda">En tu formulario: Configurar → Agregar integración → Webhook → <strong>POST + JSON</strong>. Guarda la integración y publica la página.</p>
         ${campo('Dirección (URL del Webhook)', `<div class="em-linea"><input id="em-url" type="text" readonly value="${esc(direccion(abierto))}">${copiar('em-url')}</div>`, 'Es privada: quien la tenga puede agregar registros. No la publiques.')}
         ${campo('Modelo de datos (si GreatPages lo pide)', `${area('em-modelo', MODELO, 3, 'readonly')}<div class="em-acciones">${copiar('em-modelo')}</div>`, 'Lo que va entre {{ }} debe ser la variable que GreatPages muestra para cada campo. Agrega una línea por cada campo extra.')}`)}
-      ${panel('2. Asigna los campos', `${htmlAsignacion(abierto, f)}
+      ${panel('2. Asigna los campos', `${f.copiadoDe ? `<div class="em-aviso">Se copió la asignación de «${esc(f.copiadoDe)}» porque los campos se llaman igual. Revísala; si cambias algo, guarda.</div>` : ''}${htmlAsignacion(abierto, f)}
         ${espera.length ? `<div class="em-aviso">Registros en espera: ${espera.length} (${esc(motivos)}). No se pierden: pasan a contactos al guardar la asignación.</div>
           <div class="em-acciones">${boton('form-procesar', 'Procesar de nuevo')}${boton('form-descartar', 'Descartar los que esperan', 'btn--danger')}</div>` : ''}`)}
       ${panel('Opciones', `
@@ -265,7 +265,7 @@ export function crearFormularios(h) {
         const destino = e.destino === '__nuevo__' ? await crearCampo(e.nombre) : e.destino;
         if (destino) mapa[e.k] = destino;
       }
-      await update(ref(db, `emailMarketing/formularios/${token}`), { mapa, listo: true });
+      await update(ref(db, `emailMarketing/formularios/${token}`), { mapa, listo: true, copiadoDe: null });
       h.pintar();
       await procesar(token);
     },
