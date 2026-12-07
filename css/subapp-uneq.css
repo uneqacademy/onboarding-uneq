@@ -298,3 +298,7 @@ body.tema-staff #sidebar .sidebar-acciones-alumno .btn--ghost { color: #fff; }
 #view-laboratorio-ia.luneq-web { display: none !important; }
 #luneq-web { min-height: 55vh; border-radius: 16px; background: #fff; border: 1px solid #dae4f0; }
 #luneq-web.hidden { display: none; }
+
+/* Laboratorio UNEQ: eliminar contenidos anteriores */
+#view-laboratorio-ia .luneq-borrar { float: right; margin-left: 10px; padding: 3px 12px; border-radius: 999px; border: 1px solid rgba(255, 120, 130, 0.45); background: transparent; color: #ff9aa5; font: inherit; font-size: 12.5px; cursor: pointer; }
+#view-laboratorio-ia .luneq-borrar:hover { background: rgba(255, 90, 110, 0.16); color: #fff; }

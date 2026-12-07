@@ -90,7 +90,7 @@ async function cargarHistorial(alumnoId, contenedor, nombresFormato, editable) {
   if (!lista.length) { contenedor.innerHTML = '<p class="text-soft">Aún no hay contenidos generados.</p>'; return; }
   contenedor.innerHTML = lista.map((g, n) => `
     <details class="lab-historial__item lab-acordeon">
-      <summary><strong>${esc(g.etapaNombre || g.etapa || '')}${g.flujoNombre ? ` · Flujo: ${esc(g.flujoNombre)}` : g.tipoContenido === 'ideas' ? ' · Ideas para tu grupo' : ''}${nombreTipoUneq(g.tipoContenido)}</strong> · ${esc(fechaLegible(g.creadoEn))} · ${(g.piezas || []).length} ${g.flujoNombre ? 'mensajes' : g.tipoContenido === 'ideas' ? 'ideas' : 'propuestas'}</summary>
+      <summary>${modoUneq && datos && datos.puedeEditarFicha ? `<button type="button" class="luneq-borrar" data-borrar-gen="${n}" title="Eliminar estos contenidos">Eliminar</button>` : ''}<strong>${esc(g.etapaNombre || g.etapa || '')}${g.flujoNombre ? ` · Flujo: ${esc(g.flujoNombre)}` : g.tipoContenido === 'ideas' ? ' · Ideas para tu grupo' : ''}${nombreTipoUneq(g.tipoContenido)}</strong> · ${esc(fechaLegible(g.creadoEn))} · ${(g.piezas || []).length} ${g.flujoNombre ? 'mensajes' : g.tipoContenido === 'ideas' ? 'ideas' : 'propuestas'}</summary>
       <div class="lab-historial__cuerpo" data-g="${n}">${htmlPiezas(g.piezas, nombresFormato, { editable, flujo: g.flujoNombre || '' })}</div>
     </details>`).join('');
   contenedor.querySelectorAll('[data-g]').forEach(div => {
@@ -98,6 +98,25 @@ async function cargarHistorial(alumnoId, contenedor, nombresFormato, editable) {
     conectarPiezas(div, gen.piezas || [], { editable, guardar: (i, cambios) => guardarEdicion(alumnoId, gen.id, i, cambios) });
     if (modoUneq) conectarVideoReels(div, gen.piezas || [], { generacionId: gen.id, etapa: gen.etapa, tipoContenido: gen.tipoContenido });
   });
+  // Laboratorio UNEQ: limpiar el historial.
+  contenedor.querySelectorAll('[data-borrar-gen]').forEach(b => b.addEventListener('click', async (ev) => {
+    ev.preventDefault();   // el botón está en el encabezado: no debe abrir ni cerrar el bloque
+    ev.stopPropagation();
+    const gen = lista[Number(b.dataset.borrarGen)];
+    if (!confirm(`¿Eliminar «${gen.etapaNombre || gen.etapa} · ${fechaLegible(gen.creadoEn)}»? Se borran sus propuestas y los videos subidos desde sus Reels. Lo ya publicado en Instagram no se borra. No se puede deshacer.`)) return;
+    b.disabled = true;
+    b.textContent = 'Eliminando…';
+    try {
+      await estrategiaServidor(conFase({ etapa: 'uneq', accion: 'borrarContenido', id: gen.id }));
+      const resultado = document.getElementById('lab-resultado');
+      if (resultado && gen === lista[0]) resultado.innerHTML = '';
+      await cargarHistorial(alumnoId, contenedor, nombresFormato, editable);
+    } catch (err) {
+      b.disabled = false;
+      b.textContent = 'Eliminar';
+      alert(mensajeError(err, 'No se pudo eliminar. Intenta de nuevo.'));
+    }
+  }));
   enlazarAcordeon(rootEl());
 }
 
