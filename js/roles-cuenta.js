@@ -41,7 +41,7 @@ export const ASIGNA = {
 
 // Roles con un menú corto y propio (sin las secciones de la escuela).
 export const MENU_POR_ROL = {
-  directorGeneral: ['dashboard', 'mis-datos', 'equipo-trabajo', 'comunidad-uneq'],
+  directorGeneral: ['dashboard', 'mis-datos', 'equipo-trabajo', 'comunidad-uneq', 'seguimiento'],
   gerenteFinanzas: ['dashboard', 'mis-datos', 'equipo-trabajo'],
   asistenteFinanzas: ['dashboard', 'mis-datos'],
   contador: ['dashboard', 'mis-datos'],

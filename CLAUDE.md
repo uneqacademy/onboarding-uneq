@@ -34,6 +34,9 @@ Agendamiento: `agendamiento/staff/{uid}` (closer, director comercial).
   Realtime Database/Storage (no están en el repo, ver `docs/REVISION.md`).
 - Idioma de UI y comentarios: español.
 
+## Google Tag Manager (`js/gtm.js`)
+Todas las páginas cargan `/js/gtm.js` en el `<head>` (una página nueva también debe hacerlo). El contenedor lo cambia el Director General en el menú «Seguimiento» (`configPublica/gtmId`: lectura pública, escritura solo suya; predeterminado `GTM-WVQXZ9VC`). Fuera de la agenda se bloquean en GTM los disparadores de formulario, las variables de JavaScript propio y los datos de usuario, y el pixel de Meta va sin recolección automática: no quitar sin permiso, porque el contenedor enviaría correos de alumnos. `showView` anota cada pantalla en `?vista=` para contar visitas.
+
 ## Niveles (programas)
 `open` (2 meses, $497.000), `begin`, `next` y `exit`. OPEN se comporta como BEGIN (sin copiloto individual, lo ve el Copiloto de Cabecera, tema visual `tema-begin` + `tema-open`) pero: sin mentorías en vivo generales, BOX de 3 preguntas/semana (1 por mentor) y acceso de 2 meses. Las sesiones en vivo llevan su público: mentorías con `exclusivaPrograma` (`begin`/`open`/vacío = general) y sesiones de cabecera con `audiencia` (`begin`/`open`/`ambos`).
 
