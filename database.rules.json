@@ -940,6 +940,73 @@
         ".read": "auth != null && ((root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')) || (auth.token.email != null && root.child('equipoTareas').child('miembros').child(auth.token.email.toLowerCase().replace('.', ',')).child('activo').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))"
       }
     },
+    "testIngreso": {
+      "solicitudes": {
+        "$id": {
+          ".write": "!data.exists() && newData.exists() && $id.matches(/^[a-f0-9]{32}$/)",
+          ".validate": "newData.hasChildren(['nombre', 'correo', 'acepta', 'respuestas', 'creadoEn'])",
+          "nombre": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80"
+          },
+          "correo": {
+            ".validate": "newData.isString() && newData.val().length <= 200 && newData.val().matches(/^[^ @]+@[^ @]+.[^ @]+$/)"
+          },
+          "acepta": {
+            ".validate": "newData.val() === true"
+          },
+          "creadoEn": {
+            ".validate": "newData.val() === now"
+          },
+          "respuestas": {
+            ".validate": "newData.hasChildren(['sab_perfeccionista', 'sab_procrastinador', 'sab_comparador', 'sab_disperso', 'sab_controlador', 'sab_victima', 'bv_rogar', 'bv_dinero', 'bv_expectativas', 'bv_perseguir', 'bv_aburrir'])",
+            "sab_perfeccionista": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
+            },
+            "sab_procrastinador": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
+            },
+            "sab_comparador": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
+            },
+            "sab_disperso": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
+            },
+            "sab_controlador": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
+            },
+            "sab_victima": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
+            },
+            "bv_rogar": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
+            },
+            "bv_dinero": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
+            },
+            "bv_expectativas": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
+            },
+            "bv_perseguir": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
+            },
+            "bv_aburrir": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
+            },
+            "$otro": {
+              ".validate": false
+            }
+          },
+          "$otro": {
+            ".validate": false
+          }
+        }
+      },
+      "resultados": {
+        "$id": {
+          ".read": true
+        }
+      }
+    },
     "emailMarketing": {
       ".read": "auth != null && ((root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true || root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico')) || (auth.token.email != null && root.child('equipoTareas').child('miembros').child(auth.token.email.toLowerCase().replace('.', ',')).child('activo').val() === true && root.child('usuarios').child(auth.uid).child('activo').val() !== false))",
       "config": {
