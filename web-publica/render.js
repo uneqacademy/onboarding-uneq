@@ -29,6 +29,15 @@ export const ESTILOS = {
   degradado: { nombre: 'Degradados de color UNEQ', tema: { estilo: 'degradado', fondo: '#f6f9ff', texto: '#0f2145', acento: '#184696', acento2: '#009fe3', acentoTexto: '#ffffff', tarjeta: '#ffffff', fuente: 'moderna', logo: true } },
   claro: { nombre: 'Limpio y claro', tema: { ...TEMA_BASE } }
 };
+// Medidas recomendadas según dónde va cada imagen.
+export const MEDIDAS = {
+  logo: 'PNG sin fondo, 600 × 200 px',
+  arriba: '1600 × 600 px (horizontal)',
+  fondo: '1600 × 900 px (horizontal; se oscurece para que se lea el texto)',
+  abajo: '1200 × 800 px',
+  izquierda: '800 × 800 px (cuadrada o vertical)',
+  derecha: '800 × 800 px (cuadrada o vertical)'
+};
 export const LOGO = 'https://app.somosuneq.com/assets/logos/isotipo-uneq.png';
 
 const FUENTES = {
@@ -131,6 +140,14 @@ export function estilos(tema) {
 .wp-logo--propio { width:auto; max-width:min(260px, 80%); }
 .wp .wp-portada > .wp-caja.wp-con-foto { max-width:940px; padding:56px 24px; border-radius:24px; background-size:cover; background-position:center; color:#fff; }
 .wp .wp-con-foto h1 { color:#fff; }
+.wp-hueco--imagen { width:100%; max-width:680px; padding:34px 16px; border:2px dashed currentColor; border-radius:14px; opacity:.7; font-size:14px; }
+.wp-columna { display:flex; flex-direction:column; align-items:center; gap:18px; min-width:0; }
+@container (min-width: 700px) {
+  .wp .wp-caja.wp-lado { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.2fr); align-items:center; gap:36px; max-width:940px; }
+  .wp .wp-caja.wp-lado--derecha { grid-template-columns:minmax(0, 1.2fr) minmax(0, 1fr); }
+  .wp-lado--derecha > .wp-columna { order:-1; }
+  .wp-lado .wp-columna { align-items:flex-start; text-align:left; }
+}
 .wp-legales { display:flex; flex-wrap:wrap; justify-content:center; gap:6px 20px; padding:0 20px 26px; font-size:12.5px; }
 .wp-legales a { color:inherit; opacity:.75; text-decoration:underline; text-underline-offset:3px; }
 .wp .wp-documento .wp-caja { max-width:760px; align-items:stretch; text-align:left; }
@@ -220,7 +237,11 @@ export function pintarPagina(destino, pagina, opciones = {}) {
   };
   const imagen = (padre, s) => {
     const src = imagenSegura(s.imagen);
-    if (!src) return;
+    if (!src) {
+      // En el editor se ve el hueco que la plantilla reserva
+      if (editar && s.pideImagen) padre.appendChild(crear('div', 'wp-hueco wp-hueco--imagen', `🖼️ Imagen${s.imagenModo === 'fondo' ? ' de fondo' : ''} · ${MEDIDAS[s.imagenModo] || MEDIDAS.abajo}`));
+      return;
+    }
     const img = crear('img', 'wp-img');
     img.src = src;
     img.alt = txt(s.imagenTexto);
@@ -309,7 +330,7 @@ export function pintarPagina(destino, pagina, opciones = {}) {
 
     const items = lista(s.items);
     const item = (j) => `${ruta}.items.${j}`;
-    if (s.tipo === 'texto') imagen(caja, s);
+    if (!['portada', 'pie', 'formulario', 'documento'].includes(s.tipo)) imagen(caja, s);
     if (s.tipo === 'lista' && s.estilo !== 'puntos' && s.estilo !== 'pasos') {
       const g = crear('div', 'wp-grilla');
       items.forEach((x, j) => {
@@ -354,6 +375,14 @@ export function pintarPagina(destino, pagina, opciones = {}) {
 
     if (s.tipo === 'formulario') caja.appendChild(formulario(s, ruta, t, opciones));
     if (s.tipo === 'precio' || s.tipo === 'llamado' || s.tipo === 'video') boton(caja, s, ruta, hayFormulario ? '#formulario' : '');
+    // Imagen al lado del texto: la imagen en una columna y todo lo demás en la otra
+    const foto = s.tipo !== 'portada' && (s.imagenModo === 'izquierda' || s.imagenModo === 'derecha') && caja.querySelector(':scope > .wp-img, :scope > .wp-hueco--imagen');
+    if (foto) {
+      const columna = crear('div', 'wp-columna');
+      columna.append(...[...caja.children].filter((e) => e !== foto));
+      caja.classList.add('wp-lado', `wp-lado--${s.imagenModo}`);
+      caja.append(foto, columna);
+    }
     raiz.appendChild(sec);
   });
 
