@@ -8,9 +8,12 @@ import { db } from './firebase-config.js';
 import { ref, get, set } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { escaparHtml } from './util-html.js';
 import { GENERAL, ESTRATEGIAS_WEB, TODAS_LAS_PAGINAS } from './web-paginas.js';
+import { DATOS_EMPRESA, TEXTOS, paginaLegal } from './web-legales.js';
+import { LEGALES } from '../web-publica/render.js';
 
 const esc = escaparHtml;
 const RUTA = 'estrategias/configWeb';
+const RUTA_LEGAL = 'estrategias/configLegal';   // {datos, textos}
 
 export const htmlCajaWeb = () => `
   <div class="panel mb-24">
@@ -100,6 +103,91 @@ function montar(panel) {
   return { hayCambios: () => pendientes.size > 0 };
 }
 
+/* ---------------- Páginas legales ---------------- */
+
+function montarLegales(panel) {
+  let pendiente = false;
+  const decir = (texto) => { panel.querySelector('[data-estado-legal]').textContent = texto; };
+  const leer = () => ({
+    datos: Object.fromEntries(DATOS_EMPRESA.map((d) => [d.id, panel.querySelector(`[data-dato="${d.id}"]`).value.trim()])),
+    textos: Object.fromEntries(LEGALES.map((l) => [l.slug, panel.querySelector(`[data-legal="${l.slug}"]`).value.trim()]))
+  });
+
+  panel.addEventListener('input', () => { pendiente = true; decir('Cambios sin guardar'); });
+
+  panel.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-act-legal]');
+    if (!b) return;
+    const accion = b.dataset.actLegal;
+    if (accion === 'tipo') {
+      if (!confirm('¿Reemplazar lo escrito por el texto tipo? Se aplica al guardar.')) return;
+      panel.querySelector(`[data-legal="${b.dataset.slug}"]`).value = TEXTOS[b.dataset.slug];
+      pendiente = true;
+      decir('Cambios sin guardar');
+      return;
+    }
+    const valores = leer();
+    if (accion === 'publicar') {
+      const faltan = DATOS_EMPRESA.filter((d) => !valores.datos[d.id]).map((d) => d.nombre);
+      if (faltan.length) return decir(`Falta completar: ${faltan.join(', ')}.`);
+      if (!confirm('¿Publicar las tres páginas legales? Las podrá ver cualquier persona.')) return;
+    }
+    b.disabled = true;
+    decir(accion === 'publicar' ? 'Publicando…' : 'Guardando…');
+    try {
+      await set(ref(db, RUTA_LEGAL), valores);
+      pendiente = false;
+      if (accion === 'publicar') {
+        const fecha = new Date().toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' });
+        for (const l of LEGALES) {
+          const pagina = paginaLegal(l.slug, valores.textos[l.slug], valores.datos, fecha);
+          await set(ref(db, `webPublicas/${l.slug}`), { contenido: JSON.stringify(pagina), paginaId: `legal-${l.slug}`, publicadaEn: Date.now() });
+        }
+        decir('Publicadas ✓ Ya funcionan los enlaces de todas tus páginas.');
+      } else decir('Guardado ✓ (para que se vean en internet, pulsa «Guardar y publicar»)');
+    } catch (err) {
+      console.error('Páginas legales:', err);
+      decir('No se pudo. Intenta de nuevo.');
+    }
+    b.disabled = false;
+  });
+
+  panel.innerHTML = '<p class="text-soft">Cargando…</p>';
+  get(ref(db, RUTA_LEGAL)).then((s) => {
+    const g = s.val() || {};
+    panel.innerHTML = `
+      <h3 class="fi-seccion">Páginas legales</h3>
+      <p class="text-soft fi-ayuda">Toda página que crees las enlaza sola al final. Son textos tipo: conviene que los revise un abogado.</p>
+      <details class="fi-pregunta">
+        <summary><span class="fi-titulo">Datos de la empresa</span></summary>
+        <div class="fi-cuerpo">${DATOS_EMPRESA.map((d) => `
+          <label class="fi-campo"><span>${esc(d.nombre)}</span><input type="text" maxlength="200" data-dato="${d.id}" value="${esc((g.datos || {})[d.id] ?? d.inicial)}"></label>`).join('')}
+        </div>
+      </details>
+      ${LEGALES.map((l) => `
+        <details class="fi-pregunta">
+          <summary><span class="fi-titulo">${esc(l.nombre)}</span></summary>
+          <div class="fi-cuerpo">
+            <label class="fi-campo"><span>Texto («## » abre un apartado; {empresa}, {rut}, {domicilio}, {correo} y {fecha} se completan solos)</span><textarea rows="14" maxlength="20000" data-legal="${l.slug}">${esc((g.textos || {})[l.slug] || TEXTOS[l.slug])}</textarea></label>
+            <div class="fi-acciones">
+              <button type="button" class="btn btn--ghost" data-act-legal="tipo" data-slug="${l.slug}">Volver al texto tipo</button>
+              <a href="https://web.somosuneq.com/${l.slug}" target="_blank" rel="noopener">web.somosuneq.com/${l.slug}</a>
+            </div>
+          </div>
+        </details>`).join('')}
+      <div class="fi-acciones mb-24">
+        <button type="button" class="btn btn--primary" data-act-legal="publicar">Guardar y publicar las 3 páginas</button>
+        <button type="button" class="btn btn--ghost" data-act-legal="guardar">Solo guardar</button>
+        <span class="text-soft" data-estado-legal aria-live="polite"></span>
+      </div>`;
+  }).catch((err) => {
+    console.error('No se pudieron cargar las páginas legales:', err);
+    panel.innerHTML = '<p class="text-soft">No se pudieron cargar las páginas legales. Revisa tu conexión y vuelve a abrirlas.</p>';
+  });
+
+  return { hayCambios: () => pendiente };
+}
+
 // `volver` vuelve a pintar la Configuración.
 export function conectarCajaWeb(cont, volver) {
   cont.querySelector('#sub-web-abrir')?.addEventListener('click', () => {
@@ -107,14 +195,16 @@ export function conectarCajaWeb(cont, volver) {
       <div class="sub-pagina">
         <button type="button" class="btn btn--ghost sub-pagina__volver">← Volver a Configuración</button>
         <h2 class="sub-pagina__titulo">Páginas web</h2>
+        <div data-panel-legal></div>
         <div data-panel-web></div>
       </div>`;
     const titulo = document.getElementById('topbar-title');
     if (titulo) titulo.textContent = 'Configuración · Páginas web';
     window.scrollTo(0, 0);
     const estado = montar(cont.querySelector('[data-panel-web]'));
+    const legales = montarLegales(cont.querySelector('[data-panel-legal]'));
     cont.querySelector('.sub-pagina__volver').addEventListener('click', () => {
-      if (estado.hayCambios() && !confirm('Hay cambios sin guardar. ¿Salir y descartarlos?')) return;
+      if ((estado.hayCambios() || legales.hayCambios()) && !confirm('Hay cambios sin guardar. ¿Salir y descartarlos?')) return;
       volver();
       if (titulo) titulo.textContent = 'Configuración';
       cont.querySelector('#sub-web-abrir')?.focus();

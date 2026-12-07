@@ -8,8 +8,18 @@
 
 export const TIPOS_SECCION = {
   portada: 'Portada', video: 'Video', formulario: 'Formulario de registro', lista: 'Puntos', texto: 'Texto', agenda: 'Calendario',
-  clases: 'Clases', precio: 'Precio', preguntas: 'Preguntas frecuentes', llamado: 'Llamado a la acción', pie: 'Pie de página'
+  clases: 'Clases', precio: 'Precio', preguntas: 'Preguntas frecuentes', llamado: 'Llamado a la acción', pie: 'Pie de página',
+  documento: 'Documento'   // solo las páginas legales
 };
+
+// Páginas legales: viven siempre en web.somosuneq.com y toda página las enlaza sola. Sus textos se editan en Configuración.
+export const LEGALES = [
+  { slug: 'terminos', nombre: 'Términos y Condiciones' },
+  { slug: 'privacidad', nombre: 'Política de Privacidad' },
+  { slug: 'cookies', nombre: 'Política de Cookies' }
+];
+// Una línea del pie que solo nombra esas páginas sobra: los enlaces de verdad se agregan solos.
+const SOLO_LEGALES = /^\s*((t[eé]rminos( y condiciones)?|pol[ií]ticas? de (privacidad|cookies)|aviso legal)\s*([|·•,/–-]|\by\b)?\s*)+\.?\s*$/i;
 
 export const TEMA_BASE = { estilo: 'plano', fondo: '#ffffff', texto: '#12203a', acento: '#184696', acento2: '#009fe3', acentoTexto: '#ffffff', tarjeta: '#f2f6fc', fuente: 'moderna', logo: false };
 
@@ -117,6 +127,15 @@ export function estilos(tema) {
 .wp-pie { padding:28px 20px; font-size:13px; opacity:.75; }
 .wp-logo { width:84px; height:84px; object-fit:contain; }
 .wp-icono { font-size:30px; line-height:1; }
+.wp-nota a { color:inherit; }
+.wp-logo--propio { width:auto; max-width:min(260px, 80%); }
+.wp .wp-portada > .wp-caja.wp-con-foto { max-width:940px; padding:56px 24px; border-radius:24px; background-size:cover; background-position:center; color:#fff; }
+.wp .wp-con-foto h1 { color:#fff; }
+.wp-legales { display:flex; flex-wrap:wrap; justify-content:center; gap:6px 20px; padding:0 20px 26px; font-size:12.5px; }
+.wp-legales a { color:inherit; opacity:.75; text-decoration:underline; text-underline-offset:3px; }
+.wp .wp-documento .wp-caja { max-width:760px; align-items:stretch; text-align:left; }
+.wp-documento h1 { font-size:clamp(26px, 5cqw, 38px); }
+.wp-documento h3 { margin-top:10px; }
 
 /* ---------- Degradados ---------- */
 .wp--degradado, .wp--laboratorio { position:relative; isolation:isolate; overflow:hidden; }
@@ -248,19 +267,39 @@ export function pintarPagina(destino, pagina, opciones = {}) {
 
     if (s.tipo === 'portada') {
       sec.classList.add('wp-portada');
-      if (((pagina && pagina.tema) || {}).logo) {
+      const tema = (pagina && pagina.tema) || {};
+      const propio = imagenSegura(tema.logoUrl);
+      if (propio || tema.logo) {
         const logo = crear('img', 'wp-logo');
-        logo.src = LOGO;
-        logo.alt = 'UNEQ';
+        if (propio) logo.classList.add('wp-logo--propio');
+        logo.src = propio || LOGO;
+        logo.alt = propio ? '' : 'UNEQ';
         caja.appendChild(logo);
       }
+      const fondo = s.imagenModo === 'fondo' ? imagenSegura(s.imagen) : '';
+      if (fondo) {
+        caja.classList.add('wp-con-foto');
+        caja.style.backgroundImage = `linear-gradient(rgba(5,10,28,.66), rgba(5,10,28,.66)), url("${fondo}")`;
+      }
+      if (s.imagenModo === 'arriba') imagen(caja, s);
       t(caja, 'p', 'wp-sobre', s.sobretitulo, `${ruta}.sobretitulo`);
       t(caja, 'h1', '', s.titulo, `${ruta}.titulo`);
       t(caja, 'p', 'wp-bajada', s.texto, `${ruta}.texto`);
-      imagen(caja, s);
+      if (!fondo && s.imagenModo !== 'arriba') imagen(caja, s);
       boton(caja, s, ruta, hayFormulario ? '#formulario' : '');
     } else if (s.tipo === 'pie') {
-      t(caja, 'p', '', s.texto, `${ruta}.texto`);
+      const lineas = txt(s.texto).split('\n').filter((l) => !SOLO_LEGALES.test(l)).join('\n').trim();
+      t(caja, 'p', '', lineas, `${ruta}.texto`);
+    } else if (s.tipo === 'documento') {
+      sec.classList.add('wp-documento');
+      t(caja, 'h1', '', s.titulo, `${ruta}.titulo`);
+      // «## Título» abre un apartado
+      txt(s.texto).split(/^## +/m).forEach((parte, n) => {
+        const corte = parte.indexOf('\n');
+        if (n) caja.appendChild(crear('h3', '', corte < 0 ? parte : parte.slice(0, corte)));
+        const cuerpo = (n ? (corte < 0 ? '' : parte.slice(corte)) : parte).trim();
+        if (cuerpo) caja.appendChild(crear('p', '', cuerpo));
+      });
     } else {
       t(caja, 'h2', '', s.titulo, `${ruta}.titulo`);
       if (s.tipo === 'precio') t(caja, 'div', 'wp-precio', s.precio, `${ruta}.precio`);
@@ -318,10 +357,25 @@ export function pintarPagina(destino, pagina, opciones = {}) {
     raiz.appendChild(sec);
   });
 
+  const legales = crear('nav', 'wp-legales');
+  legales.setAttribute('aria-label', 'Información legal');
+  LEGALES.forEach((l) => legales.appendChild(enlaceLegal(l, editar)));
+  raiz.appendChild(legales);
+
   const hoja = document.createElement('style');
   hoja.textContent = estilos(pagina && pagina.tema);
   destino.replaceChildren(hoja, raiz);
   return raiz;
+}
+
+function enlaceLegal(l, editar) {
+  const a = crear('a', '', l.nombre);
+  if (!editar) {
+    a.href = `/${l.slug}`;
+    a.target = '_blank';   // en otra pestaña: no se pierde lo que la persona estaba llenando
+    a.rel = 'noopener';
+  }
+  return a;
 }
 
 function formulario(s, ruta, t, opciones) {
@@ -365,6 +419,9 @@ function formulario(s, ruta, t, opciones) {
   if (opciones.editar) enviar.dataset.ruta = `${ruta}.boton`;
   f.appendChild(enviar);
   t(f, 'p', 'wp-nota', txt(s.nota) || 'Al registrarte aceptas recibir correos y mensajes de UNEQ. Puedes salir cuando quieras.', `${ruta}.nota`);
+  const consentimiento = crear('p', 'wp-nota', 'Revisa nuestra ');
+  consentimiento.append(enlaceLegal(LEGALES[1], opciones.editar), '.');
+  f.appendChild(consentimiento);
   const error = crear('p', 'wp-error');
   error.setAttribute('role', 'alert');
   f.appendChild(error);
