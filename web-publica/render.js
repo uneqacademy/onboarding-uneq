@@ -42,7 +42,7 @@ export function enlaceSeguro(v) {
   const e = txt(v).trim();
   if (/^(https?:\/\/|mailto:|tel:)/i.test(e)) return e;
   if (/^#[a-z0-9-]*$/i.test(e) || /^\/[a-z0-9-]*$/i.test(e)) return e;
-  if (/^(wa\.me|chat\.whatsapp\.com|www\.)\S+$/i.test(e)) return `https://${e}`;
+  if (/^([a-z0-9-]+\.)+[a-z]{2,}([/?#]\S*)?$/i.test(e)) return `https://${e}`;   // «instagram.com/…» sin https
   return '';
 }
 export const imagenSegura = (v) => (/^https:\/\/[^\s"'<>]+$/i.test(txt(v).trim()) ? txt(v).trim() : '');

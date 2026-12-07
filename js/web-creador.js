@@ -12,7 +12,7 @@ import { ref as refArchivo, uploadBytes, getDownloadURL } from "https://www.gsta
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-functions.js";
 import { escaparHtml } from './util-html.js';
 import { ESTRATEGIAS_WEB } from './web-paginas.js';
-import { pintarPagina, tieneFormulario, leerVideo, colorValido, TIPOS_SECCION, TEMA_BASE, ESTILOS, FUENTES_CSS } from '../web-publica/render.js';
+import { pintarPagina, enlaceSeguro, tieneFormulario,leerVideo, colorValido, TIPOS_SECCION, TEMA_BASE, ESTILOS, FUENTES_CSS } from '../web-publica/render.js';
 
 const esc = escaparHtml;
 const SITIO = 'https://web.somosuneq.com';
@@ -202,7 +202,7 @@ function revisarFaltantes() {
   if (/\[completar/i.test(texto)) faltan.push('Hay datos marcados como [completar …].');
   doc.pagina.secciones.forEach((s) => {
     if (s.tipo === 'video' && !leerVideo(s.video)) faltan.push('Hay una sección de video sin video.');
-    if (['precio', 'llamado'].includes(s.tipo) && s.boton && !s.enlace && !tieneFormulario(doc.pagina)) faltan.push(`El botón «${s.boton}» no tiene enlace.`);
+    if (s.boton && !enlaceSeguro(s.enlace) && !tieneFormulario(doc.pagina)) faltan.push(`El botón «${s.boton}» no tiene enlace.`);
   });
   return [...new Set(faltan)];
 }
