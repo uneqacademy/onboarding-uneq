@@ -29,6 +29,13 @@ export const ESTILOS = {
   degradado: { nombre: 'Degradados de color UNEQ', tema: { estilo: 'degradado', fondo: '#f6f9ff', texto: '#0f2145', acento: '#184696', acento2: '#009fe3', acentoTexto: '#ffffff', tarjeta: '#ffffff', fuente: 'moderna', logo: true } },
   claro: { nombre: 'Limpio y claro', tema: { ...TEMA_BASE } }
 };
+// Lo que puede pedir un formulario de registro. El correo va siempre: es con lo que se guarda el contacto.
+export const CAMPOS_FORMULARIO = [['nombre', 'Nombre'], ['apellido', 'Apellido'], ['correo', 'Correo'], ['whatsapp', 'WhatsApp']];
+export function camposDe(seccion) {
+  const elegidos = Array.isArray(seccion && seccion.campos) && seccion.campos.length ? seccion.campos : ['nombre', 'correo', 'whatsapp'];
+  return CAMPOS_FORMULARIO.map(([id]) => id).filter((id) => id === 'correo' || elegidos.includes(id));
+}
+
 // Medidas recomendadas según dónde va cada imagen.
 export const MEDIDAS = {
   logo: 'PNG sin fondo, 600 × 200 px',
@@ -421,21 +428,27 @@ function formulario(s, ruta, t, opciones) {
     c.maxLength = 120;
     return c;
   };
-  f.appendChild(campo('nombre', 'text', 'Tu nombre', 'given-name'));
+  const pide = camposDe(s);
+  if (pide.includes('nombre')) f.appendChild(campo('nombre', 'text', 'Tu nombre', 'given-name'));
+  if (pide.includes('apellido')) f.appendChild(campo('apellido', 'text', 'Tu apellido', 'family-name'));
   f.appendChild(campo('correo', 'email', 'Tu correo', 'email'));
-  const tel = crear('div', 'wp-tel');
-  const pais = crear('select');
-  pais.name = 'pais';
-  pais.setAttribute('aria-label', 'Código de país');
-  PAISES.forEach(([codigo, nombre]) => {
-    const o = crear('option', '', `+${codigo} ${nombre}`);
-    o.value = codigo;
-    pais.appendChild(o);
-  });
-  const numero = campo('whatsapp', 'tel', 'Tu WhatsApp', 'tel-national');
-  numero.maxLength = 20;
-  tel.append(pais, numero);
-  f.appendChild(tel);
+  let pais = null;
+  let numero = null;
+  if (pide.includes('whatsapp')) {
+    const tel = crear('div', 'wp-tel');
+    pais = crear('select');
+    pais.name = 'pais';
+    pais.setAttribute('aria-label', 'Código de país');
+    PAISES.forEach(([codigo, nombre]) => {
+      const o = crear('option', '', `+${codigo} ${nombre}`);
+      o.value = codigo;
+      pais.appendChild(o);
+    });
+    numero = campo('whatsapp', 'tel', 'Tu WhatsApp', 'tel-national');
+    numero.maxLength = 20;
+    tel.append(pais, numero);
+    f.appendChild(tel);
+  }
   const trampa = crear('input', 'wp-trampa');   // los robots lo llenan; las personas no lo ven
   trampa.name = 'empresa';
   trampa.tabIndex = -1;
@@ -447,7 +460,7 @@ function formulario(s, ruta, t, opciones) {
   if (!opciones.editar) enviar.type = 'submit';
   if (opciones.editar) enviar.dataset.ruta = `${ruta}.boton`;
   f.appendChild(enviar);
-  t(f, 'p', 'wp-nota', txt(s.nota) || 'Al registrarte aceptas recibir correos y mensajes de UNEQ. Puedes salir cuando quieras.', `${ruta}.nota`);
+  t(f, 'p', 'wp-nota', txt(s.nota) || `Al registrarte aceptas recibir correos${pide.includes('whatsapp') ? ' y mensajes' : ''} de UNEQ. Puedes salir cuando quieras.`, `${ruta}.nota`);
   const consentimiento = crear('p', 'wp-nota', 'Revisa nuestra ');
   consentimiento.append(enlaceLegal(LEGALES[1], opciones.editar), '.');
   f.appendChild(consentimiento);
@@ -461,12 +474,14 @@ function formulario(s, ruta, t, opciones) {
     error.textContent = '';
     enviar.disabled = true;
     try {
-      const digitos = numero.value.replace(/\D/g, '');
-      if (digitos.length < 6) throw new Error('Revisa tu número de WhatsApp.');
-      await opciones.enviar({
-        nombre: f.elements.nombre.value.trim(), correo: f.elements.correo.value.trim(),
-        whatsapp: `+${pais.value} ${digitos}`, trampa: trampa.value, formulario: f
-      });
+      const datos = {};
+      pide.filter((id) => id !== 'whatsapp').forEach((id) => { datos[id] = f.elements[id].value.trim(); });
+      if (numero) {
+        const digitos = numero.value.replace(/\D/g, '');
+        if (digitos.length < 6) throw new Error('Revisa tu número de WhatsApp.');
+        datos.whatsapp = `+${pais.value} ${digitos}`;
+      }
+      await opciones.enviar({ datos, trampa: trampa.value, formulario: f });
     } catch (err) {
       error.textContent = err.message || 'No se pudo enviar. Intenta de nuevo.';
       enviar.disabled = false;
