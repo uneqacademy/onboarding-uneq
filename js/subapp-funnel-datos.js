@@ -48,6 +48,7 @@ const tarea = (texto, cargo, dias, copy) => ({ tarea: texto, cargo, dias, ...(co
 // Cada tarea de Copy lleva una lista de entregables (grupos con ítems) que se arma al confirmar la estrategia, según las cantidades
 // que el Director deja en Configuración. `seccion` es el lugar de la app donde se trabaja (el link directo de la tarea).
 export const COPY_SDV = ['web', 'anuncios', 'api', 'grupo', 'correos'];
+export const DISENO_SDV = ['dis_anuncios', 'dis_web', 'dis_organico', 'dis_otras'];
 export const COPY_TAREAS = {
   web: { titulo: 'Copy Sitio WEB', dias: -26, seccion: 'web', recurso: 'Creación de WEB',
     indicaciones: 'Textos completos del sitio, página por página, listos para cargar en la pestaña WEB y construir con la plantilla elegida. Cuando la Directora Comunicacional lo apruebe, haz los ajustes que pida y recién ahí márcalo como completado.' },
@@ -60,19 +61,33 @@ export const COPY_TAREAS = {
   correos: { titulo: 'Copy Correos Electrónicos', dias: -21, seccion: 'email', recurso: 'Email Marketing',
     indicaciones: 'El copy de cada correo que se enviará durante la estrategia: asunto, texto y llamado a la acción.' }
 };
+// Tareas de Diseño (misma mecánica que Copy: lista de entregables según las cantidades). Se apoyan en el copy aprobado.
+Object.assign(COPY_TAREAS, {
+  dis_anuncios: { titulo: 'Diseño gráficas Anuncios META Ads', dias: -22, seccion: 'laboratorio', recurso: 'Generación de Contenido',
+    indicaciones: 'Una gráfica por cada copy para gráficas que escribió Copy, agrupadas por ángulo. Usa la identidad visual de UNEQ y el texto aprobado. Pega el link de la carpeta (Canva u otra) con todas las piezas.' },
+  dis_web: { titulo: 'Diseño imágenes Sitio WEB', dias: -23, seccion: 'web', recurso: 'Creación de WEB',
+    indicaciones: 'Imágenes de cada página del sitio, con las medidas que pide la plantilla elegida (portada, fondos, logo). Entrégalas listas para cargar en la pestaña WEB.' },
+  dis_organico: { titulo: 'Diseño piezas de captación orgánica', dias: -20, seccion: 'laboratorio', recurso: 'Generación de Contenido',
+    indicaciones: 'Carruseles e historias para la captación orgánica de la SDV, con los textos aprobados por Copy y la identidad visual de UNEQ.' },
+  dis_otras: { titulo: 'Diseño de otras piezas (correos y grupo)', dias: -19, seccion: 'email', recurso: 'Email Marketing',
+    indicaciones: 'Banner o imagen para los correos y portada del grupo de WhatsApp, según lo que lleve esta estrategia.' }
+});
 export const COPY_ENLACES = { web: 'Creación de WEB', laboratorio: 'Generación de Contenido', email: 'Email Marketing' };
 
 // Cantidades que define el Director (por estrategia). Valor de partida para SDV.
 export const CANTIDADES_PARTIDA = {
-  sdv: { angulos: 6, correos: 5, flujos: 3, mensajesFlujo: 5, diasGrupo: 0 }   // diasGrupo 0 = automático (desde la captación hasta el webinar)
+  sdv: { angulos: 6, correos: 5, flujos: 3, mensajesFlujo: 5, diasGrupo: 0, carruseles: 3, historias: 5 }   // diasGrupo 0 = automático (desde la captación hasta el webinar)
 };
 export const CAMPOS_CANTIDAD = {
   angulos: { nombre: 'Ángulos de venta (Anuncios META)', min: 1, max: 20 },
   correos: { nombre: 'Correos electrónicos', min: 0, max: 60 },
   flujos: { nombre: 'Flujos de API', min: 0, max: 20 },
   mensajesFlujo: { nombre: 'Mensajes por flujo de API', min: 1, max: 30 },
-  diasGrupo: { nombre: 'Días de mensajes en el grupo (0 = automático)', min: 0, max: 60 }
+  diasGrupo: { nombre: 'Días de mensajes en el grupo (0 = automático)', min: 0, max: 60 },
+  carruseles: { nombre: 'Carruseles de captación orgánica (Diseño)', min: 0, max: 30 },
+  historias: { nombre: 'Historias de captación orgánica (Diseño)', min: 0, max: 30 }
 };
+export const GRAFICAS_POR_ANGULO = 3;   // una gráfica por cada «copy para gráficas» de Copy
 export const ENTREGABLES_ANGULO = ['3 copys para gráficas', '3 guiones de video', '5 captions', '5 títulos', '5 descripciones'];
 
 const aFecha = (x) => { const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(x || '')); return m ? Date.parse(m[1] + 'T12:00:00Z') : NaN; };
@@ -102,6 +117,24 @@ export function gruposDeCopy(tipo, cant, resp) {
     const pags = paginasPorModalidad(resp.modalidad);
     if (pags === null) return null;
     return [{ t: 'Páginas del sitio', items: pags.length ? pags.map((p) => 'Textos de la ' + p.charAt(0).toLowerCase() + p.slice(1)) : ['Textos de todas las páginas de la plantilla'] }];
+  }
+  if (tipo === 'dis_anuncios') return lista(n(cant.angulos), (i) => ({ t: 'Ángulo ' + i, items: lista(GRAFICAS_POR_ANGULO, (g) => 'Gráfica ' + g) }));
+  if (tipo === 'dis_web') {
+    const pags = paginasPorModalidad(resp.modalidad);
+    if (pags === null) return null;
+    return [{ t: 'Imágenes del sitio', items: pags.length ? pags.map((p) => 'Imágenes de la ' + p.charAt(0).toLowerCase() + p.slice(1)) : ['Imágenes de todas las páginas de la plantilla'] }];
+  }
+  if (tipo === 'dis_organico') {
+    const g = [];
+    if (n(cant.carruseles)) g.push({ t: 'Carruseles', items: lista(n(cant.carruseles), (i) => 'Carrusel ' + i) });
+    if (n(cant.historias)) g.push({ t: 'Historias', items: lista(n(cant.historias), (i) => 'Historia ' + i) });
+    return g.length ? g : null;
+  }
+  if (tipo === 'dis_otras') {
+    const items = [];
+    if (n(cant.correos)) items.push('Banner o imagen de los correos');
+    if (String(resp.modalidad || '').includes('Grupo')) items.push('Portada del grupo de WhatsApp');
+    return items.length ? [{ t: 'Otras piezas', items }] : null;
   }
   if (tipo === 'anuncios') return lista(n(cant.angulos), (i) => ({ t: 'Ángulo ' + i, items: ENTREGABLES_ANGULO.slice() }));
   if (tipo === 'api') return lista(n(cant.flujos), (i) => ({ t: 'Flujo ' + i, items: lista(n(cant.mensajesFlujo), (j) => 'Mensaje ' + j) }));
@@ -144,7 +177,7 @@ const ENCUENTRO = {
     sdv: [
       tarea('Aprobar la promesa, el nombre y el contenido de la sesión', ESTRATEGIA, -30),
       ...COPY_SDV.map((c) => tarea(COPY_TAREAS[c].titulo, COPY, COPY_TAREAS[c].dias, c)),
-      tarea('Diseñar las piezas gráficas (anuncios, carruseles e historias)', DISENO, -22),
+      ...DISENO_SDV.map((c) => tarea(COPY_TAREAS[c].titulo, DISENO, COPY_TAREAS[c].dias, c)),
       tarea('Crear la página de registro (Nombre, Correo, WhatsApp) y la de bienvenida', WEB, -21),
       tarea('Configurar la API, el grupo de WhatsApp y las automatizaciones', AUTOMATIZA, -20),
       tarea('Probar el recorrido completo: registro, mensaje y grupo', OPERACIONES, -18),

@@ -8,12 +8,13 @@
 import { db } from './firebase-config.js';
 import { escaparHtml } from './util-html.js';
 import { ref, get, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
-import { ESTRATEGIAS, TIPOS_RESPUESTA, CARGOS, PARTIDA, FRASES, COPY_SDV, COPY_TAREAS, CANTIDADES_PARTIDA, CAMPOS_CANTIDAD } from './subapp-funnel-datos.js';
+import { ESTRATEGIAS, TIPOS_RESPUESTA, CARGOS, PARTIDA, FRASES, COPY_SDV, DISENO_SDV, COPY_TAREAS, CANTIDADES_PARTIDA, CAMPOS_CANTIDAD } from './subapp-funnel-datos.js';
 
 const esc = escaparHtml;
 const lista = (x) => Object.values(x || {}).filter(Boolean);   // la base devuelve listas como arreglo u objeto
 const copia = (x) => JSON.parse(JSON.stringify(x));
 const CARGO_COPY = CARGOS[3];   // «Copywriter y Voz de Marca»
+const CARGO_DISENO = CARGOS[4];   // «Diseño e Identidad Visual»
 
 export function normalizar(crudo) {
   const preguntas = lista(crudo && crudo.preguntas).map((p) => ({
@@ -31,6 +32,12 @@ export function normalizar(crudo) {
     const nuevas = COPY_SDV.map((c) => ({ tarea: COPY_TAREAS[c].titulo, cargo: CARGO_COPY, dias: COPY_TAREAS[c].dias, copy: c }));
     const i = sdv.findIndex((t) => t.cargo === CARGO_COPY);
     sdv.splice(i >= 0 ? i : 1, i >= 0 ? 1 : 0, ...nuevas);
+  }
+  // Igual con Diseño: la tarea única de piezas gráficas se cambia por las 4 nuevas.
+  if (sdv.length && !sdv.some((t) => t.copy && t.copy.startsWith('dis_'))) {
+    const nuevas = DISENO_SDV.map((c) => ({ tarea: COPY_TAREAS[c].titulo, cargo: CARGO_DISENO, dias: COPY_TAREAS[c].dias, copy: c }));
+    const i = sdv.findIndex((t) => t.cargo === CARGO_DISENO && !t.copy);
+    sdv.splice(i >= 0 ? i : sdv.length, i >= 0 ? 1 : 0, ...nuevas);
   }
   const cantidades = {};
   Object.entries(CANTIDADES_PARTIDA).forEach(([id, base]) => {
@@ -110,9 +117,9 @@ export function montarInformacion(caja, etapa) {
       const e = ESTRATEGIAS.find((x) => x.id === id);
       return `
       <details class="fi-pregunta" data-id="cant-${id}"${abiertas.has(`cant-${id}`) ? ' open' : ''}>
-        <summary><span class="fi-titulo">${e.nombre}</span><span class="fi-chips"><span class="fi-chip">Tareas de Copy</span></span></summary>
+        <summary><span class="fi-titulo">${e.nombre}</span><span class="fi-chips"><span class="fi-chip">Copy y Diseño</span></span></summary>
         <div class="fi-cuerpo">
-          <p class="text-soft">Con estas cantidades se arma la lista de entregables de cada tarea de Copy cuando se confirma la estrategia. El Copy de la web se arma según la modalidad y la plantilla elegida.</p>
+          <p class="text-soft">Con estas cantidades se arma la lista de entregables de cada tarea de Copy y de Diseño cuando se confirma la estrategia. Las páginas del sitio (Copy e imágenes) salen de la modalidad elegida; las gráficas de anuncios son 3 por ángulo, una por cada copy.</p>
           <div class="field-grid">
             ${Object.entries(CAMPOS_CANTIDAD).map(([k, c]) => `<label class="fi-campo"><span>${esc(c.nombre)}</span><input type="number" min="${c.min}" max="${c.max}" data-cant="${id}" data-campo="${k}" value="${datos.cantidades[id][k]}"></label>`).join('')}
           </div>
