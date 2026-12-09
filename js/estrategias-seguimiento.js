@@ -7,7 +7,8 @@ import { db, auth } from './firebase-config.js';
 import { escaparHtml } from './util-html.js';
 import { getCurrentUserNombre } from './main.js';
 import { leerMiembros } from './estrategias-equipo.js';
-import { ESTADOS, PASOS, NOMBRE_TIPO, NOMBRE_ETAPA, sumarDias, fechaCorta, atrasada, ordenarTareas, insignias, conEnlaces, htmlContenido } from './tareas-comun.js';
+import { ESTADOS, PASOS, NOMBRE_TIPO, NOMBRE_ETAPA, sumarDias, fechaCorta, atrasada, ordenarTareas, insignias, conEnlaces, htmlContenido,
+  htmlProgreso, htmlEntregables, htmlIndicaciones, htmlRecurso, irAlRecurso, avanceDe } from './tareas-comun.js';
 import { ref, get, update, push, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 
 const esc = escaparHtml;
@@ -84,12 +85,15 @@ function visibles() {
 
 function htmlTarea([id, t]) {
   return `
-    <details class="panel tar-item" data-id="${esc(id)}"${abiertas.has(id) ? ' open' : ''}>
+    <details class="panel tar-item tar-item--${esc(t.estado)}" data-id="${esc(id)}"${abiertas.has(id) ? ' open' : ''}>
       <summary><strong>${esc(t.titulo)}</strong> ${insignias(t)}<br><span class="text-soft">${esc(t.aplicacionNombre || '')}${t.etapa ? ' · ' + esc(NOMBRE_ETAPA[t.etapa] || t.etapa) : ''} · ${esc(nombreDe(t.responsable))} · ${fechaCorta(t.fechaEntrega)}</span></summary>
       <div class="panel__body">
         ${t.detalle ? `<p class="est-desc">${esc(t.detalle)}</p>` : ''}
         ${(t.pasos || []).length ? `<p class="text-soft">Pasos: ${t.pasos.map((p, i) => `${(t.pasosHechos || {})['p' + i] ? '☑' : '☐'} ${esc(p)}`).join(' · ')}</p>` : ''}
         ${htmlContenido(t)}
+        ${htmlIndicaciones(t)}
+        ${htmlRecurso(t)}
+        ${avanceDe(t).total ? htmlProgreso(t) + htmlEntregables(t, false) : ''}
         ${t.entrega ? `<p class="est-desc"><strong>Entrega:</strong> ${conEnlaces(t.entrega)}</p>` : ''}
         <div class="field-grid">
           <div class="field"><label>Responsable</label><select data-campo="responsable">${opcionesPersona(t.responsable)}</select></div>
@@ -106,9 +110,9 @@ function resumen(lista) {
   const grupos = {};
   lista.forEach(([, t]) => {
     const g = grupos[t.responsable || ''] = grupos[t.responsable || ''] || { total: 0, listas: 0, atrasadas: 0 };
-    g.total++; if (t.estado === 'aprobado') g.listas++; if (atrasada(t)) g.atrasadas++;
+    g.total++; if (t.estado === 'completado') g.listas++; if (atrasada(t)) g.atrasadas++;
   });
-  return Object.entries(grupos).map(([k, g]) => `<span class="badge">${esc(nombreDe(k))}: ${g.listas}/${g.total} aprobadas${g.atrasadas ? ` · ${g.atrasadas} atrasadas` : ''}</span>`).join(' ');
+  return Object.entries(grupos).map(([k, g]) => `<span class="badge">${esc(nombreDe(k))}: ${g.listas}/${g.total} completadas${g.atrasadas ? ` · ${g.atrasadas} atrasadas` : ''}</span>`).join(' ');
 }
 
 function pintar(cont) {
@@ -141,6 +145,7 @@ function pintar(cont) {
   cont.querySelectorAll('[data-filtro]').forEach(s => s.addEventListener('change', () => { filtro[s.dataset.filtro] = s.value; pintar(cont); }));
   cont.querySelectorAll('.tar-item').forEach(d => d.addEventListener('toggle', () => { d.open ? abiertas.add(d.dataset.id) : abiertas.delete(d.dataset.id); }));
   cont.querySelectorAll('[data-seg]').forEach(b => b.addEventListener('click', () => accion(cont, b)));
+  cont.querySelectorAll('[data-ir]').forEach(b => b.addEventListener('click', () => irAlRecurso(b.dataset.ir)));
 }
 
 const firma = () => ({ actualizadoEn: serverTimestamp(), actualizadoPorNombre: getCurrentUserNombre() });
@@ -173,6 +178,8 @@ async function accion(cont, b) {
     const item = b.closest('.tar-item');
     item.querySelectorAll('[data-campo]').forEach(c => { cambios[`lista/${item.dataset.id}/${c.dataset.campo}`] = c.value.trim(); });
     Object.entries(firma()).forEach(([k, val]) => { cambios[`lista/${item.dataset.id}/${k}`] = val; });
+    const resp = item.querySelector('[data-campo="responsable"]').value;
+    cambios[`lista/${item.dataset.id}/responsableNombre`] = resp && miembros[resp] ? miembros[resp].nombre : '';
   } else if (tipo === 'suelta') {
     const titulo = v('#nt-titulo');
     if (!titulo) { alert('Escribe la tarea.'); return; }

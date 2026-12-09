@@ -8,11 +8,12 @@
 import { db } from './firebase-config.js';
 import { escaparHtml } from './util-html.js';
 import { ref, get, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
-import { ESTRATEGIAS, TIPOS_RESPUESTA, CARGOS, PARTIDA, FRASES } from './subapp-funnel-datos.js';
+import { ESTRATEGIAS, TIPOS_RESPUESTA, CARGOS, PARTIDA, FRASES, COPY_SDV, COPY_TAREAS, CANTIDADES_PARTIDA, CAMPOS_CANTIDAD } from './subapp-funnel-datos.js';
 
 const esc = escaparHtml;
 const lista = (x) => Object.values(x || {}).filter(Boolean);   // la base devuelve listas como arreglo u objeto
 const copia = (x) => JSON.parse(JSON.stringify(x));
+const CARGO_COPY = CARGOS[3];   // «Copywriter y Voz de Marca»
 
 export function normalizar(crudo) {
   const preguntas = lista(crudo && crudo.preguntas).map((p) => ({
@@ -22,9 +23,25 @@ export function normalizar(crudo) {
   }));
   const checklist = {};
   ESTRATEGIAS.forEach((e) => {
-    checklist[e.id] = lista(crudo && crudo.checklist && crudo.checklist[e.id]).map((t) => ({ tarea: String(t.tarea || ''), cargo: String(t.cargo || ''), dias: Number(t.dias) || 0 }));
+    checklist[e.id] = lista(crudo && crudo.checklist && crudo.checklist[e.id]).map((t) => ({ tarea: String(t.tarea || ''), cargo: String(t.cargo || ''), dias: Number(t.dias) || 0, ...(COPY_TAREAS[t.copy] ? { copy: t.copy } : {}) }));
   });
-  return { preguntas, checklist };
+  // Lo guardado antes de existir las tareas de Copy tenía una sola tarea de textos: se cambia por las 5 (con sus entregables).
+  const sdv = checklist.sdv;
+  if (sdv.length && !sdv.some((t) => t.copy)) {
+    const nuevas = COPY_SDV.map((c) => ({ tarea: COPY_TAREAS[c].titulo, cargo: CARGO_COPY, dias: COPY_TAREAS[c].dias, copy: c }));
+    const i = sdv.findIndex((t) => t.cargo === CARGO_COPY);
+    sdv.splice(i >= 0 ? i : 1, i >= 0 ? 1 : 0, ...nuevas);
+  }
+  const cantidades = {};
+  Object.entries(CANTIDADES_PARTIDA).forEach(([id, base]) => {
+    cantidades[id] = {};
+    Object.entries(base).forEach(([k, v]) => {
+      const guardado = crudo && crudo.cantidades && crudo.cantidades[id] && crudo.cantidades[id][k];
+      const n = Math.round(Number(guardado === undefined || guardado === null || guardado === '' ? v : guardado));
+      cantidades[id][k] = Math.max(CAMPOS_CANTIDAD[k].min, Math.min(CAMPOS_CANTIDAD[k].max, isNaN(n) ? v : n));
+    });
+  });
+  return { preguntas, checklist, cantidades };
 }
 
 export function tieneInformacion(etapa) { return !!PARTIDA[etapa]; }
@@ -88,12 +105,30 @@ export function montarInformacion(caja, etapa) {
       </details>`;
   }
 
+  function htmlCantidades() {
+    return Object.keys(datos.cantidades).map((id) => {
+      const e = ESTRATEGIAS.find((x) => x.id === id);
+      return `
+      <details class="fi-pregunta" data-id="cant-${id}"${abiertas.has(`cant-${id}`) ? ' open' : ''}>
+        <summary><span class="fi-titulo">${e.nombre}</span><span class="fi-chips"><span class="fi-chip">Tareas de Copy</span></span></summary>
+        <div class="fi-cuerpo">
+          <p class="text-soft">Con estas cantidades se arma la lista de entregables de cada tarea de Copy cuando se confirma la estrategia. El Copy de la web se arma según la modalidad y la plantilla elegida.</p>
+          <div class="field-grid">
+            ${Object.entries(CAMPOS_CANTIDAD).map(([k, c]) => `<label class="fi-campo"><span>${esc(c.nombre)}</span><input type="number" min="${c.min}" max="${c.max}" data-cant="${id}" data-campo="${k}" value="${datos.cantidades[id][k]}"></label>`).join('')}
+          </div>
+        </div>
+      </details>`;
+    }).join('');
+  }
+
   function pintar() {
     caja.innerHTML = `
       <p class="text-soft fi-ayuda">Lo que se debe saber para definir la estrategia. El Asistente Estratégico hará estas preguntas de a una, según la estrategia elegida.</p>
       <h3 class="fi-seccion">Preguntas</h3>
       ${datos.preguntas.map(htmlPregunta).join('')}
       <div class="fi-acciones"><button type="button" class="btn btn--ghost" data-act="agregar">+ Agregar pregunta</button></div>
+      <h3 class="fi-seccion">Cantidades del Copy</h3>
+      ${htmlCantidades()}
       <h3 class="fi-seccion">Checklist por estrategia <span class="fi-borrador">Borrador</span></h3>
       ${ESTRATEGIAS.map(htmlChecklist).join('')}
       <datalist id="fi-cargos">${CARGOS.map((c) => `<option value="${esc(c)}"></option>`).join('')}</datalist>
@@ -107,7 +142,13 @@ export function montarInformacion(caja, etapa) {
 
   function alEscribir(ev) {
     const el = ev.target;
-    const { p, t, chk, campo, aplica } = el.dataset;
+    const { p, t, chk, campo, aplica, cant } = el.dataset;
+    if (cant !== undefined) {
+      const c = CAMPOS_CANTIDAD[campo];
+      datos.cantidades[cant][campo] = Math.max(c.min, Math.min(c.max, Math.round(Number(el.value)) || 0));
+      marcar();
+      return;
+    }
     if (chk !== undefined && t !== undefined) {
       datos.checklist[chk][Number(t)][campo] = campo === 'dias' ? Math.max(-365, Math.min(365, Math.round(Number(el.value)) || 0)) : el.value;
       marcar();

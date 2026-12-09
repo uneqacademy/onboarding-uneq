@@ -12,7 +12,7 @@ import { db, auth, app } from './firebase-config.js';
 import { escaparHtml } from './util-html.js';
 import { ref, get, set, update, push, remove, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-functions.js";
-import { ESTRATEGIAS, PARTIDA } from './subapp-funnel-datos.js';
+import { ESTRATEGIAS, PARTIDA, COPY_TAREAS, gruposDeCopy } from './subapp-funnel-datos.js';
 import { normalizar } from './subapp-funnel-info.js';
 import { mostrarFotoAsistente } from './subapp-asistente.js';
 import { PASOS, sumarDias, hoyChile, fechaCorta } from './tareas-comun.js';
@@ -359,16 +359,21 @@ export function conectarAsistente(cont) {
       };
       cambios[`tareas/aplicaciones/${appId}`] = { estrategiaId: id, estrategiaNombre: estrategia.nombre, nombre, fechaClave: base, archivada: false, creadoEn: serverTimestamp() };
       let sinAsignar = 0, pasadas = 0;
-      const tareas = config.checklist[estrategia.id] || [];
-      tareas.forEach((t) => {
+      const cantidades = (config.cantidades || {})[estrategia.id] || {};
+      // Las tareas de Copy llevan su lista de entregables; si no aplican (p. ej. modalidad sin web o sin correos) no se crean.
+      const tareas = (config.checklist[estrategia.id] || []).map((t) => ({ t, grupos: t.copy ? gruposDeCopy(t.copy, cantidades, resp) : undefined })).filter((x) => x.grupos !== null);
+      tareas.forEach(({ t, grupos }) => {
         const responsable = responsableDe(t.cargo, miembros);
         const fechaEntrega = sumarDias(base, t.dias);
         if (!responsable) sinAsignar++;
         if (fechaEntrega < hoy) pasadas++;
+        const copy = t.copy ? COPY_TAREAS[t.copy] : null;
         cambios[`tareas/lista/${push(ref(db, 'tareas/lista')).key}`] = {
           estado: 'pendiente', creadoEn: serverTimestamp(), creadoPor: uid, actualizadoEn: serverTimestamp(), actualizadoPorNombre: 'Asistente Estratégico',
-          aplicacionId: appId, aplicacionNombre: nombre, estrategiaNombre: estrategia.nombre, etapa: 'encuentro', tipo: 'manual',
-          titulo: t.tarea, detalle: `${t.cargo ? `Cargo responsable: ${t.cargo}\n` : ''}${contexto}`, fechaEntrega, responsable, pasos: PASOS.manual
+          aplicacionId: appId, aplicacionNombre: nombre, estrategiaNombre: estrategia.nombre, etapa: 'encuentro', tipo: copy ? 'copy' : 'manual',
+          titulo: t.tarea, detalle: `${t.cargo ? `Cargo responsable: ${t.cargo}\n` : ''}${contexto}`, fechaEntrega, responsable, pasos: PASOS.manual,
+          responsableNombre: responsable ? ((miembros[responsable] || {}).nombre || '') : '',
+          ...(copy ? { copy: t.copy, seccion: copy.seccion, recurso: copy.recurso, indicaciones: copy.indicaciones, ...(grupos ? { grupos } : {}) } : {})
         };
       });
       await update(ref(db), cambios);

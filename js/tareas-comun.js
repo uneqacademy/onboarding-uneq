@@ -14,9 +14,10 @@ export const claveCorreo = (correo) => String(correo || '').trim().toLowerCase()
 export const correoValido = (correo) => /^[^\s@#$\[\]/]+@[^\s@#$\[\]/]+\.[^\s@#$\[\]/]+$/.test(correo);
 
 export const ESTADOS = {
-  pendiente: 'Pendiente', proceso: 'En proceso', revision: 'En revisión', correcciones: 'Con correcciones', aprobado: 'Aprobado'
+  pendiente: 'Pendiente', proceso: 'En proceso', revision: 'En revisión', correcciones: 'Con correcciones', aprobado: 'Aprobado', completado: 'Completado'
 };
-// Los que puede poner quien hace la tarea; "Con correcciones" y "Aprobado" los decide quien revisa.
+// Los que puede poner quien hace la tarea; "Con correcciones" y "Aprobado" los decide quien revisa. "Completado" lo marca
+// quien hizo la tarea, solo después de que esté aprobada y con los ajustes hechos.
 export const ESTADOS_RESPONSABLE = ['pendiente', 'proceso', 'revision'];
 
 export const PASOS = {
@@ -38,7 +39,7 @@ export function sumarDias(fecha, dias) {
 }
 
 export const fechaCorta = (f) => (f ? f.split('-').reverse().join('-') : 'Sin fecha');
-export const atrasada = (t) => !!t.fechaEntrega && t.fechaEntrega < hoyChile() && !['aprobado', 'revision'].includes(t.estado);
+export const atrasada = (t) => !!t.fechaEntrega && t.fechaEntrega < hoyChile() && !['aprobado', 'revision', 'completado'].includes(t.estado);
 
 export const ordenarTareas = (pares) => pares.sort((a, b) =>
   String(a[1].fechaEntrega || '9999').localeCompare(String(b[1].fechaEntrega || '9999')) || String(a[1].titulo).localeCompare(String(b[1].titulo), 'es', { numeric: true }));
@@ -53,3 +54,43 @@ export const htmlContenido = (t) => (t.contenido
 
 // Texto de entrega: si trae un enlace http(s), queda clicable.
 export const conEnlaces = (texto) => esc(texto || '').replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
+
+/* ---------- Tareas con entregables (Copy) ---------- */
+const lista = (x) => (Array.isArray(x) ? x : Object.values(x || {})).filter((v) => v !== null && v !== undefined);
+// [{t:'Ángulo 1', items:['…']}] con la clave g{i}_{j} que usa pasosHechos.
+export const gruposDe = (t) => lista(t.grupos).map((g, i) => ({ t: String(g.t || ''), items: lista(g.items).map((texto, j) => ({ clave: 'g' + i + '_' + j, texto: String(texto) })) }));
+export function avanceDe(t) {
+  const hechos = t.pasosHechos || {};
+  const todos = gruposDe(t).flatMap((g) => g.items);
+  return { hechos: todos.filter((x) => hechos[x.clave]).length, total: todos.length };
+}
+export const htmlProgreso = (t) => {
+  const { hechos, total } = avanceDe(t);
+  if (!total) return '';
+  const pct = Math.round((hechos / total) * 100);
+  return `<div class="tar-progreso" title="${pct}%"><div class="tar-progreso__barra" style="width:${pct}%"></div></div><p class="text-soft tar-progreso__texto">${hechos} de ${total} entregables listos</p>`;
+};
+// editable: casillas para marcar; si no, solo se muestra cuáles están hechas.
+export function htmlEntregables(t, editable) {
+  const hechos = t.pasosHechos || {};
+  return gruposDe(t).map((g) => {
+    const listos = g.items.filter((x) => hechos[x.clave]).length;
+    return `<details class="tar-grupo"><summary><strong>${esc(g.t)}</strong> <span class="badge">${listos}/${g.items.length}</span></summary><div class="tar-grupo__items">${g.items.map((x) => editable
+      ? `<label class="tar-paso"><input type="checkbox" data-paso="${x.clave}"${hechos[x.clave] ? ' checked' : ''}> ${esc(x.texto)}</label>`
+      : `<div class="tar-paso">${hechos[x.clave] ? '☑' : '☐'} ${esc(x.texto)}</div>`).join('')}</div></details>`;
+  }).join('');
+}
+export const htmlIndicaciones = (t) => (t.indicaciones ? `<div class="tar-indicaciones"><strong>Indicaciones generales</strong><p>${esc(t.indicaciones)}</p></div>` : '');
+// Link directo al lugar de la app donde se trabaja la tarea, más el link al documento externo si lo hay.
+export const htmlRecurso = (t) => (t.seccion || t.enlace
+  ? `<div class="tar-recurso">${t.seccion ? `<button type="button" class="btn btn--ghost est-mini" data-ir="${esc(t.seccion)}">Ir a ${esc(t.recurso || 'la sección')} →</button>` : ''}${t.enlace ? ` <a class="btn btn--ghost est-mini" href="${esc(enlaceHttp(t.enlace))}" target="_blank" rel="noopener noreferrer">Abrir documento ↗</a>` : ''}</div>`
+  : '');
+export const enlaceHttp = (u) => (/^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '#');
+export function irAlRecurso(seccion) {
+  const clic = (q) => document.querySelector(q)?.click();
+  if (seccion === 'email') clic('#sidebar .nav-item[data-nav="sub-email"]');
+  else {
+    clic('#sidebar .nav-item[data-nav="laboratorio-uneq"]');
+    if (seccion === 'web') clic('[data-tab-contenido="web"]');
+  }
+}

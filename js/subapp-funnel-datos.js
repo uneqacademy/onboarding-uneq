@@ -42,7 +42,73 @@ export const FRASES = {
 };
 
 const pregunta = (id, titulo, tipo, aplica, extra = {}) => ({ id, titulo, tipo, aplica, opciones: [], porClase: false, ia: false, bloqueada: false, nota: '', frase: FRASES[id] || '', ...extra });
-const tarea = (texto, cargo, dias) => ({ tarea: texto, cargo, dias });
+const tarea = (texto, cargo, dias, copy) => ({ tarea: texto, cargo, dias, ...(copy ? { copy } : {}) });
+
+/* ---------- Tareas de Copy (checklist con subpasos) ---------- */
+// Cada tarea de Copy lleva una lista de entregables (grupos con ítems) que se arma al confirmar la estrategia, según las cantidades
+// que el Director deja en Configuración. `seccion` es el lugar de la app donde se trabaja (el link directo de la tarea).
+export const COPY_SDV = ['web', 'anuncios', 'api', 'grupo', 'correos'];
+export const COPY_TAREAS = {
+  web: { titulo: 'Copy Sitio WEB', dias: -26, seccion: 'web', recurso: 'Creación de WEB',
+    indicaciones: 'Textos completos del sitio, página por página, listos para cargar en la pestaña WEB y construir con la plantilla elegida. Cuando la Directora Comunicacional lo apruebe, haz los ajustes que pida y recién ahí márcalo como completado.' },
+  anuncios: { titulo: 'Copy Anuncios META Ads', dias: -26, seccion: 'laboratorio', recurso: 'Generación de Contenido',
+    indicaciones: 'Cada ángulo de venta lleva: 3 copys para gráficas, 3 guiones de video, 5 captions, 5 títulos y 5 descripciones. Marca cada entregable a medida que lo termines.' },
+  api: { titulo: 'Copy API (FunnelChat)', dias: -24, seccion: 'laboratorio', recurso: 'Generación de Contenido',
+    indicaciones: 'Todos los flujos y mensajes deben quedar listos para montarse en FunnelChat. Revisa que cada flujo tenga sus mensajes completos y en orden.' },
+  grupo: { titulo: 'Copy Grupo de WhatsApp', dias: -23, seccion: 'laboratorio', recurso: 'Generación de Contenido',
+    indicaciones: 'Todos los mensajes que se enviarán cada día al grupo de la SDV, uno por día, hasta el día del webinar.' },
+  correos: { titulo: 'Copy Correos Electrónicos', dias: -21, seccion: 'email', recurso: 'Email Marketing',
+    indicaciones: 'El copy de cada correo que se enviará durante la estrategia: asunto, texto y llamado a la acción.' }
+};
+export const COPY_ENLACES = { web: 'Creación de WEB', laboratorio: 'Generación de Contenido', email: 'Email Marketing' };
+
+// Cantidades que define el Director (por estrategia). Valor de partida para SDV.
+export const CANTIDADES_PARTIDA = {
+  sdv: { angulos: 6, correos: 5, flujos: 3, mensajesFlujo: 5, diasGrupo: 0 }   // diasGrupo 0 = automático (desde la captación hasta el webinar)
+};
+export const CAMPOS_CANTIDAD = {
+  angulos: { nombre: 'Ángulos de venta (Anuncios META)', min: 1, max: 20 },
+  correos: { nombre: 'Correos electrónicos', min: 0, max: 60 },
+  flujos: { nombre: 'Flujos de API', min: 0, max: 20 },
+  mensajesFlujo: { nombre: 'Mensajes por flujo de API', min: 1, max: 30 },
+  diasGrupo: { nombre: 'Días de mensajes en el grupo (0 = automático)', min: 0, max: 60 }
+};
+export const ENTREGABLES_ANGULO = ['3 copys para gráficas', '3 guiones de video', '5 captions', '5 títulos', '5 descripciones'];
+
+const aFecha = (x) => { const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(x || '')); return m ? Date.parse(m[1] + 'T12:00:00Z') : NaN; };
+// Días de mensajes en el grupo: lo configurado o, en automático, desde que parte la captación hasta el webinar (entre 1 y 30; 7 si faltan fechas).
+export function diasDelGrupo(cant, resp) {
+  if (cant.diasGrupo > 0) return cant.diasGrupo;
+  const ini = Math.min(...[aFecha(resp.captacionOrganica), aFecha(resp.captacionPagada)].filter((n) => !isNaN(n)));
+  const fin = aFecha(resp.fechaWebinar);
+  if (!isFinite(ini) || isNaN(fin) || fin < ini) return 7;
+  return Math.max(1, Math.min(30, Math.round((fin - ini) / 86400000) + 1));
+}
+
+// Páginas que llevan copy según la modalidad elegida (null = no lleva páginas).
+export function paginasPorModalidad(modalidad) {
+  const m = String(modalidad || '');
+  if (m.startsWith('Web de Registro')) return ['Página de Registro', 'Página de Bienvenida'];
+  if (m.startsWith('Página Puente')) return ['Página Puente'];
+  if (m.startsWith('Directo')) return null;
+  return [];
+}
+
+// Arma los grupos de entregables de una tarea de Copy. Devuelve null si la tarea no aplica (p. ej. modalidad sin web).
+export function gruposDeCopy(tipo, cant, resp) {
+  const n = (x) => Math.max(0, Number(x) || 0);
+  const lista = (cuantos, f) => Array.from({ length: cuantos }, (_, i) => f(i + 1));
+  if (tipo === 'web') {
+    const pags = paginasPorModalidad(resp.modalidad);
+    if (pags === null) return null;
+    return [{ t: 'Páginas del sitio', items: pags.length ? pags.map((p) => 'Textos de la ' + p.charAt(0).toLowerCase() + p.slice(1)) : ['Textos de todas las páginas de la plantilla'] }];
+  }
+  if (tipo === 'anuncios') return lista(n(cant.angulos), (i) => ({ t: 'Ángulo ' + i, items: ENTREGABLES_ANGULO.slice() }));
+  if (tipo === 'api') return lista(n(cant.flujos), (i) => ({ t: 'Flujo ' + i, items: lista(n(cant.mensajesFlujo), (j) => 'Mensaje ' + j) }));
+  if (tipo === 'grupo') return [{ t: 'Mensajes diarios', items: lista(diasDelGrupo(cant, resp), (d) => 'Día ' + d) }];
+  if (tipo === 'correos') return n(cant.correos) ? [{ t: 'Correos', items: lista(n(cant.correos), (i) => 'Correo ' + i) }] : null;
+  return null;
+}
 
 const [ESTRATEGIA, VENTAS, OPERACIONES, COPY, DISENO, WEB, REDES, AUTOMATIZA, PAUTA] = CARGOS;
 
@@ -77,7 +143,7 @@ const ENCUENTRO = {
   checklist: {
     sdv: [
       tarea('Aprobar la promesa, el nombre y el contenido de la sesión', ESTRATEGIA, -30),
-      tarea('Escribir los textos de la página de registro, la página de bienvenida y los mensajes', COPY, -25),
+      ...COPY_SDV.map((c) => tarea(COPY_TAREAS[c].titulo, COPY, COPY_TAREAS[c].dias, c)),
       tarea('Diseñar las piezas gráficas (anuncios, carruseles e historias)', DISENO, -22),
       tarea('Crear la página de registro (Nombre, Correo, WhatsApp) y la de bienvenida', WEB, -21),
       tarea('Configurar la API, el grupo de WhatsApp y las automatizaciones', AUTOMATIZA, -20),
@@ -127,4 +193,5 @@ const ENCUENTRO = {
 };
 
 // Etapas sin preguntas definidas todavía quedan vacías.
+ENCUENTRO.cantidades = CANTIDADES_PARTIDA;
 export const PARTIDA = { encuentro: ENCUENTRO };

@@ -48,3 +48,29 @@
 .tar-contenido { margin: 0 0 12px; }
 .tar-contenido > summary { cursor: pointer; }
 .tar-contenido > div { white-space: pre-line; overflow-wrap: anywhere; max-height: 360px; overflow-y: auto; margin-top: 8px; padding: 12px; border: 1px solid var(--color-border); border-radius: 10px; font-size: 13.5px; user-select: text; }
+
+/* Checklist con colores por estado, entregables y aprobación */
+.tar-estado--pendiente { background: #ECEEF3; color: #4A5163; }
+.tar-estado--completado { background: #1C7A45; color: #fff; }
+.tar-item { border-left: 5px solid #C9CEDA; }
+.tar-item--proceso { border-left-color: #2F6FE4; }
+.tar-item--revision { border-left-color: #7A5AE0; }
+.tar-item--correcciones { border-left-color: #E08A1E; }
+.tar-item--aprobado { border-left-color: #2DAA66; }
+.tar-item--completado { border-left-color: #1C7A45; opacity: .85; }
+.tar-indicaciones { margin: 0 0 14px; padding: 12px 14px; border-radius: 10px; background: var(--color-accent-soft); border: 1px solid var(--color-border); font-size: 13.5px; }
+.tar-indicaciones p { margin: 4px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.tar-recurso { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.tar-recurso a.btn { text-decoration: none; }
+.tar-progreso { height: 10px; border-radius: 999px; background: #E3E6EE; overflow: hidden; margin: 6px 0 4px; }
+.tar-progreso__barra { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #2F6FE4, #2DAA66); transition: width .25s; }
+.tar-progreso__texto { margin: 0 0 10px; font-size: 12.5px; }
+.tar-grupo { border: 1px solid var(--color-border); border-radius: 10px; margin: 0 0 8px; background: var(--color-surface-alt); }
+.tar-grupo > summary { cursor: pointer; padding: 10px 14px; }
+.tar-grupo__items { padding: 2px 14px 10px; }
+.tar-aviso--ok { background: #DCF5E6; color: #1C7A45; }
+.tar-pestanas, .tar-filtros { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.tar-pestana, .tar-filtro { border: 1px solid var(--color-border); background: var(--color-surface-alt); color: inherit; border-radius: 999px; padding: 7px 16px; font: inherit; font-size: 13.5px; cursor: pointer; }
+.tar-pestana.is-activo, .tar-filtro.is-activo { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+.tar-btn-ok { background: #2DAA66; border-color: #2DAA66; }
+.tar-btn-corr { color: #B8680E; border-color: #E08A1E; }

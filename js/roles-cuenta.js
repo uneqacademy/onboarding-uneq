@@ -29,7 +29,8 @@ export const NOMBRES_ROL = {
 // equipoTareas/miembros/{correo}/roles; estar en el equipo es lo que abre el Laboratorio UNEQ (vista «Equipo Estratégico»).
 export const FUNCIONES_EQUIPO = {
   gestoraContenidos: 'Gestora de Contenidos', editorVideo: 'Editor de video', diseno: 'Diseño',
-  web: 'WEB', automatizaciones: 'Automatizaciones', trafficker: 'Trafficker'
+  web: 'WEB', automatizaciones: 'Automatizaciones', trafficker: 'Trafficker',
+  directoraComunicacional: 'Directora Comunicacional'   // aprueba (o pide correcciones de) las tareas de todo el equipo
 };
 
 // Qué roles puede asignar cada quien (las reglas de la base exigen lo mismo).
