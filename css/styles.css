@@ -2158,3 +2158,11 @@ body.vista-ranking .content .ranking-premio .panel__body p[style*="font-weight:6
 .dg-ventas .dg-valor { color: var(--color-primary); font-size: 26px; }
 .dg-ventas dl { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; font-size: 12.5px; color: var(--color-ink-soft); }
 .dg-ventas dd { display: inline; margin: 0 0 0 4px; font-weight: 600; color: var(--color-ink); }
+
+/* Encabezados que ordenan la lista al hacer clic (js/ordenar-tablas.js) */
+.data-table th.th-ordenable { cursor: pointer; user-select: none; white-space: nowrap; }
+.data-table th.th-ordenable::after { content: '\2195'; margin-left: 5px; opacity: 0; font-size: 11px; }
+.data-table th.th-ordenable:hover::after { opacity: .45; }
+.data-table th.th-orden-asc::after { content: '\25B2'; opacity: .85; }
+.data-table th.th-orden-desc::after { content: '\25BC'; opacity: .85; }
+.data-table th.th-ordenable:hover { color: var(--color-ink); }
