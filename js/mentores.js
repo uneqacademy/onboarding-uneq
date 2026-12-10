@@ -819,17 +819,27 @@ function renderEntradasNps(entradas) {
   }).join('');
 }
 
+// Guarda en la carpeta privada y borra la copia antigua del perfil, de una sola vez.
+function guardarDatoPrivado(uid, campo, valor) {
+  return update(ref(db), {
+    [`mentorPrivado/${uid}/${campo}`]: valor,
+    [`usuarios/${uid}/${campo}`]: null
+  });
+}
+
 export async function cargarPerfilMentor() {
   if (getCurrentRole() !== 'mentor') return;
   const uid = auth.currentUser ? auth.currentUser.uid : null;
   const preview = document.getElementById('mentor-foto-preview');
   if (!uid || !preview) return;
 
-  const [usuarioSnap, npsSnap] = await Promise.all([
+  const [usuarioSnap, npsSnap, privadoSnap] = await Promise.all([
     get(ref(db, `usuarios/${uid}`)),
-    get(ref(db, `npsMentorias/${uid}`))
+    get(ref(db, `npsMentorias/${uid}`)),
+    get(ref(db, `mentorPrivado/${uid}`)).catch(() => null)
   ]);
-  const datos = usuarioSnap.exists() ? usuarioSnap.val() : {};
+  // Lo privado vive en mentorPrivado/ (usuarios/ lo pueden leer los alumnos).
+  const datos = { ...(usuarioSnap.val() || {}), ...((privadoSnap && privadoSnap.val()) || {}) };
   preview.src = datos.fotoUrl || PLACEHOLDER_FOTO_PERFIL;
 
   const previewIA = document.getElementById('mentor-foto-ia-preview');
@@ -1067,7 +1077,7 @@ if (btnGuardarInfoPrivadaMentor) {
     if (!uid || !infoEntrenamientoIA) { alert('Escribe algo antes de guardar.'); return; }
     btnGuardarInfoPrivadaMentor.disabled = true;
     try {
-      await update(ref(db, `usuarios/${uid}`), { infoEntrenamientoIA });
+      await guardarDatoPrivado(uid, 'infoEntrenamientoIA', infoEntrenamientoIA);
       await cargarPerfilMentor();
     } finally {
       btnGuardarInfoPrivadaMentor.disabled = false;
@@ -1799,7 +1809,7 @@ if (btnGuardarInstruccionesMentor) {
     if (!uid || !texto) { alert('Escribe algo antes de guardar.'); return; }
     btnGuardarInstruccionesMentor.disabled = true;
     try {
-      await update(ref(db, `usuarios/${uid}`), { instruccionesEstilo: texto });
+      await guardarDatoPrivado(uid, 'instruccionesEstilo', texto);
       await cargarPerfilMentor();
     } finally {
       btnGuardarInstruccionesMentor.disabled = false;

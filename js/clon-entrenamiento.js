@@ -190,7 +190,7 @@ function inicializarChatEntrenamiento() {
     if (!uid || !lista || !vacio) return;
     let reglas = [];
     try {
-      const snap = await get(ref(db, `usuarios/${uid}/reglasClon`));
+      const snap = await get(ref(db, `mentorPrivado/${uid}/reglasClon`));
       reglas = Object.entries(snap.val() || {}).sort((a, b) => (a[1].createdAt || 0) - (b[1].createdAt || 0));
     } catch (err) {
       console.error('No se pudieron cargar las reglas del Clon:', err);
@@ -206,7 +206,7 @@ function inicializarChatEntrenamiento() {
         if (!confirm('¿Quitar esta regla? Tu Clon dejará de cumplirla.')) return;
         btn.disabled = true;
         try {
-          await remove(ref(db, `usuarios/${uid}/reglasClon/${btn.dataset.id}`));
+          await remove(ref(db, `mentorPrivado/${uid}/reglasClon/${btn.dataset.id}`));
           await cargarReglas();
         } catch (err) {
           alert('No se pudo quitar la regla. Intenta de nuevo.');
@@ -318,7 +318,7 @@ function inicializarChatEntrenamiento() {
         }
         btn.disabled = true;
         try {
-          await set(push(ref(db, `usuarios/${uid}/reglasClon`)), { texto: m.texto, createdAt: Date.now(), origen: 'boton' });
+          await set(push(ref(db, `mentorPrivado/${uid}/reglasClon`)), { texto: m.texto, createdAt: Date.now(), origen: 'boton' });
           await marcarComoRegla(m.id);
           await cargarReglas();
         } catch (err) {
