@@ -47,6 +47,7 @@ import './estrategias.js';
 import './equipo-trabajo.js';
 import './seguimiento-gtm.js';
 import './ordenar-tablas.js';
+import './navegacion-atras.js';
 import './dashboard-general.js';
 import './tareas.js';
 import './soporte-chat.js';

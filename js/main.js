@@ -236,6 +236,7 @@ export function showView(id) {
   const target = document.getElementById(id);
   if (target) target.classList.remove('hidden');
   anotarVista(id);
+  document.dispatchEvent(new CustomEvent('uneq:vista', { detail: id })); // para «atrás» (navegacion-atras.js)
 }
 
 // La app es de una sola página: cada pantalla se anota en la dirección (?vista=…) para que Google Tag
@@ -353,6 +354,9 @@ export function setNav(section) {
   if (currentRole === 'directorEstrategico' && !SECCIONES_SUBAPP.includes(section)) section = 'sub-dashboard';
   if (currentRole === 'colaborador' && !['laboratorio-uneq', 'editor-video', 'sub-email', 'tareas'].includes(section)) section = 'laboratorio-uneq';
   if (MENU_POR_ROL[currentRole] && !MENU_POR_ROL[currentRole].includes(section)) section = 'dashboard';
+  // Se avisa al terminar de pintar la sección (para «atrás»).
+  const seccionFinal = section;
+  queueMicrotask(() => document.dispatchEvent(new CustomEvent('uneq:seccion', { detail: seccionFinal })));
   marcarNavActivo(section);
   aplicarModoSubapp(section);                          // la sub app «Laboratorio UNEQ» tiene su propio menú
   document.body.classList.toggle('vista-ranking', section === 'ranking'); // fondo del espacio solo en el Ranking
