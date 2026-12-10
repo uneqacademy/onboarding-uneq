@@ -13,7 +13,7 @@ import { db, auth, storage } from './firebase-config.js';
 import { escaparHtml } from './util-html.js';
 import { ref, get, set, update, push, onValue } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-storage.js";
-import { subirVideoAVturb, duracionDeArchivo, recortar16x9 } from './contenidos.js';
+import { subirVideoAVturb, videoSubidoDeSesion, duracionDeArchivo, recortar16x9 } from './contenidos.js';
 import { programaLabel } from './ciclos.js';
 
 const NIVELES = ['open', 'begin', 'next', 'exit'];
@@ -140,7 +140,7 @@ export async function abrirSubirSesion({ tipo = 'mentoria', mentorId, mentoriaId
         <div class="field mb-16"><label>1. Video de la sesión</label>
           <button type="button" class="btn btn--ghost" id="ses-video-btn" style="font-size:12.5px;">⬆ ${publicada ? 'Cambiar el video…' : 'Elegir video…'}</button>
           <input type="file" id="ses-video" accept="video/*" class="hidden">
-          <p id="ses-video-msg" class="text-soft" style="font-size:12.5px; margin:6px 0 0;">${publicada ? '✓ Ya tiene video.' : 'No cierres esta ventana mientras sube.'}</p></div>
+          <p id="ses-video-msg" class="text-soft" style="font-size:12.5px; margin:6px 0 0;">${publicada ? '✓ Ya tiene video.' : 'Si se corta o se duerme el computador, continúa donde quedó.'}</p></div>
         <div class="field mb-16"><label>2. Resumen de la sesión (Word .docx)</label>
           <button type="button" class="btn btn--ghost" id="ses-word-btn" style="font-size:12.5px;">📝 ${mentoria && mentoria.resumenUrl ? 'Cambiar el Word…' : 'Elegir Word…'}</button>
           <input type="file" id="ses-word" accept=".docx" class="hidden">
@@ -159,7 +159,8 @@ export async function abrirSubirSesion({ tipo = 'mentoria', mentorId, mentoriaId
   document.body.appendChild(ov);
 
   const $ = sel => ov.querySelector(sel);
-  let video = null, segundos = 0, resumenUrl = (mentoria && mentoria.resumenUrl) || '';
+  let video = null, segundos = 0, procesando = false, resumenUrl = (mentoria && mentoria.resumenUrl) || '';
+  const claveSubida = `${tipo}-${mentoriaId}`;
   const ocupado = { video: false, word: false, publicando: false };
   const refrescar = () => {
     $('#ses-aceptar').disabled = ocupado.video || ocupado.word || ocupado.publicando;
@@ -172,7 +173,7 @@ export async function abrirSubirSesion({ tipo = 'mentoria', mentorId, mentoriaId
   const error = texto => { const p = $('#ses-error'); p.textContent = texto; p.classList.toggle('hidden', !texto); };
 
   ov.querySelectorAll('[data-cerrar]').forEach(b => b.addEventListener('click', () => {
-    if (ocupado.video && !confirm('El video todavía se está subiendo. Si cierras, se pierde la subida. ¿Cerrar?')) return;
+    if (ocupado.video && !confirm('El video todavía se está subiendo. Si cierras, lo avanzado queda guardado: al elegir el mismo archivo continúa. ¿Cerrar?')) return;
     ov.remove();
   }));
 
@@ -204,10 +205,10 @@ export async function abrirSubirSesion({ tipo = 'mentoria', mentorId, mentoriaId
     ocupado.video = true; video = null; refrescar(); error('');
     const seg = duracionDeArchivo(f);
     try {
-      const r = await subirVideoAVturb(f, titulo, t => mensaje('#ses-video-msg', t), () => ov.isConnected);
+      const r = await subirVideoAVturb(f, titulo, t => mensaje('#ses-video-msg', t), () => ov.isConnected, { clave: claveSubida });
       if (!r) return;
-      video = r.vturb; segundos = await seg;
-      mensaje('#ses-video-msg', '✓ Video listo.');
+      video = r.vturb; procesando = r.procesando; segundos = await seg;
+      mensaje('#ses-video-msg', `✓ ${r.reutilizado ? 'Ese video ya estaba en Vturb (no se duplicó).' : 'Video subido.'} ${procesando ? 'Ya puedes publicar: no hace falta esperar a que Vturb lo procese.' : 'Ya puedes publicar.'}`);
     } catch (err) {
       console.error(err);
       mensaje('#ses-video-msg', err.message || 'No se pudo subir el video. Intenta de nuevo.', true);
@@ -248,7 +249,7 @@ export async function abrirSubirSesion({ tipo = 'mentoria', mentorId, mentoriaId
     $('#ses-aceptar').textContent = 'Publicando…';
     try {
       const datos = { tipo, mentorId: uid, mentoriaId, niveles, descripcion };
-      if (video) { datos.vturb = video; datos.duracionSeg = segundos || 0; }
+      if (video) { datos.vturb = video; datos.duracionSeg = segundos || 0; datos.procesando = procesando; }
       const r = await pedirAlServidor('publicar', datos);
       ov.remove();
       alert((r && r.aviso) || `Sesión publicada en las grabaciones de ${((r && r.niveles) || niveles).map(programaLabel).join(', ')}.`);
@@ -260,6 +261,15 @@ export async function abrirSubirSesion({ tipo = 'mentoria', mentorId, mentoriaId
       error(err.message || 'No se pudo publicar. Intenta de nuevo.');
     }
   });
+
+  // Si el video de esta sesión ya se había subido (se cerró o se durmió el computador), se usa: no se vuelve a subir.
+  if (lista && !publicada) {
+    videoSubidoDeSesion(claveSubida).then(s => {
+      if (!s.vturb || video || ocupado.video || !ov.isConnected) return;
+      video = s.vturb; procesando = !!s.procesando;
+      mensaje('#ses-video-msg', '✓ El video de esta sesión ya está subido: se usará. Elige un archivo solo si quieres otro.');
+    }).catch(err => console.warn('No se pudo revisar si ya había video:', err));
+  }
 
   // Ya había un Word subido y la sesión aún no se publica: la descripción se escribe al abrir.
   if (lista && resumenUrl && !publicada) await describir();

@@ -21,6 +21,7 @@ import { marcarClaseConcluida, marcarValoracion } from './puntos-marcas.js';
 import { iniciarSeguimiento } from './seguimiento-video.js';
 import { programaLabel } from './ciclos.js';
 import { activarArrastre } from './arrastrar-orden.js';
+import { subirArchivoReanudable } from './subir-video.js';
 import { faseMaximaChecklist } from './hitos.js';
 
 // 'comun' es la base que se repite en todos los programas: se sube una sola vez y aparece en los cuatro.
@@ -394,7 +395,7 @@ function visibles() {
   ordenar(estado.datos).forEach(([id, m]) => {
     if (!estado.verBorradores && m.publicado === false) return;
     const todas = clasesDe(m);
-    const clases = todas.filter(([, c]) => (estado.verBorradores || c.publicado !== false) && !(enPrograma && excluidaDe(c, estado.programa)));
+    const clases = todas.filter(([, c]) => (estado.verBorradores || (c.publicado !== false && !c.esperaVideo)) && !(enPrograma && excluidaDe(c, estado.programa)));
     if (enPrograma && m._origen === 'comun' && todas.length && !clases.length && todas.every(([, c]) => excluidaDe(c, estado.programa))) return;
     resultado.push([id, { ...m, clases: Object.fromEntries(clases) }]);
   });
@@ -527,6 +528,7 @@ function vistaModulo(mid, m) {
       ${urlSegura(c.portadaUrl) ? `<img class="ct-portada ct-portada--mini" src="${escaparHtml(c.portadaUrl)}" alt="">` : ''}
       <span class="ct-fila__col"><span class="ct-fila__titulo">${escaparHtml(c.titulo || 'Lección sin título')}
         ${c.publicado === false ? '<span class="ct-etq ct-etq--borrador">Borrador</span>' : ''}
+        ${c.esperaVideo ? '<span class="ct-etq" title="Los alumnos la verán cuando Vturb termine">⏳ Procesando video</span>' : ''}
         ${estado.verTodo && m._origen === 'comun' && c.excluirDe && PROGRAMAS_REALES.some(p => c.excluirDe[p]) ? `<span class="ct-etq">No va en: ${PROGRAMAS_REALES.filter(p => c.excluirDe[p]).map(p => escaparHtml(programaLabel(p))).join(', ')}</span>` : ''}
         ${(c.materiales && Object.keys(c.materiales).length) ? '<span title="Tiene material">📎</span>' : ''}</span>
       ${segundosDe(c) > 0 ? `<span class="ct-fila__dur">${ICONO_RELOJ} ${formatoTiempo(segundosDe(c))}</span>` : ''}</span>
@@ -1008,84 +1010,17 @@ function llamarVturb(accion, datos) {
     }).catch(err => fin(err));
   });
 }
-const vturbIniciar = datos => llamarVturb('iniciarSubida', datos);
-const vturbConfirmar = datos => llamarVturb('confirmarSubida', datos);
 const vturbEstado = datos => llamarVturb('estado', datos);
 const vturbConfigurar = datos => llamarVturb('configurar', datos);
 const vturbListar = datos => llamarVturb('listar', datos);
 
-function subirParteAVturb(url, trozo, alAvanzar) {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('PUT', url);
-    xhr.upload.onprogress = e => { if (e.lengthComputable) alAvanzar(e.loaded); };
-    xhr.onload = () => {
-      if (xhr.status < 200 || xhr.status >= 300) return reject(new Error(`El almacenamiento de Vturb rechazó una parte (código ${xhr.status}).`));
-      const etag = xhr.getResponseHeader('ETag');
-      if (!etag) return reject(new Error('SIN_ETAG'));
-      resolve(etag);
-    };
-    xhr.onerror = () => reject(new Error('SIN_RED'));
-    xhr.send(trozo);
-  });
+// Sube el archivo (se retoma si se corta y no duplica; ver subir-video.js). Devuelve
+// { videoId, vturb, procesando, aviso, reutilizado } o null si se cerró la ventana.
+export function subirVideoAVturb(archivo, nombre, msg, vivo, opciones = {}) {
+  return subirArchivoReanudable(archivo, nombre, { pedir: async (accion, datos) => (await llamarVturb(accion, datos)).data, msg, vivo, clave: opciones.clave });
 }
-
-// Devuelve { vturb: {elementoId, scriptUrl}, aviso } cuando el video queda listo, o null si se cerró la ventana.
-// Repite un pedido que falló, con una pausa, hasta completar los intentos.
-async function insistir(pedido, veces) {
-  for (let intento = 1; ; intento++) {
-    try { return await pedido(); }
-    catch (err) {
-      if (intento >= veces) throw err;
-      await new Promise(r => setTimeout(r, 5000));
-    }
-  }
-}
-
-export async function subirVideoAVturb(archivo, nombre, msg, vivo, opciones = {}) {
-  msg('Preparando la subida…');
-  const ini = (await vturbIniciar({ nombre, tipo: archivo.type || 'video/mp4', tamano: archivo.size })).data;
-  // Varias partes a la vez: una sola conexión hacia el almacenamiento de Vturb rinde muy poco.
-  const etags = [], cargado = new Array(ini.partes.length).fill(0), cola = [...ini.partes];
-  let abortar = false;
-  const avance = () => msg(`Subiendo el video… ${Math.min(99, Math.round(cargado.reduce((a, b) => a + b, 0) / archivo.size * 100))} %`);
-  const trabajador = async () => {
-    while (cola.length && !abortar) {
-      const p = cola.shift();
-      const inicio = (p.numero - 1) * ini.tamanoParte;
-      const trozo = archivo.slice(inicio, inicio + ini.tamanoParte);
-      let etag = null;
-      for (let intento = 1; !etag; intento++) {
-        try {
-          etag = await subirParteAVturb(p.url, trozo, c => { cargado[p.numero - 1] = c; avance(); });
-        } catch (e) {
-          if (e.message === 'SIN_ETAG') { abortar = true; throw new Error('El navegador no pudo leer la confirmación de Vturb al subir el archivo (permiso de seguridad CORS). Hay que usar otra vía de subida: avísale a Claude.'); }
-          cargado[p.numero - 1] = 0;
-          if (intento >= 3) { abortar = true; throw new Error(e.message === 'SIN_RED' ? 'Se cortó la conexión al subir el video. Intenta de nuevo.' : e.message); }
-        }
-      }
-      etags.push({ numero: p.numero, etag });
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(4, ini.partes.length) }, trabajador));
-  etags.sort((a, b) => a.numero - b.numero);
-  msg('Confirmando la subida…');
-  // El archivo ya está arriba: un aviso lento no debe obligar a subirlo otra vez (confirmar se puede repetir).
-  const conf = (await insistir(() => vturbConfirmar({ videoId: ini.videoId, partes: etags }), 3)).data;
-  const c = conf.configuracion || {};
-  const aviso = c.sinModelo ? 'Aún no eliges un video modelo: queda con la configuración básica de Vturb.' : '';
-  if (opciones.esperar === false) return { videoId: ini.videoId, aviso };   // subida en masa: no se espera el procesamiento
-  const limite = Date.now() + 60 * 60 * 1000;
-  while (Date.now() < limite) {
-    if (!vivo()) return null;
-    const e = (await insistir(() => vturbEstado({ videoId: ini.videoId }), 5)).data;
-    if (e.status === 'ready' && e.vturb) return { vturb: e.vturb, aviso };
-    if (e.fallo || /fail|error/i.test(e.status)) throw new Error(`Vturb no pudo procesar el video${e.fallo ? `: ${e.fallo}` : ''}.`);
-    msg(`Procesando en Vturb… ${e.progreso || 0} %`);
-    await new Promise(r => setTimeout(r, 4000));
-  }
-  throw new Error('Vturb tarda más de lo normal en procesar el video. Revisa el panel de Vturb.');
-}
+// El video que ya se subió para una sesión de mentoría y aún se puede usar ({} si no hay).
+export const videoSubidoDeSesion = async clave => (await llamarVturb('subidaDeSesion', { clave })).data || {};
 
 // Miniatura del video: se recorta al centro en 16:9, se sube a Vturb como archivo y se asigna al video.
 function recortarMiniatura(archivo) {
@@ -1238,8 +1173,8 @@ function abrirBiblioteca({ alElegir } = {}) {
         const it = cola.shift();
         subiendo.n++;
         try {
-          await subirVideoAVturb(it.archivo, it.nombre, it.dice, () => ov.isConnected, { esperar: false });
-          it.dice('✓ subido; Vturb lo está procesando');
+          const r = await subirVideoAVturb(it.archivo, it.nombre, it.dice, () => true);
+          it.dice(r && r.reutilizado ? '✓ ya estaba en Vturb (no se duplicó)' : '✓ subido; Vturb lo está procesando');
         } catch (e) { console.error(e); it.dice(e.message || 'no se pudo subir', true); }
         subiendo.n--;
         cargar();
@@ -1252,6 +1187,7 @@ function abrirBiblioteca({ alElegir } = {}) {
 function editarClase(mid, cid) {
   let subido = null;   // reproductor del video subido directo a Vturb, si lo hubo
   let subidoSeg = 0;   // duración (s) del archivo que se subió, leída en el navegador
+  let subidoEnProceso = '';   // id del video si Vturb aún lo está procesando
   const c = cid ? estado.datos[mid].clases[cid] : null;
   let materiales = { ...(c && c.materiales ? c.materiales : {}) };
   const quitados = [];
@@ -1269,7 +1205,7 @@ function editarClase(mid, cid) {
       <button type="button" class="btn btn--ghost" id="ct-c-subir" style="font-size:12.5px;">⬆ Subir un video nuevo…</button>
       <button type="button" class="btn btn--ghost" id="ct-c-bib" style="font-size:12.5px;">📚 Elegir de la biblioteca</button>
       <input type="file" id="ct-c-video" accept="video/*" class="hidden">
-      <p id="ct-c-subir-estado" class="text-soft" style="font-size:12.5px; margin:6px 0 0;">Se sube a Vturb con tu configuración y se conecta solo a esta clase. No cierres esta ventana mientras sube.</p>
+      <p id="ct-c-subir-estado" class="text-soft" style="font-size:12.5px; margin:6px 0 0;">Se sube a Vturb con tu configuración y se conecta a esta clase. Si se corta o se duerme el computador, continúa donde quedó.</p>
       <details style="margin-top:8px;"><summary class="text-soft" style="font-size:12.5px; cursor:pointer;">Video modelo (configuración del reproductor)</summary>
         <div style="display:flex; gap:6px; margin-top:6px;"><input id="ct-c-modelo" placeholder="Id del video modelo en Vturb" style="flex:1;">
           <button type="button" class="btn btn--ghost" id="ct-c-modelo-g" style="font-size:12.5px;">Guardar</button></div>
@@ -1316,6 +1252,8 @@ function editarClase(mid, cid) {
     } else if (subido) {
       campos.vturb = subido;
     }
+    // Video nuevo aún procesándose: los alumnos lo ven cuando Vturb termine (el servidor quita la marca).
+    if (codigo || subido) campos.esperaVideo = !codigo && subidoEnProceso ? subidoEnProceso : null;
     const base = `contenidos/${prog}/${mid}/clases/${claseId}`;
     await aplicarPortada(portada, portadaActual, `contenidos-portadas/${prog}/${claseId}`, campos);
     // Sube los archivos nuevos (PDF, Word o audio) y registra los que quedan.
@@ -1337,7 +1275,7 @@ function editarClase(mid, cid) {
   const msgSubida = (txt, error) => { estadoEl.textContent = txt; estadoEl.style.color = error ? '#C0392B' : ''; };
   subirBtn.addEventListener('click', () => inVideo.click());
   ov.querySelector('#ct-c-bib').addEventListener('click', () => abrirBiblioteca({
-    alElegir: ({ vturb, nombre }) => { subido = vturb; subidoSeg = 0; msgSubida(`✓ Elegiste «${nombre}». Pulsa Guardar para dejarlo en la clase.`); }
+    alElegir: ({ vturb, nombre }) => { subido = vturb; subidoSeg = 0; subidoEnProceso = ''; msgSubida(`✓ Elegiste «${nombre}». Pulsa Guardar para dejarlo en la clase.`); }
   }));
   inVideo.addEventListener('change', async () => {
     const f = inVideo.files[0];
@@ -1350,8 +1288,8 @@ function editarClase(mid, cid) {
     try {
       const r = await subirVideoAVturb(f, val(ov, '#ct-c-titulo') || f.name, msgSubida, () => ov.isConnected);
       if (r) {
-        subido = r.vturb; subidoSeg = await segArchivo;
-        msgSubida(`✓ Video listo y conectado${subidoSeg ? ` (dura ${formatoTiempo(subidoSeg)})` : ''}. Pulsa Guardar para dejarlo en la clase.${r.aviso ? ' ' + r.aviso : ''}`);
+        subido = r.vturb; subidoSeg = await segArchivo; subidoEnProceso = r.procesando ? r.videoId : '';
+        msgSubida(`✓ ${r.reutilizado ? 'Ese video ya estaba en Vturb (no se duplicó)' : 'Video subido'}${subidoSeg ? ` (dura ${formatoTiempo(subidoSeg)})` : ''}. Pulsa Guardar.${r.procesando ? ' Los alumnos lo verán cuando Vturb termine de procesarlo.' : ''}${r.aviso ? ' ' + r.aviso : ''}`);
       }
     } catch (e) {
       console.error(e);
