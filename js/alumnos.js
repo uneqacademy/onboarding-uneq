@@ -871,7 +871,7 @@ async function abrirFicha(alumnoId) {
     }
   }
   actualizarEdad();
-  document.getElementById('datos-genero').value = alumno.genero || 'Femenino';
+  document.getElementById('datos-genero').value = alumno.genero || '';
   setTelefono(alumno.telefono || '');
   document.getElementById('datos-email').value = alumno.email || '';
   const avisoSyncEl = document.getElementById('datos-email-aviso-sync');
