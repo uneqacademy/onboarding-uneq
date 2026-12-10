@@ -22,7 +22,7 @@ import { aplicarClampTexto } from './texto-clamp.js';
 import { abrirSubirSesion, abrirSesionComoDireccion, pintarPortadaSesiones } from './sesion-mentor.js';
 import { getCurrentRole, setNav } from './main.js';
 import { programaLabel } from './ciclos.js';
-import { textoPrograma } from './etiqueta-programa.js';
+import { textoPrograma, etiquetaProgramaHtml } from './etiqueta-programa.js';
 
 export const PLACEHOLDER_FOTO_PERFIL = 'data:image/svg+xml;utf8,' + encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" rx="40" fill="#E4E7EC"/><circle cx="40" cy="32" r="14" fill="#9AA4B2"/><ellipse cx="40" cy="70" rx="24" ry="18" fill="#9AA4B2"/></svg>'
@@ -1470,10 +1470,19 @@ export async function cargarBoxMentor() {
   const contenedor = document.getElementById('box-mentor-contenido');
   if (!uid || !contenedor) return;
 
-  const [snap, propioSnap] = await Promise.all([
+  const [snap, propioSnap, alumnosSnap, ciclosSnap] = await Promise.all([
     get(ref(db, `box/${uid}`)),
-    get(ref(db, `usuarios/${uid}/temasBox`))
+    get(ref(db, `usuarios/${uid}/temasBox`)),
+    // Solo para mostrar el programa: si fallan, las preguntas se ven igual.
+    get(ref(db, 'alumnos')).catch(() => null),
+    get(ref(db, 'ciclos')).catch(() => null)
   ]);
+  const alumnosBox = alumnosSnap && alumnosSnap.exists() ? alumnosSnap.val() : {};
+  const ciclosBox = ciclosSnap && ciclosSnap.exists() ? ciclosSnap.val() : {};
+  const programaDeAlumno = alumnoId => {
+    const ciclo = ciclosBox[alumnosBox[alumnoId]?.cicloActualId];
+    return ciclo ? etiquetaProgramaHtml(ciclo.programa, programaLabel(ciclo.programa), ciclo.vitalicio === true) : '';
+  };
   const preguntas = snap.exists() ? Object.entries(snap.val()) : [];
   const misTemasBox = propioSnap.exists() ? propioSnap.val() : [];
   preguntas.sort((a, b) => b[1].createdAt - a[1].createdAt);
@@ -1519,7 +1528,7 @@ export async function cargarBoxMentor() {
       bloque.innerHTML = `
         <div class="flex-between" style="align-items:flex-start; gap:10px;">
           <div style="flex:1; min-width:0;">
-            <strong>${escaparHtml(p.alumnoNombre || 'Alumno')}</strong> <span class="text-soft" style="font-size:12px;">— ${fecha}</span>
+            <strong>${escaparHtml(p.alumnoNombre || 'Alumno')}</strong> ${programaDeAlumno(p.alumnoId)} <span class="text-soft" style="font-size:12px;">— ${fecha}</span>
             <p class="texto-clamp" data-clamp style="margin:6px 0 0;">${textoAlumnoAHtml(p.pregunta || '')}</p>
             <button type="button" class="btn-ver-mas-texto hidden" data-clamp-btn></button>
           </div>
