@@ -63,7 +63,13 @@ function avatarClon(tamano) {
   return `<div style="${estiloBase} background:var(--color-primary); display:flex; align-items:center; justify-content:center; color:#fff; font-size:${Math.round(tamano / 2.15)}px;">🤖</div>`;
 }
 
-function burbujaMentor(id, texto, guardadoEnsenanza) {
+const BADGE_REGLA = '<span class="badge badge--activo" style="font-size:9px; margin-top:4px;">📌 Regla fija</span>';
+const MAX_CARACTERES_REGLA = 1000;
+
+function burbujaMentor(id, texto, guardadoEnsenanza, reglaFija) {
+  const accionRegla = reglaFija
+    ? BADGE_REGLA
+    : `<button type="button" class="clon-btn-usar-regla" data-id="${id}" style="background:none; border:0; padding:0; margin-top:4px; font-size:11px; color:var(--color-ink-soft); cursor:pointer; text-decoration:underline;">📌 Usar siempre como regla</button>`;
   const accion = guardadoEnsenanza
     ? '<span class="badge badge--activo" style="font-size:9px; margin-top:4px;">💾 Guardado como enseñanza</span>'
     : `<button type="button" class="clon-btn-guardar-ensenanza" data-id="${id}" style="background:none; border:0; padding:0; margin-top:4px; font-size:11px; color:var(--color-ink-soft); cursor:pointer; text-decoration:underline;">💾 Guardar esto como enseñanza</button>`;
@@ -72,7 +78,7 @@ function burbujaMentor(id, texto, guardadoEnsenanza) {
       <div style="background:var(--color-primary); color:#fff; padding:12px 16px; border-radius:14px; border-top-right-radius:4px;">
         <p style="margin:0; font-size:13.5px; line-height:1.5; white-space:pre-wrap;">${escaparHtml(texto)}</p>
       </div>
-      ${accion}
+      <div style="display:flex; gap:12px; flex-wrap:wrap; justify-content:flex-end;">${accionRegla}${accion}</div>
     </div>
   </div>`;
 }
@@ -140,7 +146,7 @@ function inicializarChatEntrenamiento() {
     contMensajes.querySelectorAll('[data-clon-render]').forEach(el => el.remove());
     const html = visibles.map(m => {
       const interior = m.rol === 'mentor'
-        ? burbujaMentor(m.id, m.texto, m.guardadoEnsenanza)
+        ? burbujaMentor(m.id, m.texto, m.guardadoEnsenanza, m.reglaFija)
         : burbujaClon(m.id, m.texto, m.estadoRevision, m.textoCorregido);
       return `<div data-clon-render>${interior}</div>`;
     }).join('');
@@ -177,6 +183,51 @@ function inicializarChatEntrenamiento() {
     contMensajes.scrollTop = contMensajes.scrollHeight;
   }
 
+  // Reglas fijas: lo que el Clon cumple en TODAS sus respuestas.
+  async function cargarReglas() {
+    const lista = document.getElementById('clon-reglas-lista');
+    const vacio = document.getElementById('clon-reglas-vacio');
+    if (!uid || !lista || !vacio) return;
+    let reglas = [];
+    try {
+      const snap = await get(ref(db, `usuarios/${uid}/reglasClon`));
+      reglas = Object.entries(snap.val() || {}).sort((a, b) => (a[1].createdAt || 0) - (b[1].createdAt || 0));
+    } catch (err) {
+      console.error('No se pudieron cargar las reglas del Clon:', err);
+      return;
+    }
+    vacio.classList.toggle('hidden', reglas.length > 0);
+    lista.innerHTML = reglas.map(([id, r]) => `<li style="display:flex; gap:12px; align-items:flex-start; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--color-border);">
+      <span style="white-space:pre-wrap; font-size:13.5px; line-height:1.5;">${escaparHtml(r.texto)}</span>
+      <button type="button" class="btn btn--ghost clon-btn-borrar-regla" data-id="${escaparHtml(id)}" style="font-size:11px; padding:4px 10px; flex-shrink:0;">Quitar</button>
+    </li>`).join('');
+    lista.querySelectorAll('.clon-btn-borrar-regla').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('¿Quitar esta regla? Tu Clon dejará de cumplirla.')) return;
+        btn.disabled = true;
+        try {
+          await remove(ref(db, `usuarios/${uid}/reglasClon/${btn.dataset.id}`));
+          await cargarReglas();
+        } catch (err) {
+          alert('No se pudo quitar la regla. Intenta de nuevo.');
+          btn.disabled = false;
+        }
+      });
+    });
+  }
+
+  async function marcarComoRegla(mensajeId) {
+    const m = historialCompleto.find(x => x.id === mensajeId);
+    if (m) m.reglaFija = true;
+    const btn = contMensajes.querySelector(`.clon-btn-usar-regla[data-id="${mensajeId}"]`);
+    if (btn) btn.outerHTML = BADGE_REGLA;
+    try {
+      await set(ref(db, `entrenamientoClonHistorial/${uid}/${mensajeId}/reglaFija`), true);
+    } catch (err) {
+      console.error('No se pudo marcar el mensaje como regla:', err);
+    }
+  }
+
   async function guardarMensaje(rol, texto) {
     const nuevaRef = push(ref(db, `entrenamientoClonHistorial/${uid}`));
     const registro = { rol, texto, createdAt: Date.now() };
@@ -210,6 +261,10 @@ function inicializarChatEntrenamiento() {
       const resultado = await entrenarClonIA({ mensaje, historial: contexto });
       const respuesta = (resultado.data && resultado.data.respuesta) || 'No pude generar una respuesta. Intenta de nuevo.';
       document.getElementById('clon-chat-burbuja-cargando')?.remove();
+      if (resultado.data && resultado.data.reglaGuardada) {
+        await marcarComoRegla(idMensajeMentor);
+        cargarReglas();
+      }
       const idRespuesta = await guardarMensaje('clon', respuesta);
       preguntaPorMensaje[idRespuesta] = mensaje;
       contMensajes.insertAdjacentHTML('beforeend', `<div data-clon-render>${burbujaClon(idRespuesta, respuesta, null, null)}</div>`);
@@ -251,6 +306,27 @@ function inicializarChatEntrenamiento() {
   }
 
   function wireAccionesRevision() {
+    contMensajes.querySelectorAll('.clon-btn-usar-regla').forEach(btn => {
+      if (btn.dataset.wired) return;
+      btn.dataset.wired = '1';
+      btn.addEventListener('click', async () => {
+        const m = historialCompleto.find(x => x.id === btn.dataset.id);
+        if (!m) return;
+        if (m.texto.length > MAX_CARACTERES_REGLA) {
+          alert('Este mensaje es muy largo para una regla. Escríbelo más corto, solo con lo que tu Clon debe hacer siempre.');
+          return;
+        }
+        btn.disabled = true;
+        try {
+          await set(push(ref(db, `usuarios/${uid}/reglasClon`)), { texto: m.texto, createdAt: Date.now(), origen: 'boton' });
+          await marcarComoRegla(m.id);
+          await cargarReglas();
+        } catch (err) {
+          alert('No se pudo guardar la regla. Intenta de nuevo.');
+          btn.disabled = false;
+        }
+      });
+    });
     contMensajes.querySelectorAll('.clon-btn-guardar-ensenanza').forEach(btn => {
       if (btn.dataset.wired) return;
       btn.dataset.wired = '1';
@@ -365,6 +441,7 @@ function inicializarChatEntrenamiento() {
       return;
     }
     if (uid === usuario.uid) return;
+    document.getElementById('clon-reglas-lista')?.replaceChildren();
     uid = usuario.uid;
     try {
       const fotoSnap = await get(ref(db, `usuarios/${uid}/fotoIA`));
@@ -373,6 +450,11 @@ function inicializarChatEntrenamiento() {
       fotoIAMentor = null;
     }
     cargarHistorial();
+    cargarReglas();
+  });
+
+  document.querySelectorAll('.nav-item[data-nav="mi-clon-ia"]').forEach(item => {
+    item.addEventListener('click', cargarReglas);
   });
 }
 
