@@ -344,6 +344,12 @@
         }
       }
     },
+    "mentorPrivado": {
+      "$mentorId": {
+        ".read": "auth != null && auth.uid === $mentorId",
+        ".write": "auth != null && auth.uid === $mentorId && root.child('usuarios').child(auth.uid).exists()"
+      }
+    },
     "conocimientoMentor": {
       "$mentorId": {
         ".read": "auth != null && (auth.uid === $mentorId || ((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true)))",
