@@ -29,6 +29,9 @@ Agendamiento: `agendamiento/staff/{uid}` (closer, director comercial).
 ## Listas ordenables
 `js/ordenar-tablas.js` (importado en `auth.js`) hace ordenable cualquier `table.data-table` con un clic en el encabezado (↑, ↓ y orden original); entiende texto, montos, números y fechas, deja lo vacío al final y mantiene las filas de detalle (colspan) con su fila. Una tabla nueva solo necesita `class="data-table"` con `<thead>`; `data-sin-orden` en la tabla, o en un `<th>`, lo evita. Las de Email Marketing (paginadas) no entran.
 
+## Botón «atrás»
+`js/navegacion-atras.js` (importado en `auth.js`) hace que «atrás» navegue dentro de la app: cierra ventanas emergentes, usa el «Volver» de la pantalla, vuelve a la sección anterior y solo sale con un segundo toque. `main.js` le avisa con `uneq:vista` y `uneq:seccion`. Una ventana emergente nueva debe usar `.modal-overlay` y un botón con `data-cerrar`.
+
 ## Reglas de trabajo
 - Cada cambio va en una rama y un PR; no se trabaja directo en `main` (cada merge a `main` publica).
 - Al cambiar JS/CSS/HTML, subir `version.json` (formato `YYYYMMDDx`).
