@@ -8,6 +8,7 @@
 
 import { montarInformacion, tieneInformacion } from './subapp-funnel-info.js';
 import { montarSkills } from './subapp-skills-video.js';
+import { montarSkillsActivos } from './subapp-skills-activos.js';
 
 const ETAPAS = [
   { id: 'atraccion', nombre: 'Atracción' },
@@ -53,7 +54,12 @@ export function conectarCajasFunnel(cont, volver) {
     cont.querySelectorAll('[data-tab-etapa]').forEach((tab) => tab.addEventListener('click', () => {
       cont.querySelectorAll('[data-tab-etapa]').forEach((t) => { t.classList.toggle('is-active', t === tab); t.setAttribute('aria-selected', String(t === tab)); });
       cont.querySelectorAll('[data-panel-etapa]').forEach((p) => p.classList.toggle('hidden', p.dataset.panelEtapa !== tab.dataset.tabEtapa));
-      if (tab.dataset.tabEtapa === 'skills' && !skillsMontadas) { skillsMontadas = true; montarSkills(cont.querySelector('[data-panel-etapa="skills"]'), e.id); }
+      if (tab.dataset.tabEtapa === 'skills' && !skillsMontadas) { skillsMontadas = true;
+        const skills = cont.querySelector('[data-panel-etapa="skills"]');
+        skills.innerHTML = '<div></div><div></div>';
+        montarSkillsActivos(skills.children[0], e.id);
+        montarSkills(skills.children[1], e.id);
+      }
     }));
     cont.querySelector('.sub-pagina__volver').addEventListener('click', () => {
       if (info && info.hayCambios() && !confirm('Hay cambios sin guardar. ¿Salir y descartarlos?')) return;
