@@ -149,7 +149,7 @@ export function crearTablas(h) {
     return `<div class="em-masivo"><strong>${numero(n)} seleccionado${n === 1 ? '' : 's'}</strong>
       ${filas && filas.length > n ? boton('masivo-todos', `Seleccionar los ${numero(filas.length)}`, 'btn--ghost') : ''}
       <div class="em-masivo__fila"><select id="em-masivo-lista" aria-label="Lista de destino">${opcionesListas('', 'Enviar a un grupo…')}</select>${boton('masivo-lista', 'Agregar a la lista')}</div>
-      <div class="em-masivo__fila">${enLista ? boton('masivo-quitar', 'Quitar de esta lista') : ''}${boton('masivo-baja', 'Desuscribir')}${boton('masivo-csv', 'Exportar CSV')}${boton('masivo-eliminar', 'Eliminar', 'btn--danger')}${boton('masivo-nada', 'Cancelar', 'btn--ghost')}</div></div>`;
+      <div class="em-masivo__fila">${enLista && !(h.datos().listas || {})[enLista]?.general ? boton('masivo-quitar', 'Quitar de esta lista') : ''}${boton('masivo-baja', 'Desuscribir')}${boton('masivo-csv', 'Exportar CSV')}${boton('masivo-eliminar', 'Eliminar', 'btn--danger')}${boton('masivo-nada', 'Cancelar', 'btn--ghost')}</div></div>`;
   }
 
   function htmlFilas() {
@@ -341,11 +341,12 @@ export function crearTablas(h) {
       const t = cifras(abierta.lista);
       return `<div class="em-acciones">${boton('volver-grupo', '← Todas las listas')}</div>
         ${renombrando ? `<div class="em-linea">${entrada('em-lista-nombre', l.nombre, 'maxlength="80" aria-label="Nombre de la lista"')}${boton('lista-guardar', 'Guardar nombre', 'btn--primary')}${boton('lista-cancelar', 'Cancelar', 'btn--ghost')}</div>` : ''}
-        <div class="em-estado">${renombrando ? '' : `<strong>${esc(l.nombre)}</strong>${boton('lista-renombrar', 'Cambiar nombre', 'btn--ghost')}`}<span>Creada el ${fecha(l.creadoEn)} · Tasa de apertura ${porciento(t.aperturas, t.enviados)} · Tasa de clics ${porciento(t.clics, t.enviados)}</span></div>
+        <div class="em-estado">${renombrando ? '' : `<strong>${esc(l.nombre)}</strong>${l.general ? '<span>Reúne a todos los contactos</span>' : `${boton('lista-renombrar', 'Cambiar nombre', 'btn--ghost')}${boton('lista-eliminar', 'Eliminar lista', 'btn--danger')}`}`}<span>Creada el ${fecha(l.creadoEn)} · Tasa de apertura ${porciento(t.aperturas, t.enviados)} · Tasa de clics ${porciento(t.clics, t.enviados)}</span></div>
         ${htmlVistaContactos(false)}`;
     }
     abierta = null;
-    const todas = lista(h.datos().listas).sort(([, a], [, b]) => (b.creadoEn || 0) - (a.creadoEn || 0));
+    // General primero; el resto, de la más nueva a la más antigua.
+    const todas = lista(h.datos().listas).sort(([, a], [, b]) => (b.general ? 1 : 0) - (a.general ? 1 : 0) || (b.creadoEn || 0) - (a.creadoEn || 0));
     return `<div class="em-linea">${entrada('em-nueva-lista', '', 'maxlength="80" placeholder="Nombre de la lista nueva"')}${boton('crear-lista', 'Crear lista', 'btn--primary')}</div>
       ${sinMedir()}
       ${todas.length ? `<div class="em-cajas">${todas.map(([id, l]) => { const c = cifrasLista(h.datos().contactos, id); return `<button type="button" class="em-caja" data-act="lista-abrir" data-id="${esc(id)}">
@@ -433,6 +434,28 @@ export function crearTablas(h) {
     sub(b) { h.irA(h.vista(), null, b.dataset.id); },
     'lista-abrir'(b) { abierta = { lista: b.dataset.id }; renombrando = false; seleccion = new Set(); filtro.reiniciar(); h.pintar(); },
     'lista-renombrar'() { renombrando = true; h.pintar(); h.$('#em-lista-nombre')?.focus(); },
+    async 'lista-eliminar'() {
+      const id = abierta && abierta.lista;
+      const l = id && (h.datos().listas || {})[id];
+      if (!l || l.general) return;
+      // Si algo la usa para recibir o enviar, primero hay que cambiarlo.
+      const usos = [
+        ...lista(h.datos().formularios).filter(([, f]) => f.listaId === id).map(([, f]) => `el formulario «${f.nombre}»`),
+        ...lista(h.datos().automatizaciones).filter(([, a]) => a.tipo === 'lista' && a.valor === id).map(([, a]) => `la automatización «${a.nombre || 'sin nombre'}»`),
+        ...lista(h.datos().correos).filter(([, c]) => c.listaId === id && (c.estado === 'programado' || c.estado === 'enviando')).map(([, c]) => `la campaña programada «${c.asunto}»`)
+      ];
+      if (usos.length) return decir(`No se puede eliminar todavía: la usa ${usos.join(', ')}. Cámbiale la lista (o elimínalo) primero.`, 'error');
+      const miembros = lista(h.datos().contactos).filter(([, c]) => c.listas && c.listas[id]).map(([k]) => k);
+      if (!window.confirm(`¿Eliminar la lista «${l.nombre}»? Sus ${personas(miembros.length)} no se borran: siguen en General. No se puede deshacer.`)) return;
+      for (let i = 0; i < miembros.length; i += 500) {
+        const cambios = {};
+        miembros.slice(i, i + 500).forEach((k) => ['listas', 'listasEn', 'porFormulario'].forEach((n) => { cambios[`${k}/${n}/${id}`] = null; }));
+        await update(ref(db, 'emailMarketing/contactos'), cambios);
+      }
+      await remove(ref(db, `emailMarketing/listas/${id}`));
+      h.irA('contactos', null, 'listas');
+      decir(`Lista «${l.nombre}» eliminada.`, 'ok');
+    },
     'lista-cancelar'() { renombrando = false; h.limpiar(); h.pintar(); },
     async 'lista-guardar'() {
       const id = abierta && abierta.lista;
