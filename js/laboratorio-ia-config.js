@@ -177,28 +177,10 @@ function bloqueEtapa(id, n) {
 
 /* --- Estrategias del Laboratorio UNEQ: lo que recibe la IA de cada una, por etapa (Encuentro y/o Venta) --- */
 
-const NOMBRE_ETAPA_UNEQ = { encuentro: 'Encuentro', venta: 'Venta' };
 function bloqueEstrategiasUneq() {
-  const lista = (cfg.base && cfg.base.estrategiasUneq) || [];
-  const cajas = lista.map(e => `
-    <details class="labcfg-bloque">
-      <summary style="cursor:pointer; font-size:14px; font-weight:700;">${esc(e.nombre)} <span class="text-soft" style="font-weight:400; font-size:12.5px;">· ${e.etapas.map(x => NOMBRE_ETAPA_UNEQ[x]).join(' y ')}</span></summary>
-      ${e.etapas.map(et => {
-        const k = `estrUneq_${e.id}_${et}`;
-        NOMBRES_PROMPT[k] = [`${e.nombre} · ${NOMBRE_ETAPA_UNEQ[et]}`, `Qué debe saber y hacer la IA cuando UNEQ elige esta estrategia y se crean contenidos de ${NOMBRE_ETAPA_UNEQ[et]}: qué se busca, cómo hablar, qué llamado a la acción usar y qué evitar. Admite {producto}, {promesa}, {modalidad} y {fecha}.`];
-        return `
-      <div class="labcfg-bloque" style="background:rgba(0,0,0,0.02); margin-top:8px;">
-        <label style="font-size:13px; font-weight:700;">${NOMBRE_ETAPA_UNEQ[et]}</label>
-        <p class="text-soft" style="font-size:12.5px; margin:2px 0 6px;">${esc(NOMBRES_PROMPT[k][1])}</p>
-        <textarea data-prompt="${k}" rows="7" maxlength="8000">${esc(cfg.prompts[k] === undefined ? '' : cfg.prompts[k])}</textarea>
-        <button type="button" class="btn btn--ghost labcfg-mini" data-act="restaurar-prompt" data-k="${k}" style="margin-top:6px;">Restaurar el original</button>
-      </div>`;
-      }).join('')}
-    </details>`).join('');
   return `
     <div class="labcfg-sub">Laboratorio UNEQ: estrategias de Encuentro y Venta</div>
-    <p class="text-soft" style="font-size:12.5px; margin:0 0 8px;">Las estrategias se diseñan con el Asistente Estratégico. Aquí describes cómo debe entender la IA cada tipo (SDV, LZMTO, VPC, COMUNIDAD) al crear contenidos de Encuentro y de Venta. Admiten {producto}, {promesa}, {modalidad} y {fecha}. Los textos de partida son un borrador: edítalos a tu manera.</p>
-    ${cajas}`;
+    <p class="text-soft" style="font-size:12.5px; margin:0 0 8px;">Se agregan y editan en <strong>Laboratorio UNEQ → Configuración → Encuentro</strong>, junto con sus preguntas y su checklist.</p>`;
 }
 
 function pintar() {

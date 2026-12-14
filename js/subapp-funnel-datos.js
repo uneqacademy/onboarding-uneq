@@ -4,12 +4,20 @@
    Preguntas que definen la estrategia (las usará el Asistente Estratégico) y borrador de checklist por estrategia.
    Es solo el punto de partida: todo se edita en pantalla y lo guardado manda sobre esto. */
 
+// Estrategias de partida. En Configuración se agregan, renombran y eliminan; lo guardado manda sobre esta lista.
+// base: fecha desde la que se cuentan los plazos del checklist. venta: si además se usa para crear contenido de Venta.
+const estrategia = (id, nombre, base, venta) => ({ id, nombre, base, venta, textoEncuentro: '', textoVenta: '' });
 export const ESTRATEGIAS = [
-  { id: 'sdv', nombre: 'SDV', fechaBase: 'el webinar' },
-  { id: 'lzmto', nombre: 'LZMTO', fechaBase: 'la primera clase' },
-  { id: 'vpc', nombre: 'VPC', fechaBase: 'el inicio de la captación' },
-  { id: 'comunidad', nombre: 'COMUNIDAD', fechaBase: 'la confirmación de la estrategia' }
+  estrategia('sdv', 'SDV', 'fechaWebinar', true),
+  estrategia('lzmto', 'LZMTO', 'fechaClases', true),
+  estrategia('vpc', 'VPC', 'captacionOrganica', true),
+  estrategia('comunidad', 'COMUNIDAD', 'hoy', false),
+  estrategia('leadmagnet', 'Lead Magnet', 'captacionOrganica', false)
 ];
+export const BASES = {
+  fechaWebinar: 'el webinar', fechaClases: 'la primera clase', captacionOrganica: 'el inicio de la captación',
+  captacionPagada: 'el inicio de la captación pagada', hoy: 'la confirmación de la estrategia'
+};
 
 export const TIPOS_RESPUESTA = {
   opcion: 'Elegir una opción',
@@ -24,7 +32,7 @@ export const CARGOS = [
   'Diseño e Identidad Visual', 'WebMaster', 'Gestora de Contenidos en RRSS', 'Automatizaciones', 'Publicidad y Marketing'
 ];
 
-const TODAS = ['sdv', 'lzmto', 'vpc', 'comunidad'];
+const TODAS = ['sdv', 'lzmto', 'vpc', 'comunidad', 'leadmagnet'];
 // Cómo lo pregunta el asistente en el chat. Admite {estrategia} y {clase}. Se puede editar en Configuración.
 export const FRASES = {
   producto: 'Perfecto, vamos con un {estrategia}. ¿Cuál será el producto de venta final?',
@@ -38,7 +46,10 @@ export const FRASES = {
   fechaClases: '¿Qué día y a qué hora será la clase {clase}?',
   fechaWebinar: '¿Qué día y a qué hora será el webinar?',
   captacionOrganica: '¿Desde qué día empezamos a captar de forma orgánica?',
-  captacionPagada: '¿Y cuándo parten los anuncios pagados?'
+  captacionPagada: '¿Y cuándo parten los anuncios pagados?',
+  formatoRecurso: '¿Qué formato tendrá el Lead Magnet?',
+  nombreRecurso: '¿Cómo se va a llamar el Lead Magnet?',
+  contenidoRecurso: '¿Qué va a recibir la persona con el Lead Magnet?'
 };
 
 const pregunta = (id, titulo, tipo, aplica, extra = {}) => ({ id, titulo, tipo, aplica, opciones: [], porClase: false, ia: false, bloqueada: false, nota: '', frase: FRASES[id] || '', ...extra });
@@ -155,6 +166,9 @@ const ENCUENTRO = {
     pregunta('contenidoClases', 'Descripción del contenido de cada clase', 'texto', ['lzmto'], { ia: true, porClase: true }),
     pregunta('nombreSesion', 'Definición del Nombre de la Sesión', 'texto', ['sdv'], { ia: true }),
     pregunta('contenidoSesion', 'Descripción del contenido', 'texto', ['sdv'], { ia: true }),
+    pregunta('formatoRecurso', 'Formato del Lead Magnet', 'opcion', ['leadmagnet'], { opciones: ['Guía en PDF', 'Video', 'Checklist', 'Plantilla', 'Mini clase', 'Otro'] }),
+    pregunta('nombreRecurso', 'Definición del Nombre del Lead Magnet', 'texto', ['leadmagnet'], { ia: true }),
+    pregunta('contenidoRecurso', 'Descripción del Lead Magnet', 'texto', ['leadmagnet'], { ia: true }),
     pregunta('modalidad', 'Selección de Modalidad', 'opcion', TODAS, {
       bloqueada: true,
       opciones: [
@@ -170,8 +184,8 @@ const ENCUENTRO = {
     }),
     pregunta('fechaClases', 'Fecha y hora de cada Clase', 'fechahora', ['lzmto'], { porClase: true, nota: 'La primera clase es la fecha principal del lanzamiento.' }),
     pregunta('fechaWebinar', 'Fecha y hora del Webinar', 'fechahora', ['sdv']),
-    pregunta('captacionOrganica', 'Fecha de Inicio de Captación Orgánica', 'fecha', ['sdv', 'lzmto', 'vpc']),
-    pregunta('captacionPagada', 'Fecha de Inicio de Captación Pagada', 'fecha', ['sdv', 'lzmto', 'vpc'])
+    pregunta('captacionOrganica', 'Fecha de Inicio de Captación Orgánica', 'fecha', ['sdv', 'lzmto', 'vpc', 'leadmagnet']),
+    pregunta('captacionPagada', 'Fecha de Inicio de Captación Pagada', 'fecha', ['sdv', 'lzmto', 'vpc', 'leadmagnet'])
   ],
   checklist: {
     sdv: [
@@ -221,10 +235,22 @@ const ENCUENTRO = {
       tarea('Crear el grupo y configurar las automatizaciones', AUTOMATIZA, 10),
       tarea('Crear y programar el contenido de invitación', REDES, 12),
       tarea('Definir el calendario de actividad del grupo', OPERACIONES, 14)
+    ],
+    leadmagnet: [
+      tarea('Aprobar la promesa, el nombre y el contenido del Lead Magnet', ESTRATEGIA, -14),
+      tarea('Escribir el Lead Magnet y los textos de las páginas, correos y mensajes', COPY, -11),
+      tarea('Diseñar el Lead Magnet y las piezas gráficas', DISENO, -7),
+      tarea('Crear las páginas según la modalidad elegida', WEB, -5),
+      tarea('Configurar la entrega automática del Lead Magnet y las automatizaciones', AUTOMATIZA, -4),
+      tarea('Probar el recorrido completo: registro y entrega', OPERACIONES, -2),
+      tarea('Crear y programar el contenido de captación orgánica', REDES, -1),
+      tarea('Montar las campañas de captación pagada', PAUTA, -1),
+      tarea('Hacer el seguimiento comercial a los registrados', VENTAS, 3)
     ]
   }
 };
 
 // Etapas sin preguntas definidas todavía quedan vacías.
 ENCUENTRO.cantidades = CANTIDADES_PARTIDA;
+ENCUENTRO.estrategias = ESTRATEGIAS;
 export const PARTIDA = { encuentro: ENCUENTRO };

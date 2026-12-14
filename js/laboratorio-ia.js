@@ -562,7 +562,7 @@ function botonesEtapa(id, e) {
   const btnFlujo = hayFlujos ? `<button type="button" class="btn btn--ghost" data-flujo="${etapaFlujo}">Flujo de mensajes para tu grupo</button>` : '';
   if (modoUneq && (id === 'encuentro' || id === 'venta')) {   // Laboratorio UNEQ: se crea para una estrategia activa
     const u = activaElegida(id);
-    if (!u) return `<div class="lab-etapa__acciones"><p class="lab-etapa__estado">${activasUneq().length ? 'La estrategia Comunidad es solo para Encuentro. Para Venta diseña una SDV, LZMTO o VPC.' : 'Primero diseña una estrategia con el Asistente Estratégico.'}</p><button type="button" class="btn btn--primary" data-ir-asistente>Ir al Dashboard</button></div>`;
+    if (!u) return `<div class="lab-etapa__acciones"><p class="lab-etapa__estado">${activasUneq().length ? 'Tus estrategias activas son solo para Encuentro. Para Venta diseña una que también se use en Venta.' : 'Primero diseña una estrategia con el Asistente Estratégico.'}</p><button type="button" class="btn btn--primary" data-ir-asistente>Ir al Dashboard</button></div>`;
     return `${resumenActiva(u, id)}<div class="lab-etapa__acciones"><button type="button" class="btn btn--ghost" data-respuestas-uneq="${id}">Ver / editar respuestas</button>${btnFlujo}<button type="button" class="btn btn--ghost" data-formatos-libres="${id}">Elegir formatos y cantidad</button><button type="button" class="btn btn--primary" data-generar="${id}">Generar contenidos</button></div>`;
   }
   if (datos.programa === 'open' && id === 'encuentro') {   // Encuentro en OPEN: la comunidad gratuita de WhatsApp
