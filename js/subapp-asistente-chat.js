@@ -12,7 +12,7 @@ import { db, auth, app } from './firebase-config.js';
 import { escaparHtml } from './util-html.js';
 import { ref, get, set, update, push, remove, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-functions.js";
-import { ESTRATEGIAS, PARTIDA, COPY_TAREAS, gruposDeCopy } from './subapp-funnel-datos.js';
+import { PARTIDA, COPY_TAREAS, gruposDeCopy } from './subapp-funnel-datos.js';
 import { normalizar } from './subapp-funnel-info.js';
 import { mostrarFotoAsistente } from './subapp-asistente.js';
 import { PASOS, sumarDias, hoyChile, fechaCorta } from './tareas-comun.js';
@@ -53,11 +53,11 @@ export function htmlAsistente(nombre) {
 
 /* ---------------- Preguntas y respuestas ---------------- */
 
-const nombreEstrategia = (valor) => ESTRATEGIAS.find((e) => e.nombre === valor);
+const nombreEstrategia = (estrategias, valor) => (estrategias || []).find((e) => e.nombre === valor);
 
 // Los pasos de la conversación: las preguntas que aplican a la estrategia elegida, repetidas por clase cuando corresponde.
-export function pasosDe(preguntas, resp) {
-  const estrategia = nombreEstrategia(resp.estrategia);
+export function pasosDe(preguntas, resp, estrategias) {
+  const estrategia = nombreEstrategia(estrategias, resp.estrategia);
   const primera = preguntas.find((p) => p.id === 'estrategia');
   if (!estrategia) return primera ? [{ clave: 'estrategia', p: primera }] : [];
   const clases = Math.min(MAX_CLASES, Number(resp.cantidadClases) || 0);
@@ -93,8 +93,8 @@ export function fraseDe(paso, resp) {
 }
 
 // Fecha desde la que se cuentan los plazos del checklist.
-export function fechaBase(estrategiaId, resp, hoy) {
-  const f = { sdv: resp.fechaWebinar, lzmto: resp.fechaClases__1 || resp.fechaClases, vpc: resp.captacionOrganica, comunidad: hoy }[estrategiaId];
+export function fechaBase(estrategia, resp, hoy) {
+  const f = estrategia.base === 'hoy' ? hoy : (resp[estrategia.base] || resp[`${estrategia.base}__1`]);
   return String(f || resp.captacionOrganica || hoy).slice(0, 10);
 }
 
@@ -174,7 +174,8 @@ export function conectarAsistente(cont) {
     catch (err) { console.error('No se pudo guardar el avance de la estrategia:', err); }
   }
 
-  const pendiente = () => pasosDe(config.preguntas, resp).find((s) => resp[s.clave] === undefined);
+  const losPasos = () => pasosDe(config.preguntas, resp, config.estrategias);
+  const pendiente = () => losPasos().find((s) => resp[s.clave] === undefined);
 
   /* ----- Inicio: la etapa del funnel y la estrategia, centradas ----- */
 
@@ -290,7 +291,7 @@ export function conectarAsistente(cont) {
     componer(null);
     lista.querySelectorAll('.sub-msg button').forEach((b) => { b.disabled = true; });
     const espera = decir('ia', '<span class="lab-spinner"></span> Pensando ideas…');
-    const pasos = pasosDe(config.preguntas, resp);
+    const pasos = losPasos();
     try {
       const r = await pedirIA({
         uneq: true, etapa: 'asistente', accion: 'ideas', pregunta: paso.p.titulo, nota: paso.p.nota, clase: paso.clase || 0,
@@ -323,7 +324,7 @@ export function conectarAsistente(cont) {
   /* ----- Resumen y confirmación final ----- */
 
   function resumen() {
-    const pasos = pasosDe(config.preguntas, resp);
+    const pasos = losPasos();
     const d = preguntarCon(`<p>Listo, esto es lo que definimos. Revísalo con calma: al confirmar, la <strong>estrategia</strong> y la <strong>modalidad</strong> ya no se podrán cambiar.</p>
       <dl class="sub-resumen">${pasos.map((s, i) => `<div><dt>${esc(tituloPaso(s))}</dt><dd>${esc(textoValor(s.p, resp[s.clave]))}</dd><button type="button" class="btn btn--ghost" data-editar="${i}">Cambiar</button></div>`).join('')}</dl>`,
     [{ texto: 'Confirmar estrategia', principal: true, al: () => confirmarEstrategia(d) }, { texto: 'Empezar de nuevo', al: reiniciar }]);
@@ -342,18 +343,18 @@ export function conectarAsistente(cont) {
     mensaje.querySelectorAll('button').forEach((b) => { b.disabled = true; });
     const espera = decir('ia', '<span class="lab-spinner"></span> Guardando la estrategia y creando el checklist…');
     try {
-      const estrategia = nombreEstrategia(resp.estrategia);
-      const pasos = pasosDe(config.preguntas, resp);
+      const estrategia = nombreEstrategia(config.estrategias, resp.estrategia);
+      const pasos = losPasos();
       const hoy = hoyChile();
-      const base = fechaBase(estrategia.id, resp, hoy);
+      const base = fechaBase(estrategia, resp, hoy);
       const nombre = [estrategia.nombre, resp.producto, fechaCorta(base)].filter(Boolean).join(' · ');
       const miembros = (await get(ref(db, 'equipoTareas/miembros'))).val() || {};
       const id = push(ref(db, 'estrategias/activas')).key;
       const appId = push(ref(db, 'tareas/aplicaciones')).key;
-      const contexto = pasos.filter((s) => s.p.tipo !== 'texto' || ['promesa', 'nombreSesion'].includes(s.p.id)).map((s) => `${tituloPaso(s)}: ${textoValor(s.p, resp[s.clave])}`).join('\n');
+      const contexto = pasos.filter((s) => s.p.tipo !== 'texto' || ['promesa', 'nombreSesion', 'nombreRecurso'].includes(s.p.id)).map((s) => `${tituloPaso(s)}: ${textoValor(s.p, resp[s.clave])}`).join('\n');
       const cambios = {};
       cambios[`estrategias/activas/${id}`] = {
-        etapa: 'encuentro', nombre, estrategia: estrategia.id, producto: resp.producto || '', estado: 'activa', aplicacionId: appId, fechaBase: base,
+        etapa: 'encuentro', nombre, estrategia: estrategia.id, estrategiaNombre: estrategia.nombre, etapas: estrategia.venta ? ['encuentro', 'venta'] : ['encuentro'], producto: resp.producto || '', estado: 'activa', aplicacionId: appId, fechaBase: base,
         respuestas: pasos.map((s) => ({ clave: s.clave, pregunta: tituloPaso(s), valor: resp[s.clave], tipo: s.p.tipo, bloqueada: s.p.bloqueada })),
         confirmadaEn: serverTimestamp(), confirmadaPor: uid
       };
@@ -381,7 +382,7 @@ export function conectarAsistente(cont) {
       espera.remove();
       ocupado = false;
       resp = {};
-      preguntarCon(`✅ <strong>Estrategia confirmada: ${esc(nombre)}</strong>${estrategia.id === 'comunidad' ? '<p>Queda solo para Encuentro.</p>' : ''}<p>Creé ${tareas.length} tareas en el Checklist.${sinAsignar ? ` ${sinAsignar} quedaron sin responsable porque nadie del equipo tiene ese cargo.` : ''}${pasadas ? ` ⚠️ ${pasadas} quedan con fecha ya pasada: revísalas.` : ''}</p>`, [
+      preguntarCon(`✅ <strong>Estrategia confirmada: ${esc(nombre)}</strong>${estrategia.venta ? '' : '<p>Queda solo para Encuentro.</p>'}<p>Creé ${tareas.length} tareas en el Checklist.${sinAsignar ? ` ${sinAsignar} quedaron sin responsable porque nadie del equipo tiene ese cargo.` : ''}${pasadas ? ` ⚠️ ${pasadas} quedan con fecha ya pasada: revísalas.` : ''}</p>`, [
         { texto: 'Ver el Checklist', principal: true, al: () => { document.querySelector('#sidebar .nav-item[data-nav="estrategias"]')?.click(); document.querySelector('[data-pestana="seguimiento"]')?.click(); } },
         { texto: 'Ver el Historial', al: () => document.querySelector('#sidebar .nav-item[data-nav="sub-historial"]')?.click() },
         { texto: 'Diseñar otra estrategia', al: elegirEtapa }
