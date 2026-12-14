@@ -16,7 +16,8 @@ const dato = (v) => String(v || "").replace(/(https?:\/\/|www\.)\S*/gi, "").repl
 // anterior («Hola {nombre},» → «Hola,»). Lo que no es un campo se deja tal cual.
 export function personalizar(texto, nombre, campos) {
   const valores = { ...(campos || {}), nombre: dato(nombre).split(/\s+/)[0] || "" };
-  return String(texto || "").replace(/( ?)\{([a-z0-9_]+)\}/g, (todo, espacio, id) => {
+  return String(texto || "").replace(/( ?)\{([A-Za-z0-9_]+)\}/g, (todo, espacio, escrito) => {
+    const id = escrito.toLowerCase();   // {Nombre} vale igual que {nombre}
     if (!Object.prototype.hasOwnProperty.call(valores, id)) return todo;
     const v = id === "correo" ? String(valores[id] || "") : dato(valores[id]);
     return v ? espacio + v : "";
