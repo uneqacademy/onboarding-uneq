@@ -22,7 +22,33 @@ import { generarPdfAcuerdo } from './pdf-acuerdo.js';
 import { escaparHtml } from './util-html.js';
 
 const SIN_COPILOTO = ['open', 'begin'];
-const PASOS = { generado: 'Contrato generado', enviado_firma: 'Enviado para firma', en_revision: 'Firmado, en revisión' };
+const PASOS = { generado: 'Contrato generado', enviado_firma: 'Enviado para firma', en_revision: 'Firmado, en revisión', activado: 'Activado' };
+const SIGUIENTE = {
+  generado: 'Revisa el PDF, envíalo a firmar y pulsa «Marcar enviado para firma».',
+  enviado_firma: 'Cuando esté firmado, pulsa «Subir acuerdo firmado».',
+  en_revision: 'Revisa el firmado y pulsa «Confirmar firma y activar».'
+};
+
+function pasosHtml(estado) {
+  const claves = Object.keys(PASOS);
+  const actual = claves.indexOf(estado);
+  return `<div style="display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px;">${claves.map((k, i) => `<span class="badge ${i < actual || i === 0 ? 'badge--pagada' : i === actual ? 'badge--activo' : ''}" style="${i > actual ? 'opacity:.55; border:1px solid var(--color-border);' : ''}">${i + 1}. ${PASOS[k]}${i === actual ? ' ●' : ''}</span>`).join('')}</div>`;
+}
+
+// Con un cambio pendiente, lo de abajo es el contrato ANTERIOR: se rotula y se quitan sus botones para no confundirlos.
+function marcarContratoAnterior(pendiente) {
+  const estado = document.getElementById('pago-estado-pdf');
+  if (estado?.previousSibling) estado.previousSibling.textContent = pendiente ? 'Contrato vigente (el anterior al cambio): ' : 'Documento del acuerdo (borrador): ';
+  if (!pendiente) return;
+  document.getElementById('btn-regenerar-pdf-acuerdo')?.remove();
+  document.getElementById('btn-subir-acuerdo-firmado')?.classList.add('hidden');
+  document.getElementById('panel-upgrade-vitalicio')?.classList.add('hidden');
+}
+
+export function ocultarCambioArriba() {
+  turno++;
+  document.getElementById('ficha-cambio-programa')?.classList.add('hidden');
+}
 let turno = 0; // para descartar pintadas antiguas si la ficha cambia mientras se lee
 
 const limpiar = (obj) => JSON.parse(JSON.stringify(obj));
@@ -35,6 +61,9 @@ export async function pintarPanelCambio(cicloId, acuerdo, refrescar) {
   const snap = await get(ref(db, `ciclos/${cicloId}`));
   const ciclo = snap.exists() ? snap.val() : null;
   if (miTurno !== turno) return;
+  const arriba = document.getElementById('ficha-cambio-programa');
+  arriba?.classList.add('hidden');
+  marcarContratoAnterior(!!(ciclo && ciclo.cambioPrograma && acuerdo && acuerdo.cambioPendiente));
   if (!ciclo || !acuerdo) { cont.classList.add('hidden'); cont.innerHTML = ''; return; }
   const moneda = acuerdo.moneda || 'CLP';
   const cambio = ciclo.cambioPrograma || null;
@@ -58,9 +87,15 @@ export async function pintarPanelCambio(cicloId, acuerdo, refrescar) {
 
   if (cambio && pendiente) {
     const firmado = !!pendiente.pdfFirmadoUrl;
-    cont.innerHTML = `
+    // Los pasos van arriba de la ficha (como los de la matrícula); aquí queda solo el aviso y el historial.
+    cont.innerHTML = `<p style="margin:0;"><strong>🔁 Cambio de programa en curso</strong> — sigue los pasos en el recuadro de arriba de la ficha.</p>${historial}`;
+    const zona = arriba ? arriba.firstElementChild : cont;
+    arriba?.classList.remove('hidden');
+    zona.innerHTML = `
       <p style="margin:0 0 6px;"><strong>⏳ Cambio de ${escaparHtml(programaLabel(cambio.desde))} a ${escaparHtml(programaLabel(cambio.hasta))} pendiente</strong></p>
-      <p style="margin:0 0 6px; font-size:13px;">Paso: <strong>${PASOS[cambio.estado] || ''}</strong> · desde el ${fechaCorta(cambio.fechaCambio)} · total ${formatMonto(resumenAcuerdo(pendiente).total, moneda)} ${escaparHtml(moneda)} · traspaso ${formatMonto(parsearMonto(pendiente.traspaso), moneda)}</p>
+      ${pasosHtml(cambio.estado)}
+      <p style="margin:0 0 6px; font-size:13px;"><strong>Siguiente paso:</strong> ${SIGUIENTE[cambio.estado] || ''}</p>
+      <p style="margin:0 0 6px; font-size:13px;">Desde el ${fechaCorta(cambio.fechaCambio)} · total ${formatMonto(resumenAcuerdo(pendiente).total, moneda)} ${escaparHtml(moneda)} · traspaso ${formatMonto(parsearMonto(pendiente.traspaso), moneda)}</p>
       <p class="text-soft" style="margin:0 0 10px; font-size:13px;">La persona sigue en su programa actual hasta que confirmes la firma. El contrato nuevo: ${pendiente.pdfUrl ? `<a href="${escaparHtml(pendiente.pdfUrl)}" target="_blank" rel="noopener">Ver PDF ↗</a>` : 'sin PDF'}${firmado ? ` · <a href="${escaparHtml(pendiente.pdfFirmadoUrl)}" target="_blank" rel="noopener">Ver firmado ↗</a>` : ''}</p>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         ${cambio.estado === 'generado' ? '<button type="button" class="btn btn--accent" data-accion="enviado">Marcar enviado para firma</button>' : ''}
@@ -69,10 +104,9 @@ export async function pintarPanelCambio(cicloId, acuerdo, refrescar) {
         <button type="button" class="btn btn--ghost" data-accion="pdf">🔄 Regenerar PDF</button>
         <button type="button" class="btn btn--ghost" data-accion="cancelar">Cancelar cambio</button>
       </div>
-      <input type="file" accept=".pdf" class="hidden" data-archivo>
-      ${historial}`;
-    const archivo = cont.querySelector('[data-archivo]');
-    cont.querySelectorAll('[data-accion]').forEach(b => b.addEventListener('click', async () => {
+      <input type="file" accept=".pdf" class="hidden" data-archivo>`;
+    const archivo = zona.querySelector('[data-archivo]');
+    zona.querySelectorAll('[data-accion]').forEach(b => b.addEventListener('click', async () => {
       const accion = b.dataset.accion;
       try {
         if (accion === 'subir') { archivo.click(); return; }

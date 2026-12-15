@@ -18,7 +18,7 @@ import { getCurrentRole, esSubdirectora } from './main.js';
 import { hoyISO } from './util-pagos.js';
 import { generarPdfAcuerdo } from './pdf-acuerdo.js';
 import { pintarPanelUpgrade, upgradePendiente } from './upgrade-vitalicio.js';
-import { pintarPanelCambio } from './cambio-programa.js';
+import { pintarPanelCambio, ocultarCambioArriba } from './cambio-programa.js';
 
 let cicloIdActual = null;
 let monedaActual = 'CLP';
@@ -174,6 +174,7 @@ async function pintarAcuerdo(cicloId, acuerdoGuardado) {
     if (estadoPdfElVacio) estadoPdfElVacio.textContent = '—';
     traspasoActual = 0;
     document.getElementById('panel-cambio-programa')?.classList.add('hidden');
+    ocultarCambioArriba();
     return;
   }
 
