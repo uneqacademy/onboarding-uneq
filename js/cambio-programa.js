@@ -102,11 +102,12 @@ export async function pintarPanelCambio(cicloId, acuerdo, refrescar) {
   }
 
   const motivo = ciclo.upgradeVitalicio && ciclo.upgradeVitalicio.estado === 'pendiente_firma' ? 'Hay un paso a OPEN Vitalicio pendiente de firma.'
-    : !['activo', 'egresado'].includes(ciclo.estadoAlumno) ? 'Disponible cuando la matrícula esté finalizada y la persona esté activa o egresada (si está congelada, reactívala primero).' : '';
+    : !['activo', 'egresado', 'en_proceso_matricula'].includes(ciclo.estadoAlumno) ? 'Disponible con la persona activa, egresada o en proceso de matrícula (si está congelada, reactívala primero).' : '';
+  const sinMatricula = ciclo.estadoAlumno === 'en_proceso_matricula';
   cont.innerHTML = `
     <p style="margin:0 0 6px;"><strong>🔁 Cambiar de programa (upgrade / downgrade)</strong></p>
     ${notaTraspaso}
-    <p class="text-soft" style="margin:0 0 10px; font-size:13px;">${motivo || 'Se anula el contrato actual (queda como registro) y se genera uno nuevo que pasa por firma. Los hitos, la fase y todo lo que hizo en la app se mantienen.'}</p>
+    <p class="text-soft" style="margin:0 0 10px; font-size:13px;">${motivo || (sinMatricula ? 'La matrícula aún no finaliza: el programa cambia de inmediato, el contrato actual queda como registro y la firma sigue con el nuevo.' : 'Se anula el contrato actual (queda como registro) y se genera uno nuevo que pasa por firma. Los hitos, la fase y todo lo que hizo en la app se mantienen.')}</p>
     ${motivo ? '' : '<button type="button" class="btn btn--ghost" data-abrir>Cambiar de programa</button>'}
     <div data-form></div>
     ${historial}`;
@@ -153,9 +154,12 @@ async function pintarFormulario(zona, cicloId, ciclo, acuerdo, refrescar) {
     const total = num('monto') - num('descuento');
     const resto = Math.round((total - num('traspaso') - num('abono')) * 100) / 100;
     const enCuotas = cuotas().reduce((s, c) => s + parsearMonto(c.monto), 0);
-    zona.querySelector('[data-saldo]').innerHTML = resto >= 0
-      ? `Saldo: <strong>${formatMonto(resto, moneda)}</strong> · en cuotas: ${formatMonto(enCuotas, moneda)}`
-      : `Sin saldo: queda un <strong>saldo a favor de ${formatMonto(-resto, moneda)}</strong> (la app no hace devoluciones).`;
+    const m = (v) => `${formatMonto(v, moneda)} ${escaparHtml(moneda)}`;
+    const linea = (nombre, valor) => `<span style="display:flex; justify-content:space-between; gap:12px; max-width:360px;"><span>${nombre}</span><strong>${valor}</strong></span>`;
+    zona.querySelector('[data-saldo]').innerHTML =
+      linea('Pagado en el contrato actual', m(actual.pagado)) + linea('Se traspasa', m(num('traspaso'))) + linea('No se traspasa', m(Math.max(actual.pagado - num('traspaso'), 0)))
+      + linea('Total nuevo (con descuento)', m(total)) + linea('Abono nuevo', m(num('abono')))
+      + (resto >= 0 ? linea('Resta por pagar', m(resto)) + linea('Repartido en cuotas', m(enCuotas)) : linea('Saldo a favor (la app no devuelve)', m(-resto)));
   };
   const coach = () => zona.querySelector('[data-campo-coach]').classList.toggle('hidden', SIN_COPILOTO.includes(f('programa').value));
 
@@ -190,10 +194,13 @@ async function pintarFormulario(zona, cicloId, ciclo, acuerdo, refrescar) {
       traspaso: f('traspaso').value.trim(), saldoFavor: resto < 0 ? formatMonto(-resto, moneda) : '',
       cuotas: nuevasCuotas, pdfUrl: ''
     };
+    const sinMatricula = ciclo.estadoAlumno === 'en_proceso_matricula';
+    const cambio = { estado: 'generado', desde: ciclo.programa, hasta, coachId, fechaCambio: f('fecha').value, iniciadoEn: Date.now() };
+    if (sinMatricula && !confirm(`¿Pasar de ${programaLabel(cambio.desde)} a ${programaLabel(hasta)} ahora?\n\nSe traspasan ${formatMonto(num('traspaso'), moneda)} ${moneda} de ${formatMonto(actual.pagado, moneda)} pagados. El contrato actual queda como registro.`)) return;
     const boton = e.currentTarget;
     boton.disabled = true; boton.textContent = 'Generando contrato…';
     try {
-      const cambio = { estado: 'generado', desde: ciclo.programa, hasta, coachId, fechaCambio: f('fecha').value, iniciadoEn: Date.now() };
+      if (sinMatricula) { await aplicarSinMatricula(cicloId, limpiar(pendiente), cambio); return; }
       await update(ref(db), { [`acuerdosPago/${cicloId}/cambioPendiente`]: limpiar(pendiente), [`ciclos/${cicloId}/cambioPrograma`]: cambio });
       try { await generarPdfCambio(cicloId, { ...ciclo, cambioPrograma: cambio }, pendiente); }
       catch (err) { error('El cambio quedó iniciado, pero no se generó el PDF. Usa «Regenerar PDF».', err); }
@@ -229,6 +236,21 @@ async function activar(cicloId) {
   if (traspasado > antes.pagado + 0.001) { alert('Lo traspasado supera lo pagado en el contrato vigente. Cancela el cambio y vuelve a hacerlo.'); return false; }
   if (!confirm(`¿Confirmar la firma y pasar de ${programaLabel(cambio.desde)} a ${programaLabel(cambio.hasta)}?\n\nEl contrato anterior queda anulado (con sus cuotas pendientes) y guardado como registro.`)) return false;
 
+  const cambios = armarCambios(cicloId, ciclo, acuerdo, nuevo, cambio);
+  Object.assign(cambios, {
+    [`ciclos/${cicloId}/estadoProceso`]: 'matricula_finalizada',
+    [`ciclos/${cicloId}/estadoAlumno`]: 'activo',
+    [`ciclos/${cicloId}/bloqueoCoach`]: true
+  });
+  await update(ref(db), cambios);
+  document.dispatchEvent(new CustomEvent('uneq:recargar-ficha'));
+  return true;
+}
+
+// Todo lo que cambia al pasar al contrato nuevo (el anterior queda en "anulados"); el estado de la matrícula lo pone quien llama.
+function armarCambios(cicloId, ciclo, acuerdo, nuevo, cambio) {
+  const antes = resumenAcuerdo(acuerdo);
+  const traspasado = parsearMonto(nuevo.traspaso);
   const clave = push(ref(db, `acuerdosPago/${cicloId}/anulados`)).key;
   const datos = datosCicloNuevo(cambio);
   const cambios = {
@@ -244,11 +266,8 @@ async function activar(cicloId) {
     [`acuerdosPago/${cicloId}/montoMensual`]: null,
     [`ciclos/${cicloId}/cambioPrograma`]: null,
     [`ciclos/${cicloId}/historialProgramas/${clave}`]: { programa: cambio.desde, fechaIngreso: ciclo.fechaIngreso || null, hasta: cambio.fechaCambio },
-    [`ciclos/${cicloId}/estadoProceso`]: 'matricula_finalizada',
     [`ciclos/${cicloId}/estadoProcesoDesde`]: Date.now(),
-    [`ciclos/${cicloId}/estadoAlumno`]: 'activo',
-    [`ciclos/${cicloId}/acuerdoCerrado`]: true,
-    [`ciclos/${cicloId}/bloqueoCoach`]: true
+    [`ciclos/${cicloId}/acuerdoCerrado`]: true
   };
   ['montoTotal', 'descuento', 'abono', 'fechaAbono', 'traspaso', 'saldoFavor', 'cuotas', 'pdfUrl', 'pdfFirmadoUrl'].forEach(k => {
     cambios[`acuerdosPago/${cicloId}/${k}`] = nuevo[k] || null;
@@ -256,7 +275,22 @@ async function activar(cicloId) {
   Object.entries(datos).forEach(([k, v]) => { cambios[`ciclos/${cicloId}/${k}`] = v; });
   const ids = Array.isArray(ciclo.alumnoIds) && ciclo.alumnoIds.length ? ciclo.alumnoIds : [ciclo.alumnoId];
   ids.forEach(id => { cambios[`alumnos/${id}/coachId`] = datos.coachId; });
+  return cambios;
+}
+
+// Matrícula sin finalizar: no hay contrato firmado que esperar, así que el programa cambia de inmediato y la firma
+// sigue sus pasos de siempre con el contrato nuevo.
+async function aplicarSinMatricula(cicloId, pendiente, cambio) {
+  const [cs, as] = await Promise.all([get(ref(db, `ciclos/${cicloId}`)), get(ref(db, `acuerdosPago/${cicloId}`))]);
+  const ciclo = cs.val(); const acuerdo = as.val() || {};
+  const contratoGenerado = ['enviado_firma', 'en_revision'].includes(ciclo.estadoProceso);
+  const cambios = armarCambios(cicloId, ciclo, acuerdo, pendiente, cambio);
+  if (contratoGenerado) Object.assign(cambios, { [`ciclos/${cicloId}/estadoProceso`]: 'enviado_firma', [`ciclos/${cicloId}/estadoProcesoDesde`]: Date.now() });
+  else delete cambios[`ciclos/${cicloId}/estadoProcesoDesde`];
   await update(ref(db), cambios);
+  if (contratoGenerado) {
+    try { await generarPdfAcuerdo(ciclo.alumnoId, cicloId); }
+    catch (err) { error('El programa cambió, pero no se generó el PDF. Usa «Regenerar PDF».', err); }
+  }
   document.dispatchEvent(new CustomEvent('uneq:recargar-ficha'));
-  return true;
 }
