@@ -175,15 +175,16 @@ function beneficiosV2(programa) {
 
 const ORDINALES = ['PRIMERO', 'SEGUNDO', 'TERCERO', 'CUARTO', 'QUINTO', 'SEXTO', 'SÉPTIMO', 'OCTAVO', 'NOVENO', 'DÉCIMO', 'UNDÉCIMO', 'DUODÉCIMO'];
 
-export async function generarPdfAcuerdo(alumnoId, cicloId) {
+// "cambio" (opcional, ver cambio-programa.js): { ciclo, acuerdo, desde } con los datos del contrato nuevo aún sin firmar.
+export async function generarPdfAcuerdo(alumnoId, cicloId, cambio = null) {
   const [alumnoSnap, cicloSnap, acuerdoSnap] = await Promise.all([
     get(ref(db, `alumnos/${alumnoId}`)),
     get(ref(db, `ciclos/${cicloId}`)),
     get(ref(db, `acuerdosPago/${cicloId}`))
   ]);
   const alumno = alumnoSnap.exists() ? alumnoSnap.val() : {};
-  const ciclo = cicloSnap.exists() ? cicloSnap.val() : {};
-  const acuerdo = acuerdoSnap.exists() ? acuerdoSnap.val() : {};
+  const ciclo = { ...(cicloSnap.exists() ? cicloSnap.val() : {}), ...(cambio ? cambio.ciclo : {}) };
+  const acuerdo = cambio ? cambio.acuerdo : (acuerdoSnap.exists() ? acuerdoSnap.val() : {});
   const moneda = acuerdo.moneda || 'CLP';
 
   // --- Socio/a: si el ciclo tiene más de una persona, el acuerdo se
@@ -207,7 +208,8 @@ export async function generarPdfAcuerdo(alumnoId, cicloId) {
   const montoTotal = parsearMontoCLP(acuerdo.montoTotal);
   const descuento = parsearMontoCLP(acuerdo.descuento);
   const abono = parsearMontoCLP(acuerdo.abono);
-  const saldo = montoTotal - descuento - abono;
+  const traspaso = parsearMontoCLP(acuerdo.traspaso);
+  const saldo = Math.max(montoTotal - descuento - abono - traspaso, 0);
 
   const nombreCompleto = alumnosProyecto
     .map(a => `${a.nombre || ''} ${a.apellido || ''}`.trim())
@@ -331,8 +333,12 @@ export async function generarPdfAcuerdo(alumnoId, cicloId) {
     const anterior = acuerdo.acuerdoAnterior || {};
     parrafo(`El presente Acuerdo corresponde al paso (upgrade) de OPEN a OPEN Vitalicio y reemplaza al acuerdo anterior suscrito por el/la Alumno/a. El valor de OPEN, que el/la Alumno/a ya contrató, es de ${anterior.montoTotal || '—'} ${moneda}; se considera lo ya pagado por ese programa y el/la Alumno/a abona la diferencia correspondiente, según el calendario de pagos que sigue. El plazo del primer año de la modalidad Vitalicio se cuenta desde la fecha de ingreso original al programa OPEN, indicada en la cláusula Primera, y no se reinicia con este upgrade.`);
   }
+  if (cambio) {
+    parrafo(`El presente Acuerdo corresponde al cambio del programa ${programaLabel(cambio.desde)} al programa ${programaLabel(ciclo.programa)} y reemplaza, dejándolo sin efecto, al acuerdo anterior suscrito por el/la Alumno/a, incluidas sus cuotas pendientes. El plazo del nuevo programa se cuenta desde la fecha de inicio indicada en la cláusula Primera.`);
+  }
   parrafo('La forma de pago acordada es la siguiente:');
-  const fechaAbono = ciclo.createdAt ? new Date(ciclo.createdAt).toISOString().slice(0, 10) : null;
+  if (traspaso > 0) parrafo(`Monto ya pagado que se traspasa desde el acuerdo anterior: ${acuerdo.traspaso} ${moneda}.`);
+  const fechaAbono = (cambio || acuerdo.traspaso) && acuerdo.fechaAbono ? acuerdo.fechaAbono : ciclo.createdAt ? new Date(ciclo.createdAt).toISOString().slice(0, 10) : null;
   parrafo(`Abono inicial: ${acuerdo.abono || '0'} ${moneda}, pagado con fecha ${formatFechaLarga(fechaAbono)}`);
   parrafo(`Saldo: ${saldo.toLocaleString('es-CL')} ${moneda}, según el siguiente calendario de cuotas:`);
 
@@ -411,10 +417,10 @@ export async function generarPdfAcuerdo(alumnoId, cicloId) {
   // En un upgrade a Vitalicio el PDF va en otra ruta: así el acuerdo anterior queda guardado como respaldo.
   // Cada vez que se genera, el archivo lleva un nombre propio: si se sobrescribiera el mismo, el enlace anterior
   // (el de «Ver PDF» ya abierto, o uno ya compartido) dejaría de funcionar con error 403.
-  const archivoRef = storageRef(storage, `acuerdos/${cicloId}${esUpgrade ? '-vitalicio' : ''}-${Date.now()}.pdf`);
+  const archivoRef = storageRef(storage, `acuerdos/${cicloId}${cambio ? '-cambio' : esUpgrade ? '-vitalicio' : ''}-${Date.now()}.pdf`);
   await uploadBytes(archivoRef, blob);
   const url = await getDownloadURL(archivoRef);
 
-  await update(ref(db, `acuerdosPago/${cicloId}`), { pdfUrl: url });
+  await update(ref(db, `acuerdosPago/${cicloId}${cambio ? '/cambioPendiente' : ''}`), { pdfUrl: url });
   return url;
 }

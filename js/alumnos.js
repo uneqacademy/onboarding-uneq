@@ -1862,6 +1862,12 @@ export async function initAlumnosModule() {
 
 document.addEventListener('rolCambiado', () => { initAlumnosModule(); });
 
+// Tras un cambio de programa (cambio-programa.js) la ficha y las listas muestran el programa nuevo.
+document.addEventListener('uneq:recargar-ficha', async () => {
+  if (currentAlumnoId) await abrirFicha(currentAlumnoId);
+  await cargarListasAlumnos();
+});
+
 // Refresca las tablas y la lista de coaches cada vez que se navega —
 // evita que quede mostrando datos viejos si algo cambió mientras tanto
 // (ej. un coach eliminado que se quedaba pegado en los desplegables).

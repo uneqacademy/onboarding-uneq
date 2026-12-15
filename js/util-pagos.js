@@ -43,11 +43,12 @@ export function resumenAcuerdo(acuerdo) {
   const abono = parsearMonto(a.abono);
   const cuotas = Object.entries(a.cuotas || {}).sort((x, y) => (x[1].fecha || '').localeCompare(y[1].fecha || ''));
   const pagadoCuotas = cuotas.filter(([, c]) => c.estado === 'pagada').reduce((s, [, c]) => s + parsearMonto(c.monto), 0);
-  const pagado = abono + pagadoCuotas; // el abono cuenta como pagado
+  const traspaso = parsearMonto(a.traspaso); // lo traspasado desde un contrato anulado (cambio de programa)
+  const pagado = abono + traspaso + pagadoCuotas; // el abono y el traspaso cuentan como pagado
   const atrasadoMonto = cuotas.filter(([, c]) => cuotaVencida(c) || c.estado === 'impaga')
     .reduce((s, [, c]) => s + parsearMonto(c.monto), 0);
   return {
-    moneda, monto, descuento, total, abono, fechaAbono: a.fechaAbono || '',
+    moneda, monto, descuento, total, abono, traspaso, fechaAbono: a.fechaAbono || '',
     cuotas, pagado, porCubrir: Math.max(total - pagado, 0), atrasadoMonto,
     atrasado: cuotas.some(([, c]) => cuotaVencida(c) || c.estado === 'impaga')
   };
