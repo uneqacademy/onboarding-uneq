@@ -20,7 +20,7 @@
 
 #luneq-web .wc-campo { display: flex; flex-direction: column; gap: 5px; margin: 0 0 12px; font-size: 13px; font-weight: 600; color: #184696; min-width: 0; text-transform: none; letter-spacing: 0; }
 #luneq-web .wc-campo small { font-weight: 400; color: #55678a; }
-#luneq-web input[type="text"], #luneq-web input[type="url"], #luneq-web select, #luneq-web textarea {
+#luneq-web input[type="text"], #luneq-web input[type="url"], #luneq-web input[type="datetime-local"], #luneq-web select, #luneq-web textarea {
   width: 100%; min-width: 0; padding: 10px 12px; font: inherit; font-size: 14px; font-weight: 400; color: #0f2145; background: #fff; border: 1px solid #bcd0ea; border-radius: 10px; }
 #luneq-web textarea { resize: vertical; line-height: 1.5; }
 #luneq-web .wc-radios { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 12px; font-size: 13.5px; }
@@ -60,6 +60,12 @@
 #luneq-web .wc-item legend { padding: 0 6px; font-size: 12px; font-weight: 700; color: #55678a; }
 #luneq-web .wc-marco { max-height: 75vh; overflow: auto; border: 1px solid #bcd0ea; border-radius: 14px; background: #fff; }
 #luneq-web .wc-marco--telefono { width: 100%; max-width: 392px; margin: 0 auto; border: 8px solid #12203a; border-radius: 30px; }
+
+/* Preguntas de la plantilla */
+#luneq-web .wc-fichas { margin-top: 12px; }
+#luneq-web .wc-pasos { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 12px; }
+#luneq-web .wc-pasos button { width: 34px; height: 34px; font: inherit; font-size: 13px; font-weight: 700; color: #184696; background: #eef3fa; border: 1px solid #dae4f0; border-radius: 50%; cursor: pointer; }
+#luneq-web .wc-pasos button.is-active { background: #184696; border-color: #184696; color: #fff; }
 
 @media (max-width: 640px) {
   #luneq-web .wc-origen { grid-template-columns: 1fr; }

@@ -15,6 +15,8 @@ import { ESTRATEGIAS_WEB } from './web-paginas.js';
 import { pintarPagina, enlaceSeguro, tieneFormulario,leerVideo, colorValido, TIPOS_SECCION, TEMA_BASE, ESTILOS, LEGALES, MEDIDAS, CAMPOS_FORMULARIO, camposDe, FUENTES_CSS } from '../web-publica/render.js';
 import { aMarcas, quitarMarcas, alineacionDe, conAlineacion } from '../web-publica/formato.js';
 import { htmlBarraFormato, conectarBarraFormato } from './web-barra-formato.js';
+import { iniciarFicha, nuevaFicha } from './web-ficha.js';
+import { NOMBRE_PLANTILLA } from './web-webinar.js';
 
 const esc = escaparHtml;
 const SITIO = 'https://web.somosuneq.com';
@@ -26,16 +28,26 @@ const nombreTipo = (id) => (TIPOS_PAGINA.find((t) => t.id === id) || {}).nombre 
 // Campos que se pueden cambiar en «Ajustes» de cada sección (además de hacer clic en los textos).
 const CAMPOS = {
   portada: ['sobretitulo', 'titulo', 'texto', 'boton', 'enlace', 'imagen', 'imagenModo'], video: ['titulo', 'video', 'texto', 'boton', 'enlace', 'imagen', 'imagenModo'],
-  formulario: ['titulo', 'texto', 'boton', 'nota'], lista: ['titulo', 'texto', 'estilo', 'imagen', 'imagenModo'], texto: ['titulo', 'texto', 'imagen', 'imagenModo'],
+  barra: ['fecha', 'aviso', 'termina'], logos: ['texto'], perfil: ['titulo', 'insignias', 'texto', 'imagen', 'imagenModo'], testimonios: ['titulo'],
+  formulario: ['titulo', 'texto', 'boton', 'nota', 'lugar', 'estilo'], lista: ['titulo', 'texto', 'estilo', 'imagen', 'imagenModo'], texto: ['titulo', 'texto', 'imagen', 'imagenModo'],
   agenda: ['titulo', 'texto', 'imagen', 'imagenModo'], clases: ['titulo', 'texto', 'imagen', 'imagenModo'], precio: ['titulo', 'precio', 'texto', 'boton', 'enlace', 'imagen', 'imagenModo'],
   preguntas: ['titulo', 'imagen', 'imagenModo'], llamado: ['titulo', 'texto', 'boton', 'enlace', 'imagen', 'imagenModo'], pie: ['texto']
 };
-const CAMPOS_ITEM = { lista: ['icono', 'titulo', 'texto'], agenda: ['cuando', 'titulo', 'texto'], clases: ['cuando', 'titulo', 'video', 'texto'], precio: ['titulo'], preguntas: ['titulo', 'texto'] };
+const CAMPOS_ITEM = { lista: ['imagen', 'icono', 'titulo', 'texto', 'puntos'], logos: ['imagen', 'titulo'], testimonios: ['imagen', 'nombre', 'estrellas', 'titulo', 'texto'], agenda: ['cuando', 'titulo', 'texto'], clases: ['cuando', 'titulo', 'video', 'texto'], precio: ['titulo'], preguntas: ['titulo', 'texto'] };
 const ETIQUETAS = {
   sobretitulo: 'Línea sobre el título', titulo: 'Título', texto: 'Texto', boton: 'Texto del botón', enlace: 'Enlace del botón (https://…, /otra-pagina o #formulario)',
-  imagen: 'Imagen', imagenModo: 'Cómo va la imagen', video: 'Video (código de VTurb o enlace de YouTube o Vimeo)', nota: 'Nota bajo el botón', estilo: 'Forma', precio: 'Precio', cuando: 'Cuándo', icono: 'Icono (un emoji)'
+  imagen: 'Imagen', imagenModo: 'Cómo va la imagen', video: 'Video (código de VTurb o enlace de YouTube o Vimeo)', nota: 'Nota bajo el botón', estilo: 'Forma', precio: 'Precio', cuando: 'Cuándo', icono: 'Icono (un emoji)',
+  fecha: 'Fecha y hora (como se lee)', aviso: 'Aviso destacado', termina: 'La cuenta regresiva termina', insignias: 'Credenciales (una por línea)',
+  puntos: 'Puntos con ✓ (uno por línea)', nombre: 'Nombre de la persona', estrellas: 'Estrellas que puso (4 o 5; vacío = sin estrellas)', lugar: 'Dónde va el formulario'
 };
-const LARGOS = ['texto', 'video'];
+const LARGOS = ['texto', 'video', 'puntos', 'insignias', 'nota'];
+// Listas desplegables según el campo y la sección
+const OPCIONES = {
+  estilo: (tipo) => (tipo === 'formulario' ? [['', 'En un cuadro'], ['linea', 'En una línea']] : [['tarjetas', 'Cajas'], ['puntos', 'Lista con ✓'], ['pasos', 'Pasos numerados']]),
+  lugar: () => [['', 'En su propia sección'], ['portada', 'Dentro de la portada, junto al titular']]
+};
+// datetime-local trabaja en la hora del computador; la página guarda el instante exacto
+const aHoraLocal = (iso) => { const d = new Date(iso || ''); return isNaN(d) ? '' : new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 const COLORES = [['fondo', 'Fondo'], ['texto', 'Texto'], ['acento', 'Botones'], ['acento2', 'Segundo color'], ['acentoTexto', 'Texto del botón'], ['tarjeta', 'Cajas']];
 
 let raiz = null;          // contenedor de la pestaña
@@ -188,7 +200,8 @@ const MODOS = {
   otras: [['abajo', 'Debajo del texto'], ['izquierda', 'A la izquierda del texto'], ['derecha', 'A la derecha del texto']]
 };
 const modosDe = (tipo) => (tipo === 'portada' ? MODOS.portada : MODOS.otras);
-const SIN_IMAGEN = ['formulario', 'pie'];
+const SIN_IMAGEN = ['formulario', 'pie', 'barra'];
+const elegido = (s, donde) => (donde === 's' ? s : s.items[Number(donde)]);
 const NOMBRES = { sobretitulo: 'Línea sobre el título', titulo: 'Título', texto: 'Texto', boton: 'Texto del botón', precio: 'Precio', nota: 'Nota bajo el botón', cuando: 'Cuándo' };
 
 function usarPlantilla(id) {
@@ -231,7 +244,7 @@ function htmlSeccionRelleno(s, i, hayFormulario) {
   const base = `secciones.${i}`;
   const soloImagen = s.tipo === 'texto' && s.pideImagen && !s.titulo && !s.texto;
   const campos = ['sobretitulo', 'titulo', 'precio', 'texto', 'boton', 'nota']
-    .filter((c) => s[c] || (!soloImagen && ((c === 'titulo' && s.tipo !== 'pie') || (c === 'texto' && ['portada', 'texto', 'pie'].includes(s.tipo)))))
+    .filter((c) => s[c] || (!soloImagen && ((c === 'titulo' && !['pie', 'barra', 'logos'].includes(s.tipo)) || (c === 'texto' && ['portada', 'texto', 'pie'].includes(s.tipo)))))
     .map((c) => campoRelleno(`${base}.${c}`, NOMBRES[c], s[c], c === 'texto'));
   if (s.boton && !hayFormulario) campos.push(campoRelleno(`${base}.enlace`, 'Enlace del botón', s.enlace || 'https://…'));
   if (s.tipo === 'video') campos.push(campoRelleno(`${base}.video`, 'Video (código de VTurb o enlace de YouTube o Vimeo) · horizontal 16:9', 'Pega aquí tu video', true));
@@ -242,7 +255,7 @@ function htmlSeccionRelleno(s, i, hayFormulario) {
     campos.push(campoImagen(i, 'Imagen', s.imagen, MEDIDAS[s.imagenModo]));
   }
   const items = (s.items || []).map((x, j) => `<fieldset class="wc-item"><legend>Elemento ${j + 1}</legend>
-    ${['cuando', 'titulo', 'texto'].filter((c) => x[c]).map((c) => campoRelleno(`${base}.items.${j}.${c}`, NOMBRES[c], x[c], c === 'texto')).join('')}
+    ${['nombre', 'cuando', 'titulo', 'texto', 'puntos'].filter((c) => x[c]).map((c) => campoRelleno(`${base}.items.${j}.${c}`, NOMBRES[c] || ETIQUETAS[c], x[c], c === 'texto' || c === 'puntos')).join('')}
     ${s.tipo === 'clases' ? campoRelleno(`${base}.items.${j}.video`, 'Video de la clase · 16:9', 'Pega aquí el video', true) : ''}</fieldset>`).join('');
   return `<fieldset class="wc-bloque"><legend>${i + 1}. ${esc(TIPOS_SECCION[s.tipo] || s.tipo)}</legend>${campos.join('')}${items}</fieldset>`;
 }
@@ -502,10 +515,11 @@ function pintarActivos(grupo) {
 function pintarBase() {
   raiz.innerHTML = `
     <div class="wc-origen" role="group" aria-label="De dónde parte la página">
-      <button type="button" class="wc-opcion is-active"><strong>✍️ Creación libre</strong><span>Tú decides qué crear.</span></button>
-      <button type="button" class="wc-opcion" disabled><strong>🎯 En base a estrategia</strong><span>Todas las páginas de una estrategia. Muy pronto.</span></button>
+      <button type="button" class="wc-opcion is-active" data-origen="libre"><strong>✍️ Creación libre</strong><span>Tú decides qué crear.</span></button>
+      <button type="button" class="wc-opcion" data-origen="estrategia"><strong>🎯 En base a estrategia</strong><span>La Copy responde y Diseño genera la página.</span></button>
     </div>
-    <div class="wc-caja">
+    <div class="wc-caja hidden" data-origen-panel="estrategia"></div>
+    <div class="wc-caja" data-origen-panel="libre">
       <div class="wc-pestanas" role="tablist">
         <button type="button" role="tab" data-modo="ia">✨ Full IA</button>
         <button type="button" role="tab" data-modo="plantilla">🧩 Con plantilla</button>
@@ -547,16 +561,49 @@ function pintarModo() {
   raiz.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== modo));
 }
 
+let fichaLista = null;   // promesa: la zona «En base a estrategia» ya se cargó
+function mostrarOrigen(origen) {
+  raiz.querySelectorAll('[data-origen]').forEach((b) => b.classList.toggle('is-active', b.dataset.origen === origen));
+  raiz.querySelectorAll('[data-origen-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.origenPanel !== origen));
+  q('[data-rellenar]').classList.toggle('hidden', origen !== 'libre');
+  if (origen !== 'estrategia') return Promise.resolve();
+  fichaLista = fichaLista || iniciarFicha(q('[data-origen-panel="estrategia"]'), {
+    hacer,
+    decir,
+    hayPagina: (id) => !!paginas[id],
+    abrirPagina: (id) => ACCIONES['abrir-pagina'](id),
+    // La página generada queda guardada de inmediato, para que no se pierda el trabajo de la Copy
+    async crearPagina(pagina, nombre, tipo) {
+      if (!puedeDescartar()) return '';
+      const nueva = paginaNueva(pagina, nombre, tipo);
+      abrirDoc(nueva, true);
+      await hacer('Creando la página…', async () => { await guardar(); decir('Página creada. Sube las fotos y logos con ⚙ en cada sección, elige la lista de registros y publícala.', 'ok'); });
+      return nueva.id;
+    }
+  }).catch((err) => {
+    console.error('Creación de WEB:', err);
+    fichaLista = null;
+    decir('No se pudieron cargar las estrategias. Revisa tu conexión.', 'error');
+    throw err;
+  });
+  return fichaLista;
+}
+
 const porFecha = (o) => Object.entries(o).sort(([, a], [, b]) => (b.actualizadaEn || 0) - (a.actualizadaEn || 0));
 const boton = (act, id, texto, clase = 'btn--ghost') => `<button type="button" class="btn ${clase}" data-act="${act}" data-id="${esc(id)}">${texto}</button>`;
 
 function pintarPlantillas() {
   const c = q('[data-plantillas]');
-  c.innerHTML = porFecha(plantillas).map(([id, p]) => `
+  const incluida = `
+    <div class="wc-fila">
+      <div><strong>${NOMBRE_PLANTILLA}</strong><small>Incluida en el sistema · SDV · se llena respondiendo preguntas</small></div>
+      <div class="wc-botones">${boton('webinar', 'webinar', 'Usar', 'btn--primary')}</div>
+    </div>`;
+  c.innerHTML = incluida + porFecha(plantillas).map(([id, p]) => `
     <div class="wc-fila">
       <div><strong>${esc(p.nombre)}</strong><small>${esc(nombreTipo(p.tipo))}${p.origen ? ' · desde URL' : ''}</small></div>
       <div class="wc-botones">${boton('usar', id, 'Usar', 'btn--primary')}${boton('abrir-plantilla', id, 'Ver y editar')}${boton('borrar-plantilla', id, 'Eliminar')}</div>
-    </div>`).join('') || '<p class="wc-vacio">Todavía no hay plantillas. Crea la primera aquí abajo.</p>';
+    </div>`).join('');
 }
 
 function pintarMisPaginas() {
@@ -655,6 +702,8 @@ const CSS_EDITOR = `
 .wc-control { position:absolute; top:6px; right:6px; display:flex; gap:4px; z-index:2; }
 .wc-control button { font:700 13px system-ui,sans-serif; border:0; border-radius:8px; min-width:30px; height:30px; background:rgba(12,24,52,.82); color:#fff; cursor:pointer; }
 .wp-pie { padding-top:44px; }
+.wp-barra .wc-control { top:100%; margin-top:4px; }
+.wp-barra .wc-control:hover { opacity:1; }
 `;
 
 function pintarVista() {
@@ -728,16 +777,17 @@ function controlSeccion(accion, i) {
 
 function htmlCampo(campo, valor, donde, tipo) {
   const atributos = `data-campo="${campo}" data-donde="${donde}"`;
-  if (campo === 'estilo') {
-    return `<label class="wc-campo"><span>${ETIQUETAS[campo]}</span><select ${atributos}>${[['tarjetas', 'Cajas'], ['puntos', 'Lista con ✓'], ['pasos', 'Pasos numerados']].map(([v, n]) => `<option value="${v}"${valor === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
+  if (OPCIONES[campo]) {
+    return `<label class="wc-campo"><span>${campo === 'estilo' ? 'Forma' : ETIQUETAS[campo]}</span><select ${atributos}>${OPCIONES[campo](tipo).map(([v, n]) => `<option value="${v}"${(valor || '') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
   }
+  if (campo === 'termina') return `<label class="wc-campo"><span>${ETIQUETAS[campo]}</span><input type="datetime-local" ${atributos} value="${aHoraLocal(valor)}"></label>`;
   if (campo === 'imagenModo') {
     return `<label class="wc-campo"><span>${ETIQUETAS[campo]}</span><select ${atributos}>${modosDe(tipo).map(([v, n]) => `<option value="${v}"${(valor || 'abajo') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
   }
   if (campo === 'imagen') {
     return `<div class="wc-campo"><span>${ETIQUETAS[campo]}</span><span class="wc-botones">
       <label class="btn btn--ghost">${valor ? 'Cambiar imagen' : 'Subir imagen'}<input type="file" accept="image/jpeg,image/png" class="hidden" data-subir="${donde}"></label>
-      ${valor ? `<button type="button" class="btn btn--ghost" data-act="quitar-imagen">Quitar</button>` : ''}</span></div>`;
+      ${valor ? `<button type="button" class="btn btn--ghost" data-act="quitar-imagen" data-id="${donde}">Quitar</button>` : ''}</span></div>`;
   }
   valor = quitarMarcas(valor);
   return `<label class="wc-campo"><span>${ETIQUETAS[campo]}</span>${LARGOS.includes(campo)
@@ -759,7 +809,7 @@ function pintarAjustesSeccion() {
       ${s.tipo === 'formulario' ? htmlCamposForm(s, 'data-campoform') : ''}
       ${s.tipo === 'pie' ? '' : `<label class="wc-campo"><span>Fondo</span><select data-campo="fondo" data-donde="s">${[['normal', 'Normal'], ['suave', 'Suave'], ['acento', 'Color de los botones']].map(([v, n]) => `<option value="${v}"${(s.fondo || 'normal') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`}
       ${camposItem ? `
-        ${(s.items || []).map((x, j) => `<fieldset class="wc-item"><legend>Elemento ${j + 1}</legend>${camposItem.map((campo) => htmlCampo(campo, x[campo], String(j))).join('')}
+        ${(s.items || []).map((x, j) => `<fieldset class="wc-item"><legend>Elemento ${j + 1}</legend>${camposItem.map((campo) => htmlCampo(campo, x[campo], String(j), s.tipo)).join('')}
           <button type="button" class="btn btn--ghost" data-act="quitar-item" data-id="${j}">Quitar elemento</button></fieldset>`).join('')}
         <button type="button" class="btn btn--ghost" data-act="nuevo-item">➕ Agregar elemento</button>` : ''}
     </div>`;
@@ -769,6 +819,11 @@ function pintarAjustesSeccion() {
 
 const ACCIONES = {
   'crear-ia': crearConIA,
+  webinar: async () => {
+    await mostrarOrigen('estrategia');
+    await nuevaFicha();
+    q('[data-origen-panel="estrategia"]').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  },
   'crear-plantilla': crearPlantilla,
   usar: (id) => usarPlantilla(id),
   'abrir-plantilla'(id) {
@@ -822,7 +877,7 @@ const ACCIONES = {
     q('[data-ajustes-pagina]').open = true;
   },
   'cerrar-seccion'() { seccionAbierta = null; pintarAjustesSeccion(); },
-  'quitar-imagen'() { delete doc.pagina.secciones[seccionAbierta].imagen; sucio = true; pintarAjustesSeccion(); pintarVista(); },
+  'quitar-imagen'(donde) { delete elegido(doc.pagina.secciones[seccionAbierta], donde).imagen; sucio = true; pintarAjustesSeccion(); pintarVista(); },
   'nuevo-item'() {
     const s = doc.pagina.secciones[seccionAbierta];
     s.items = [...(s.items || []), { titulo: 'Nuevo elemento' }];
@@ -867,7 +922,7 @@ function alCambiar(ev) {
   if (e.dataset.subir !== undefined) {
     if (ev.type !== 'change') return;
     const s = doc.pagina.secciones[seccionAbierta];
-    subirImagen(e.files[0], s);
+    subirImagen(e.files[0], elegido(s, e.dataset.subir));
     return;
   }
   if (e.dataset.doc) doc[e.dataset.doc] = e.dataset.doc === 'slug' && ev.type === 'change' ? (e.value = aDireccion(e.value)) : e.value;
@@ -892,9 +947,10 @@ function alCambiar(ev) {
     pintarVista();
   } else if (e.dataset.campo) {
     const s = doc.pagina.secciones[seccionAbierta];
-    const objeto = s && (e.dataset.donde === 's' ? s : s.items[Number(e.dataset.donde)]);
+    const objeto = s && elegido(s, e.dataset.donde);
     if (!objeto) return;
-    objeto[e.dataset.campo] = e.value;
+    if (e.dataset.campo === 'termina') objeto.termina = e.value ? new Date(e.value).toISOString() : '';
+    else objeto[e.dataset.campo] = e.value;
     pintarVista();
   } else return;
   sucio = true;
@@ -902,6 +958,8 @@ function alCambiar(ev) {
 
 function conectar() {
   raiz.addEventListener('click', (ev) => {
+    const origen = ev.target.closest('[data-origen]');
+    if (origen) { mostrarOrigen(origen.dataset.origen).catch(() => {}); return; }
     const modoNuevo = ev.target.closest('[data-modo]');
     if (modoNuevo) { modo = modoNuevo.dataset.modo; pintarModo(); return; }
     const anchoNuevo = ev.target.closest('[data-ancho]');
