@@ -35,6 +35,9 @@ Agendamiento: `agendamiento/staff/{uid}` (closer, director comercial).
 ## Textos escritos por personas (saltos, párrafos, viñetas)
 Para escribir comentarios, respuestas o preguntas se usa SIEMPRE un `<textarea data-autoaltura rows="1">` (`js/texto-largo.js`; con `data-enter-envia` si va en un `<form>`; Enter envía en computador y Shift+Enter hace salto; en celular Enter hace salto): un `<input>` de una línea convierte los saltos de un texto pegado en espacios. Para MOSTRAR un texto escrito por alguien, el elemento lleva la clase `.texto-alumno` o `.texto-clamp` (`white-space: pre-wrap`) y el texto pasa por `linkificarSeguro`/`textoAlumnoAHtml` (`js/util-html.js`), que además repara los textos antiguos guardados con los saltos convertidos en espacios (dos o más espacios seguidos = párrafo aparte).
 
+## Enlaces automáticos
+`js/enlaces-auto.js` (importado en `auth.js`) observa la pantalla y convierte en enlace clicable cualquier URL (`http://`, `https://` o `www.`) que aparezca en un texto, sin que cada sección tenga que hacerlo; no toca enlaces, botones, campos ni zonas editables, y `data-sin-enlaces` en un elemento lo excluye. `linkificarSeguro` (`util-html.js`) sigue siendo la forma de pintar texto de personas (escape, negritas, saltos y enlaces).
+
 ## Reglas de trabajo
 - Cada cambio va en una rama y un PR; no se trabaja directo en `main` (cada merge a `main` publica).
 - Al cambiar JS/CSS/HTML, subir `version.json` (formato `YYYYMMDDx`).
