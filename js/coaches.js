@@ -123,7 +123,7 @@ function renderDetalleNps(stats) {
     ? stats.comentarios.map(c => `
         <div style="padding:8px 0; border-bottom:0.5px solid var(--border);">
           <span class="text-soft" style="font-size:11px;">${c.momento === 'final' ? 'Final' : 'Medio'}</span>
-          <p style="margin:2px 0 0;">${escaparHtml(c.comentario)}</p>
+          <p class="texto-alumno" style="margin:2px 0 0;">${escaparHtml(c.comentario)}</p>
         </div>`).join('')
     : '<p class="text-soft">Sin comentarios.</p>';
 

@@ -28,6 +28,7 @@
    ============================================================ */
 
 import { app, db, auth } from './firebase-config.js';
+import { enterEnvia } from './texto-largo.js';
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-functions.js";
 import { ref, get, push, set, remove } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
@@ -245,6 +246,7 @@ function inicializarChatEntrenamiento() {
     if (!mensaje || !uid) return;
 
     input.value = '';
+    input.style.height = '';
     input.disabled = true;
     btnEnviar.disabled = true;
 
@@ -410,7 +412,7 @@ function inicializarChatEntrenamiento() {
   }
 
   btnEnviar.addEventListener('click', enviar);
-  input.addEventListener('keypress', (ev) => { if (ev.key === 'Enter') enviar(); });
+  input.addEventListener('keydown', (ev) => { if (enterEnvia(ev)) { ev.preventDefault(); enviar(); } });
 
   btnVerMas?.addEventListener('click', () => {
     const alturaAntes = contMensajes.scrollHeight;

@@ -68,10 +68,19 @@ export function notaAHtml(notas) {
   return sanearHtml(notas);
 }
 
+// Texto guardado cuando el cuadro era de una sola línea: cada salto de línea quedó como un espacio, así que un
+// párrafo aparte quedó como dos o más espacios seguidos. Solo se repara si el texto no trae ningún salto.
+export function textoConParrafos(texto) {
+  const t = String(texto == null ? '' : texto);
+  if (t.includes('\n') || !/\S {2,}\S/.test(t)) return t;
+  return t.replace(/ {2,}/g, '\n\n');
+}
+
 // Escapa el texto y convierte las URLs http(s) en enlaces. Se escapa ANTES
 // de buscar URLs, así una comilla dentro de la URL no puede romper el href.
 export function linkificarSeguro(texto, conSaltos = false) {
   if (!texto) return '';
+  texto = textoConParrafos(texto);
   const html = aplicarNegritas(escaparHtml(texto)).replace(
     /(https?:\/\/[^\s<]+)/g,
     '<a href="$1" target="_blank" rel="noopener" style="color:#2563EB;">$1</a>'

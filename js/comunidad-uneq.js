@@ -14,6 +14,7 @@ import { escaparHtml, linkificarSeguro } from './util-html.js';
 import { ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-storage.js";
 import { getCurrentRole, showView, marcarNavActivo } from './main.js';
 import { aplicarClampTexto } from './texto-clamp.js';
+import { enterEnvia } from './texto-largo.js';
 import { etiquetaProgramaHtml } from './etiqueta-programa.js';
 import { cargarHitosComunidad } from './hitos.js';
 import { cargarPreguntasComunidad } from './alumno-portal.js';
@@ -336,7 +337,7 @@ function renderRespuestasSociales(basePath, comentarioId, respuestas, nombreDue�
   if (!lista.length) return '';
   return `<div class="hito-comentario-respuestas">${lista.map(([respuestaId, r]) => `
     <div class="hito-comentario-respuesta" data-respuesta-id="${respuestaId}">
-      <strong>${escaparHtml(r.autorNombre || nombreDueño)}</strong>: ${linkifyTexto(r.texto)}
+      <strong>${escaparHtml(r.autorNombre || nombreDueño)}</strong>: <span class="texto-alumno">${linkifyTexto(r.texto)}</span>
       <span class="text-soft" style="font-size:10px; margin-left:6px;">${formatFecha(r.createdAt)}</span>
       ${(esDueño && dentroDeVentana(r.createdAt)) || esDirector ? `<button type="button" class="btn-editar-hito btn-eliminar-respuesta-social" data-base-path="${basePath}" data-comentario-id="${comentarioId}" data-respuesta-id="${respuestaId}" style="margin-left:6px;">Eliminar</button>` : ''}
     </div>`).join('')}</div>`;
@@ -410,7 +411,7 @@ function renderTarjetaSocial(basePath, id, item, ctx) {
         ${renderComentariosSociales(basePath, item.comentarios, esDirector, uid, item.alumnoNombre, esDueño, comentariosExpandidos)}
       </div>
       <div style="display:flex; gap:8px; margin-top:10px;">
-        <input class="input-comentario-social" data-base-path="${basePath}" placeholder="Escribe un comentario..." style="flex:1;">
+        <textarea class="input-comentario-social input-multilinea" data-autoaltura rows="1" data-base-path="${basePath}" placeholder="Escribe un comentario..." style="flex:1;"></textarea>
         <button type="button" class="btn btn--ghost btn-emoji-picker" data-target-selector=".input-comentario-social[data-base-path='${basePath.replace(/'/g, "\\'")}']" style="font-size:14px; padding:6px 10px;">😊</button>
         <button type="button" class="btn btn--primary btn-enviar-comentario-social" data-base-path="${basePath}" style="font-size:12px; padding:6px 14px;">Enviar</button>
       </div>
@@ -575,16 +576,16 @@ function activarInteraccionSocial() {
       form.className = 'form-responder-comentario';
       form.dataset.comentarioId = comentarioId;
       form.dataset.basePath = basePath;
-      form.innerHTML = `<input type="text" placeholder="Escribe tu respuesta..."><button type="button" class="btn btn--primary btn-enviar-respuesta-social" style="font-size:11px; padding:5px 12px;">Enviar</button>`;
+      form.innerHTML = `<textarea class="input-multilinea" data-autoaltura rows="1" placeholder="Escribe tu respuesta..."></textarea><button type="button" class="btn btn--primary btn-enviar-respuesta-social" style="font-size:11px; padding:5px 12px;">Enviar</button>`;
       contenedorComentario.insertAdjacentElement('afterend', form);
-      form.querySelector('input').focus();
+      form.querySelector('textarea').focus();
       return;
     }
 
     const btnEnviarRespuesta = ev.target.closest('.btn-enviar-respuesta-social');
     if (btnEnviarRespuesta) {
       const form = btnEnviarRespuesta.closest('.form-responder-comentario');
-      const input = form.querySelector('input');
+      const input = form.querySelector('textarea');
       const { comentarioId, basePath } = form.dataset;
       if (!input.value.trim()) return;
       try {
@@ -615,10 +616,12 @@ function activarInteraccionSocial() {
   });
 
   document.addEventListener('keypress', (ev) => {
-    if (ev.key === 'Enter' && ev.target.classList.contains('input-comentario-social')) {
+    if (enterEnvia(ev) && ev.target.classList.contains('input-comentario-social')) {
+      ev.preventDefault();
       document.querySelector(`.btn-enviar-comentario-social[data-base-path="${cssEscape(ev.target.dataset.basePath)}"]`)?.click();
     }
-    if (ev.key === 'Enter' && ev.target.matches('.form-responder-comentario input')) {
+    if (enterEnvia(ev) && ev.target.matches('.form-responder-comentario textarea')) {
+      ev.preventDefault();
       ev.target.closest('.form-responder-comentario').querySelector('.btn-enviar-respuesta-social').click();
     }
   });
