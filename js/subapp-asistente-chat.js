@@ -45,7 +45,7 @@ export function htmlAsistente(nombre) {
       </div>
       <div class="sub-asistente__mensajes" id="sub-asistente-mensajes" aria-live="polite"></div>
       <form class="dash-composer" id="sub-asistente-form" autocomplete="off">
-        <input type="text" id="sub-asistente-input" placeholder="Escribe aquí…" aria-label="Escribe al Asistente Estratégico" maxlength="2000" disabled>
+        <textarea id="sub-asistente-input" data-autoaltura rows="1" data-enter-envia placeholder="Escribe aquí…" aria-label="Escribe al Asistente Estratégico" maxlength="2000" disabled></textarea>
         <button type="submit" class="dash-composer__enviar" aria-label="Enviar" disabled>${FLECHA}</button>
       </form>
     </div>`;
@@ -409,6 +409,7 @@ export function conectarAsistente(cont) {
     const texto = input.value.trim();
     if (!texto || !alEnviar || ocupado) return;
     input.value = '';
+    input.style.height = '';
     alEnviar(texto);
   });
 

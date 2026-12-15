@@ -213,6 +213,7 @@ function iniciarChat(rol) {
     ev.preventDefault();
     const t = heroInput.value;
     heroInput.value = '';
+    heroInput.style.height = '';
     preguntar(t);
   });
   document.getElementById(`dash-chips${p}`)?.addEventListener('click', (ev) => {

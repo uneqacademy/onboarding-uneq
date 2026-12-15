@@ -1872,7 +1872,7 @@ async function cargarConocimientoMentor() {
             <strong style="font-size:13px;">${escaparHtml(e.titulo || '(sin título)')}</strong>
             <button type="button" class="btn btn--ghost btn-eliminar-conocimiento" data-id="${entradaId}" style="font-size:11px; padding:2px 8px;">Eliminar</button>
           </div>
-          ${e.texto ? `<p style="margin:6px 0 0; font-size:13px;">${escaparHtml(e.texto)}</p>` : ''}
+          ${e.texto ? `<p class="texto-alumno" style="margin:6px 0 0; font-size:13px;">${escaparHtml(e.texto)}</p>` : ''}
           ${e.archivoUrl ? `<a href="${escaparHtml(e.archivoUrl)}" target="_blank" rel="noopener" style="font-size:12px;">📄 ${escaparHtml(e.archivoNombre || 'Ver archivo')}</a>` : ''}
         </div>`).join('')
     : '<p class="text-soft">Aún no has agregado conocimiento adicional.</p>';
