@@ -60,6 +60,7 @@ let listas = {};
 let modo = 'ia';          // «ia» o «plantilla»
 let ancho = 'telefono';
 let seccionAbierta = null;
+let fondoAbierto = null;  // sección cuyo panel de fondo está a la vista
 const activos = { ia: [], cambio: [] };   // imágenes subidas para la IA, cada una con su instrucción: {url, uso}
 const MAX_ACTIVOS = 6;
 let relleno = null;       // plantilla que se está rellenando: {nombre, tipo, pagina, nombrePagina, textos:{ruta: valor}, estilo, instrucciones}
@@ -122,6 +123,7 @@ function abrirDoc(nuevo, pendiente) {
   activos.cambio = [];
   sucio = !!pendiente;
   seccionAbierta = null;
+  fondoAbierto = null;
   pintarEditor();
   q('[data-editor]').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -670,7 +672,7 @@ function pintarEditor() {
       ${htmlActivos('cambio')}
       ${htmlAjustesPagina()}
       <div class="wc-barra-vista">
-        <p>Haz clic en un texto para cambiarlo. Con ⚙ cambias enlaces, videos e imágenes.</p>
+        <p>Haz clic en un <strong>texto</strong> para escribir, en una <strong>imagen</strong> para cambiarla y en el <strong>fondo</strong> para elegir color o foto. Con ⚙ cambias enlaces y videos.</p>
         <div class="wc-anchos">
           <button type="button" data-ancho="telefono">📱 Teléfono</button>
           <button type="button" data-ancho="computador">💻 Computador</button>
@@ -679,6 +681,7 @@ function pintarEditor() {
       <div data-ajustes-seccion></div>
       ${htmlBarraFormato()}
       <div class="wc-marco" data-marco><div data-vista></div></div>
+      <div class="wc-flotante hidden" data-panel-fondo></div>
     </div>`;
   pintarActivos('cambio');
   pintarVista();
@@ -692,6 +695,77 @@ function pintarEditor() {
     }
   });
   pintarAjustesSeccion();
+  pintarFondo();
+}
+
+/* ---------------- Clic en la vista: imágenes y fondos ---------------- */
+
+function ponerDato(ruta, valor) {
+  const partes = ruta.split('.');
+  const ultimo = partes.pop();
+  if (partes[0] === 'tema' && !doc.pagina.tema) doc.pagina.tema = { ...TEMA_BASE };
+  const objeto = partes.reduce((o, p) => (o ? o[p] : o), doc.pagina);
+  if (objeto) objeto[ultimo] = valor;
+}
+
+// Abre el selector de archivos, sube la imagen y la pone donde se pidió
+function pedirFoto(ruta, despues) {
+  if (ocupado) return;
+  const entrada = document.createElement('input');
+  entrada.type = 'file';
+  entrada.accept = 'image/jpeg,image/png';
+  const destino = doc;
+  entrada.onchange = async () => {
+    const archivo = entrada.files[0];
+    if (!esImagen(archivo)) return decir(NO_IMAGEN, 'error');
+    await hacer('Subiendo la imagen…', async () => {
+      const url = await subirArchivo(archivo);
+      if (doc !== destino) return;
+      ponerDato(ruta, url);
+      if (despues) despues();
+      sucio = true;
+      pintarAjustesSeccion();
+      pintarVista();
+      pintarFondo();
+      decir('Imagen puesta.', 'ok');
+    });
+  };
+  entrada.click();
+}
+
+const nombreSeccion = (s) => TIPOS_SECCION[s.tipo] || s.tipo;
+
+function pintarFondo() {
+  const c = q('[data-panel-fondo]');
+  if (!c) return;
+  const s = fondoAbierto === null ? null : doc.pagina.secciones[fondoAbierto];
+  c.classList.toggle('hidden', !s);
+  if (!s) { c.innerHTML = ''; return; }
+  const tema = { ...TEMA_BASE, ...(doc.pagina.tema || {}) };
+  const muestras = [...new Set(['#ffffff', tema.tarjeta, tema.fondo, tema.acento, tema.acento2, '#0b1f4d', '#050a1c', '#000000'].filter(colorValido).map((x) => x.toLowerCase()))];
+  const conImagen = !SIN_IMAGEN.includes(s.tipo) && !['logos', 'testimonios'].includes(s.tipo) && !s.avatares;
+  c.innerHTML = `
+    <div class="wc-cabeza"><h4>🎨 Fondo de «${esc(nombreSeccion(s))}»</h4><button type="button" class="btn btn--ghost" data-act="fondo-cerrar">Listo</button></div>
+    <div class="wc-muestras">
+      ${muestras.map((x) => `<button type="button" data-act="fondo-color" data-id="${x}" style="background:${x}" aria-label="Color ${x}" title="${x}"></button>`).join('')}
+      <label title="Otro color">🎨<input type="color" data-fondocolor value="${colorValido(s.colorFondo) ? s.colorFondo : '#ffffff'}"></label>
+    </div>
+    <div class="wc-botones">
+      <button type="button" class="btn btn--ghost" data-act="fondo-imagen">🖼️ ${s.imagenFondo ? 'Cambiar foto de fondo' : 'Foto de fondo'}</button>
+      ${conImagen ? `<button type="button" class="btn btn--ghost" data-act="seccion-imagen">${s.imagen ? '🖼️ Cambiar imagen' : '➕ Poner imagen'}</button>` : ''}
+      ${conImagen && s.imagen ? '<button type="button" class="btn btn--ghost" data-act="seccion-sin-imagen">Quitar imagen</button>' : ''}
+      <label class="btn btn--ghost wc-letra">Color de letra<input type="color" data-letracolor value="${colorValido(s.colorTexto) ? s.colorTexto : '#12203a'}"></label>
+      <button type="button" class="btn btn--ghost" data-act="fondo-original">Volver al original</button>
+    </div>`;
+}
+
+// Cambios del panel de fondo sobre la sección abierta
+function cambiarFondo(cambio) {
+  const s = doc.pagina.secciones[fondoAbierto];
+  if (!s) return;
+  cambio(s);
+  sucio = true;
+  pintarVista();
 }
 
 const CSS_EDITOR = `
@@ -699,10 +773,13 @@ const CSS_EDITOR = `
 [data-ruta]:hover { outline-color:#ff9f1a; }
 [data-ruta]:focus { outline:2px solid #ff9f1a; }
 [data-seccion] { position:relative; }
+[data-foto] { cursor:pointer; outline:2px dashed transparent; outline-offset:2px; }
+[data-foto]:hover { outline-color:#ff9f1a; filter:brightness(1.08); }
 .wc-control { position:absolute; top:6px; right:6px; display:flex; gap:4px; z-index:2; }
 .wc-control button { font:700 13px system-ui,sans-serif; border:0; border-radius:8px; min-width:30px; height:30px; background:rgba(12,24,52,.82); color:#fff; cursor:pointer; }
 .wp-pie { padding-top:44px; }
 .wp-barra .wc-control { top:100%; margin-top:4px; }
+.wp-heroform .wc-control { top:-14px; right:auto; left:10px; }
 .wp-barra .wc-control:hover { opacity:1; }
 `;
 
@@ -737,6 +814,13 @@ function pintarVista() {
       const b = ev.target.closest('[data-control]');
       if (b) return controlSeccion(b.dataset.control, Number(b.closest('[data-seccion]').dataset.seccion));
       if (ev.target.closest('a, summary')) ev.preventDefault();   // en el editor no se navega ni se cierran preguntas
+      const foto = ev.target.closest('[data-foto]');
+      if (foto) return pedirFoto(foto.dataset.foto);
+      // Clic en un texto o en el formulario: se escribe. Clic en cualquier otro sitio de la sección: su fondo.
+      const escribiendo = ev.target.closest('[data-ruta], input, select, textarea, summary, .wc-control');
+      const seccion = ev.target.closest('[data-seccion]');
+      const i = !escribiendo && seccion ? Number(seccion.dataset.seccion) : null;
+      if (i !== fondoAbierto) { fondoAbierto = i; pintarFondo(); }
     });
     sombra.addEventListener('submit', (ev) => ev.preventDefault());
   }
@@ -748,13 +832,14 @@ function pintarVista() {
   sombra.querySelectorAll('[data-seccion]').forEach((s) => {
     const barra = document.createElement('div');
     barra.className = 'wc-control';
-    barra.innerHTML = '<button type="button" data-control="ajustes" title="Ajustes de la sección">⚙</button><button type="button" data-control="subir" title="Subir">↑</button><button type="button" data-control="bajar" title="Bajar">↓</button><button type="button" data-control="quitar" title="Quitar sección">✕</button>';
+    barra.innerHTML = '<button type="button" data-control="fondo" title="Fondo de la sección">🎨</button><button type="button" data-control="ajustes" title="Ajustes de la sección">⚙</button><button type="button" data-control="subir" title="Subir">↑</button><button type="button" data-control="bajar" title="Bajar">↓</button><button type="button" data-control="quitar" title="Quitar sección">✕</button>';
     s.appendChild(barra);
   });
 }
 
 function controlSeccion(accion, i) {
   const s = doc.pagina.secciones;
+  if (accion === 'fondo') { fondoAbierto = i; pintarFondo(); return; }
   if (accion === 'ajustes') {
     seccionAbierta = seccionAbierta === i ? null : i;
     pintarAjustesSeccion();
@@ -770,9 +855,11 @@ function controlSeccion(accion, i) {
     [s[i], s[j]] = [s[j], s[i]];
   }
   seccionAbierta = null;
+  fondoAbierto = null;
   sucio = true;
   pintarAjustesSeccion();
   pintarVista();
+  pintarFondo();
 }
 
 function htmlCampo(campo, valor, donde, tipo) {
@@ -876,6 +963,18 @@ const ACCIONES = {
     pintarEditor();
     q('[data-ajustes-pagina]').open = true;
   },
+  'fondo-cerrar'() { fondoAbierto = null; pintarFondo(); },
+  'fondo-color': (color) => cambiarFondo((s) => { s.colorFondo = color; delete s.imagenFondo; }),
+  'fondo-original'() {
+    cambiarFondo((s) => { delete s.colorFondo; delete s.imagenFondo; delete s.colorTexto; });
+    pintarFondo();
+  },
+  'fondo-imagen': () => pedirFoto(`secciones.${fondoAbierto}.imagenFondo`),
+  'seccion-imagen'() {
+    const s = doc.pagina.secciones[fondoAbierto];
+    pedirFoto(`secciones.${fondoAbierto}.imagen`, () => { if (!s.imagenModo) s.imagenModo = s.tipo === 'portada' ? 'arriba' : 'abajo'; });
+  },
+  'seccion-sin-imagen'() { cambiarFondo((s) => { delete s.imagen; }); pintarFondo(); },
   'cerrar-seccion'() { seccionAbierta = null; pintarAjustesSeccion(); },
   'quitar-imagen'(donde) { delete elegido(doc.pagina.secciones[seccionAbierta], donde).imagen; sucio = true; pintarAjustesSeccion(); pintarVista(); },
   'nuevo-item'() {
@@ -919,6 +1018,8 @@ function alCambiar(ev) {
     return;
   }
   if (!doc) return;
+  if (e.dataset.fondocolor !== undefined) { cambiarFondo((s) => { s.colorFondo = e.value; delete s.imagenFondo; }); return; }
+  if (e.dataset.letracolor !== undefined) { cambiarFondo((s) => { s.colorTexto = e.value; }); return; }
   if (e.dataset.subir !== undefined) {
     if (ev.type !== 'change') return;
     const s = doc.pagina.secciones[seccionAbierta];

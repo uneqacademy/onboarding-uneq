@@ -61,6 +61,13 @@
 #luneq-web .wc-marco { max-height: 75vh; overflow: auto; border: 1px solid #bcd0ea; border-radius: 14px; background: #fff; }
 #luneq-web .wc-marco--telefono { width: 100%; max-width: 392px; margin: 0 auto; border: 8px solid #12203a; border-radius: 30px; }
 
+/* Panel de fondo: siempre a la vista, abajo de la pantalla */
+#luneq-web .wc-flotante { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 900; width: min(560px, calc(100vw - 20px)); max-height: 60vh; overflow: auto; padding: 12px 14px; background: #fff; border: 1px solid #bcd0ea; border-radius: 16px; box-shadow: 0 14px 40px rgba(15, 33, 69, .28); }
+#luneq-web .wc-muestras { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+#luneq-web .wc-muestras button, #luneq-web .wc-muestras label { position: relative; width: 34px; height: 34px; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; border: 1px solid #8da4c4; border-radius: 50%; overflow: hidden; cursor: pointer; }
+#luneq-web .wc-letra { position: relative; overflow: hidden; }
+#luneq-web .wc-muestras input, #luneq-web .wc-letra input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
 /* Preguntas de la plantilla */
 #luneq-web .wc-fichas { margin-top: 12px; }
 #luneq-web .wc-pasos { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 12px; }

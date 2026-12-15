@@ -274,6 +274,11 @@ export function estilos(tema) {
   .wp-avatar { width:64px; height:64px; }
 }
 
+/* ---------- Fondo o letra propios ---------- */
+.wp .wp-con-letra :is(h1, h2, h3) { color:inherit; text-shadow:none; }
+.wp .wp-heroform.wp-con-letra h2 { color:inherit; }
+.wp--laboratorio .wp-portada.wp-con-fondo > .wp-caja { background:none; border-color:transparent; box-shadow:none; }
+
 /* ---------- Webinar ---------- */
 .wp--webinar .wp-portada, .wp--webinar .wp-barra, .wp--webinar .wp-pie { background:var(--acento2); color:#fff; }
 .wp--webinar .wp-pie { opacity:1; }
@@ -287,6 +292,32 @@ export function estilos(tema) {
 .wp--laboratorio .wp-barra { background:rgba(5,10,28,.92); border-bottom:1px solid var(--borde); }
 @media (prefers-reduced-motion: reduce) { .wp--laboratorio .wp-portada > .wp-caja::before { animation:none; } }
 `;
+}
+
+// Letras claras sobre un fondo oscuro y al revés
+export function letraSobre(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return (r * 299 + g * 587 + b * 114) / 1000 < 140 ? '#ffffff' : '#12203a';
+}
+
+// Fondo y color de letra propios de una sección (mandan sobre el estilo de la página)
+function vestir(elemento, s) {
+  const color = colorValido(s.colorFondo) ? s.colorFondo : '';
+  const foto = imagenSegura(s.imagenFondo);
+  const letra = colorValido(s.colorTexto) ? s.colorTexto : foto ? '#ffffff' : color ? letraSobre(color) : '';
+  if (color || foto) {
+    elemento.classList.add('wp-con-fondo');
+    elemento.style.background = color || '#050a1c';
+    if (foto) {
+      elemento.style.backgroundImage = `linear-gradient(rgba(5,10,28,.6), rgba(5,10,28,.6)), url("${foto}")`;
+      elemento.style.backgroundSize = 'cover';
+      elemento.style.backgroundPosition = 'center';
+    }
+  }
+  if (letra) {
+    elemento.classList.add('wp-con-letra');
+    elemento.style.color = letra;
+  }
 }
 
 function crear(etiqueta, clase, texto) {
@@ -321,18 +352,23 @@ export function pintarPagina(destino, pagina, opciones = {}) {
       if (/^https?:/i.test(href)) a.rel = 'noopener';
     }
   };
-  const imagen = (padre, s) => {
+  // En el editor, cada imagen (o su hueco) sabe qué dato cambia al hacer clic
+  const marcarFoto = (e, ruta) => {
+    if (editar) { e.dataset.foto = ruta; e.title = 'Clic para cambiar la imagen'; }
+    return e;
+  };
+  const imagen = (padre, s, ruta) => {
     const src = imagenSegura(s.imagen);
     if (!src) {
       // En el editor se ve el hueco que la plantilla reserva
-      if (editar && s.pideImagen) padre.appendChild(crear('div', 'wp-hueco wp-hueco--imagen', `🖼️ Imagen${s.imagenModo === 'fondo' ? ' de fondo' : ''} · ${MEDIDAS[s.imagenModo] || MEDIDAS.abajo}`));
+      if (editar && s.pideImagen) padre.appendChild(marcarFoto(crear('div', 'wp-hueco wp-hueco--imagen', `🖼️ Imagen${s.imagenModo === 'fondo' ? ' de fondo' : ''} · ${MEDIDAS[s.imagenModo] || MEDIDAS.abajo}`), `${ruta}.imagen`));
       return;
     }
     const img = crear('img', 'wp-img');
     img.src = src;
     img.alt = txt(s.imagenTexto);
     img.loading = 'lazy';
-    padre.appendChild(img);
+    padre.appendChild(marcarFoto(img, `${ruta}.imagen`));
   };
   const video = (padre, valor, siFalta) => {
     const v = leerVideo(valor);
@@ -362,15 +398,15 @@ export function pintarPagina(destino, pagina, opciones = {}) {
 
   const hayFormulario = tieneFormulario(pagina);
   // Foto de un elemento (avatar, testimonio): en el editor se ve el hueco si la sección la pide
-  const fotoItem = (padre, s, x) => {
+  const fotoItem = (padre, s, x, ruta) => {
     const src = imagenSegura(x.imagen);
     if (src) {
       const img = crear('img', 'wp-avatar');
       img.src = src;
       img.alt = txt(x.nombre) || quitarMarcas(txt(x.titulo));
       img.loading = 'lazy';
-      padre.appendChild(img);
-    } else if (editar && s.pideImagen) padre.appendChild(crear('div', 'wp-hueco wp-avatar', '🖼️ Foto'));
+      padre.appendChild(marcarFoto(img, ruta));
+    } else if (editar && s.pideImagen) padre.appendChild(marcarFoto(crear('div', 'wp-hueco wp-avatar', '🖼️ Foto'), ruta));
   };
   const puntos = (padre, valor, ruta) => {
     const filas = txt(valor).split('\n').filter((l) => l.trim());
@@ -440,7 +476,7 @@ export function pintarPagina(destino, pagina, opciones = {}) {
       const logo = crear('img', 'wp-logo');
       logo.src = imagenSegura(tema.logoUrl) || LOGO;
       logo.alt = tema.logoUrl ? '' : 'UNEQ';
-      caja.appendChild(logo);
+      caja.appendChild(marcarFoto(logo, 'tema.logoUrl'));
       t(caja, 'p', '', s.fecha, `${ruta}.fecha`);
       t(caja, 'span', 'wp-aviso-vivo', s.aviso, `${ruta}.aviso`);
       reloj(caja, s.termina);
@@ -453,18 +489,18 @@ export function pintarPagina(destino, pagina, opciones = {}) {
         if (propio) logo.classList.add('wp-logo--propio');
         logo.src = propio || LOGO;
         logo.alt = propio ? '' : 'UNEQ';
-        caja.appendChild(logo);
+        caja.appendChild(marcarFoto(logo, 'tema.logoUrl'));
       }
       const fondo = s.imagenModo === 'fondo' ? imagenSegura(s.imagen) : '';
       if (fondo) {
         caja.classList.add('wp-con-foto');
         caja.style.backgroundImage = `linear-gradient(rgba(5,10,28,.66), rgba(5,10,28,.66)), url("${fondo}")`;
       }
-      if (s.imagenModo === 'arriba') imagen(caja, s);
+      if (s.imagenModo === 'arriba') imagen(caja, s, ruta);
       t(caja, 'p', 'wp-sobre', s.sobretitulo, `${ruta}.sobretitulo`);
       t(caja, 'h1', '', s.titulo, `${ruta}.titulo`);
       t(caja, 'p', 'wp-bajada', s.texto, `${ruta}.texto`);
-      if (!fondo && s.imagenModo !== 'arriba') imagen(caja, s);
+      if (!fondo && s.imagenModo !== 'arriba') imagen(caja, s, ruta);
       boton(caja, s, ruta, hayFormulario ? '#formulario' : '');
     } else if (s.tipo === 'pie') {
       const lineas = txt(s.texto).split('\n').filter((l) => !SOLO_LEGALES.test(quitarMarcas(l))).join('\n').trim();
@@ -488,12 +524,12 @@ export function pintarPagina(destino, pagina, opciones = {}) {
 
     const items = lista(s.items);
     const item = (j) => `${ruta}.items.${j}`;
-    if (!['portada', 'pie', 'formulario', 'documento', 'barra', 'logos', 'testimonios'].includes(s.tipo) && !s.avatares) imagen(caja, s);
+    if (!['portada', 'pie', 'formulario', 'documento', 'barra', 'logos', 'testimonios'].includes(s.tipo) && !s.avatares) imagen(caja, s, ruta);
     if (s.tipo === 'lista' && s.estilo !== 'puntos' && s.estilo !== 'pasos') {
       const g = crear('div', 'wp-grilla');
       items.forEach((x, j) => {
         const c = crear('div', 'wp-tarjeta');
-        fotoItem(c, s, x);
+        fotoItem(c, s, x, `${item(j)}.imagen`);
         t(c, 'span', 'wp-icono', x.icono, `${item(j)}.icono`);
         t(c, 'h3', '', x.titulo, `${item(j)}.titulo`);
         t(c, 'p', '', x.texto, `${item(j)}.texto`);
@@ -525,15 +561,15 @@ export function pintarPagina(destino, pagina, opciones = {}) {
       });
     } else if (s.tipo === 'logos') {
       const g = crear('div', 'wp-logos');
-      items.forEach((x) => {
+      items.forEach((x, j) => {
         const src = imagenSegura(x.imagen);
         if (src) {
           const img = crear('img');
           img.src = src;
           img.alt = quitarMarcas(txt(x.titulo));
           img.loading = 'lazy';
-          g.appendChild(img);
-        } else if (editar) g.appendChild(crear('div', 'wp-hueco', `🖼️ ${quitarMarcas(txt(x.titulo)) || 'Logo'}`));
+          g.appendChild(marcarFoto(img, `${item(j)}.imagen`));
+        } else if (editar) g.appendChild(marcarFoto(crear('div', 'wp-hueco', `🖼️ ${quitarMarcas(txt(x.titulo)) || 'Logo'}`), `${item(j)}.imagen`));
       });
       if (g.children.length) caja.appendChild(g);
     } else if (s.tipo === 'perfil') {
@@ -549,7 +585,7 @@ export function pintarPagina(destino, pagina, opciones = {}) {
       items.forEach((x, j) => {
         const c = crear('div', 'wp-tarjeta');
         const quien = crear('div', 'wp-quien');
-        fotoItem(quien, s, x);
+        fotoItem(quien, s, x, `${item(j)}.imagen`);
         t(quien, 'p', 'wp-cuando', x.nombre, `${item(j)}.nombre`);
         c.appendChild(quien);
         estrellas(c, x.estrellas);
@@ -594,11 +630,13 @@ export function pintarPagina(destino, pagina, opciones = {}) {
       columna.dataset.seccion = String(i);
       if (sec.id) columna.id = sec.id;
       columna.append(...caja.children);
+      vestir(columna, s);
       hero.appendChild(columna);
       return;
     }
     // Sin nada que mostrar (p. ej. testimonios sin llenar), la sección no se publica
     if (!editar && ['logos', 'testimonios'].includes(s.tipo) && !caja.querySelector('.wp-logos, .wp-carrusel, .wp-bajada')) return;
+    vestir(sec, s);
     raiz.appendChild(sec);
   });
 
