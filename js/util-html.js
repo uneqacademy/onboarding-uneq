@@ -83,7 +83,12 @@ export function linkificarSeguro(texto, conSaltos = false) {
   texto = textoConParrafos(texto);
   const html = aplicarNegritas(escaparHtml(texto)).replace(
     /(https?:\/\/[^\s<]+)/g,
-    '<a href="$1" target="_blank" rel="noopener" style="color:#2563EB;">$1</a>'
+    (m) => {
+      // La puntuación final y las comillas escapadas (&quot; &#39; &gt;) no son parte de la dirección
+      let url = m.replace(/(?:&quot;|&#39;|&gt;).*$/, '').replace(/[.,;:!?)\]}…]+$/, '');
+      if (url.length < 8) return m;
+      return `<a href="${url}" target="_blank" rel="noopener" style="color:#2563EB;">${url}</a>${m.slice(url.length)}`;
+    }
   );
   return conSaltos ? html.replace(/\n/g, '<br>') : html;
 }

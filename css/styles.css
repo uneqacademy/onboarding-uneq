@@ -2170,3 +2170,7 @@ body.vista-ranking .content .ranking-premio .panel__body p[style*="font-weight:6
 /* Cajas para escribir comentarios, respuestas y preguntas: varias líneas, crecen solas (js/texto-largo.js) */
 .input-multilinea { resize: none !important; font: inherit; font-size: 13.5px; line-height: 1.4; padding: 8px 10px; border: 1px solid var(--color-border); border-radius: 8px; min-height: 36px; max-height: 160px; overflow-y: hidden; box-sizing: border-box; background: #fff; color: var(--color-ink); }
 .form-responder-comentario .input-multilinea { font-size: 12px; min-height: 32px; }
+
+/* URLs convertidas en enlace automáticamente (js/enlaces-auto.js) */
+a.enlace-auto { color: #3b82f6; text-decoration: underline; word-break: break-all; cursor: pointer; }
+a.enlace-auto:hover { text-decoration: none; }
