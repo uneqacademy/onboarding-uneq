@@ -38,6 +38,9 @@ Para escribir comentarios, respuestas o preguntas se usa SIEMPRE un `<textarea d
 ## Enlaces automáticos
 `js/enlaces-auto.js` (importado en `auth.js`) observa la pantalla y convierte en enlace clicable cualquier URL (`http://`, `https://` o `www.`) que aparezca en un texto, sin que cada sección tenga que hacerlo; no toca enlaces, botones, campos ni zonas editables, y `data-sin-enlaces` en un elemento lo excluye. `linkificarSeguro` (`util-html.js`) sigue siendo la forma de pintar texto de personas (escape, negritas, saltos y enlaces).
 
+## Cambio de programa (upgrade / downgrade)
+`js/cambio-programa.js` (panel en la pestaña Acuerdo de Pago, solo Director). Se conserva el MISMO ciclo (hitos, fase, tests y bitácora cuelgan de él). El contrato nuevo vive en `acuerdosPago/{ciclo}/cambioPendiente` + `ciclos/{ciclo}/cambioPrograma` hasta firmarse; al activar, el vigente pasa a `acuerdosPago/{ciclo}/anulados/{id}` (con `retenido` = pagado − traspasado), cambia el programa y el plazo corre desde la fecha del cambio. `traspaso` cuenta como pagado (`resumenAcuerdo`) y las ventas suman lo retenido de los anulados, así no se cuenta dos veces.
+
 ## Reglas de trabajo
 - Cada cambio va en una rama y un PR; no se trabaja directo en `main` (cada merge a `main` publica).
 - Al cambiar JS/CSS/HTML, subir `version.json` (formato `YYYYMMDDx`).

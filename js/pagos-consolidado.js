@@ -184,7 +184,7 @@ function renderTabla() {
     const badge = estadoPago === 'atrasado' ? '<span class="badge badge--impaga">Atrasado</span>'
       : (estadoPago === 'completo' ? '<span class="badge badge--pagada">Pagado completo</span>' : '<span class="badge badge--activo">Al día</span>');
     return `<tr>
-      <td class="pagos-alumno"><strong>${escaparHtml(nombre)}</strong>${ciclo.estadoAlumno !== 'activo' ? `<small>${escaparHtml(ESTADOS_ALUMNO[ciclo.estadoAlumno] || ciclo.estadoAlumno || '')}</small>` : ''}</td>
+      <td class="pagos-alumno"><strong>${escaparHtml(nombre)}</strong>${r.traspaso ? `<small>Traspaso: ${formatMonto(r.traspaso, r.moneda)}</small>` : ''}${ciclo.estadoAlumno !== 'activo' ? `<small>${escaparHtml(ESTADOS_ALUMNO[ciclo.estadoAlumno] || ciclo.estadoAlumno || '')}</small>` : ''}</td>
       <td>${escaparHtml(programaLabel(ciclo.programa) || '—')}</td>
       <td>${escaparHtml(r.moneda)}</td>
       <td class="pagos-num">${formatMonto(r.total, r.moneda)}${r.descuento ? `<small>Desc. ${formatMonto(r.descuento, r.moneda)}</small>` : ''}</td>
@@ -348,14 +348,14 @@ function csv(valor) {
 const num = (n) => String(Math.round((n || 0) * 100) / 100).replace('.', ',');
 
 document.getElementById('btn-pagos-excel')?.addEventListener('click', () => {
-  const encabezado = ['Alumno', 'Programa', 'Estado alumno', 'Moneda', 'Monto total', 'Descuento', 'Total a pagar', 'Abono', 'Fecha abono'];
+  const encabezado = ['Alumno', 'Programa', 'Estado alumno', 'Moneda', 'Monto total', 'Descuento', 'Total a pagar', 'Abono', 'Fecha abono', 'Traspaso'];
   for (let i = 1; i <= columnasCuotas; i++) encabezado.push(`Cuota ${i} vence`, `Cuota ${i} monto`, `Cuota ${i} estado`, `Cuota ${i} fecha de pago`);
   encabezado.push('Pagado', 'Por cubrir', 'Estado de pago');
 
   const lineas = [encabezado.map(csv).join(';')];
   filasActuales.forEach(({ nombre, ciclo, resumen: r, estadoPago }) => {
     const fila = [nombre, programaLabel(ciclo.programa) || '', ESTADOS_ALUMNO[ciclo.estadoAlumno] || '', r.moneda,
-      num(r.monto), num(r.descuento), num(r.total), num(r.abono), fechaCorta(r.fechaAbono)];
+      num(r.monto), num(r.descuento), num(r.total), num(r.abono), fechaCorta(r.fechaAbono), num(r.traspaso)];
     for (let i = 0; i < columnasCuotas; i++) {
       const c = r.cuotas[i] && r.cuotas[i][1];
       const estado = !c ? '' : (c.estado === 'pagada' ? 'Pagada' : (c.estado === 'impaga' ? 'Impaga' : (cuotaVencida(c) ? 'Vencida' : 'Pendiente')));

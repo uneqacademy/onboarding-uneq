@@ -18,9 +18,11 @@ import { getCurrentRole, esSubdirectora } from './main.js';
 import { hoyISO } from './util-pagos.js';
 import { generarPdfAcuerdo } from './pdf-acuerdo.js';
 import { pintarPanelUpgrade, upgradePendiente } from './upgrade-vitalicio.js';
+import { pintarPanelCambio } from './cambio-programa.js';
 
 let cicloIdActual = null;
 let monedaActual = 'CLP';
+let traspasoActual = 0; // traspasado desde un contrato anulado; también se descuenta del saldo
 let cuotaIdsOriginales = new Set(); // ids de cuota guardados al abrir la ficha (para saber cuáles se quitaron)
 let dejarDeEscuchar = null;         // cierra la escucha en vivo del acuerdo abierto
 
@@ -109,7 +111,7 @@ function recalcularSaldo() {
   const monto = parseFloat((document.getElementById('pago-monto-total').value || '').toString().replace(/\./g, '').replace(',', '.')) || 0;
   const descuento = parseFloat((document.getElementById('pago-descuento').value || '').toString().replace(/\./g, '').replace(',', '.')) || 0;
   const abono = parseFloat((document.getElementById('pago-abono').value || '').toString().replace(/\./g, '').replace(',', '.')) || 0;
-  const saldo = monto - descuento - abono;
+  const saldo = monto - descuento - abono - traspasoActual;
   document.getElementById('pago-saldo').value = saldo.toLocaleString('es-CL');
 }
 
@@ -170,11 +172,14 @@ async function pintarAcuerdo(cicloId, acuerdoGuardado) {
     document.getElementById('pago-saldo').value = '';
     const estadoPdfElVacio = document.getElementById('pago-estado-pdf');
     if (estadoPdfElVacio) estadoPdfElVacio.textContent = '—';
+    traspasoActual = 0;
+    document.getElementById('panel-cambio-programa')?.classList.add('hidden');
     return;
   }
 
   const acuerdo = acuerdoGuardado || { montoTotal: '', moneda: 'CLP', descuento: '', abono: '', cuotas: {} };
   monedaActual = acuerdo.moneda || 'CLP';
+  traspasoActual = parseFloat(String(acuerdo.traspaso || '').replace(/\./g, '').replace(',', '.')) || 0;
 
   document.getElementById('pago-moneda').textContent = monedaActual;
   document.getElementById('pago-monto-total').value = acuerdo.montoTotal || '';
@@ -237,6 +242,7 @@ async function pintarAcuerdo(cicloId, acuerdoGuardado) {
 
   // Upgrade a OPEN Vitalicio (solo alumnos OPEN; ver upgrade-vitalicio.js)
   await pintarPanelUpgrade(cicloId, acuerdo, () => cargarAcuerdoParaCiclo(cicloId));
+  await pintarPanelCambio(cicloId, acuerdoGuardado, () => cargarAcuerdoParaCiclo(cicloId));
 }
 
 const inputMonto = document.getElementById('pago-monto-total');
@@ -304,7 +310,7 @@ if (btnSubirAcuerdoFirmado && inputAcuerdoFirmado) {
     const textoOriginal = btnSubirAcuerdoFirmado.textContent;
     btnSubirAcuerdoFirmado.textContent = 'Subiendo...';
     try {
-      const archivoRef = storageRef(storage, `acuerdos-firmados/${cicloIdActual}${upgradePendiente() ? '-vitalicio' : ''}`);
+      const archivoRef = storageRef(storage, `acuerdos-firmados/${cicloIdActual}${upgradePendiente() ? '-vitalicio' : ''}-${Date.now()}`);
       await uploadBytes(archivoRef, file);
       const url = await getDownloadURL(archivoRef);
       await update(ref(db, `acuerdosPago/${cicloIdActual}`), { pdfFirmadoUrl: url });
@@ -328,8 +334,7 @@ if (btnEliminarAcuerdoFirmado) {
 
     btnEliminarAcuerdoFirmado.disabled = true;
     try {
-      const archivoRef = storageRef(storage, `acuerdos-firmados/${cicloIdActual}`);
-      try { await deleteObject(archivoRef); } catch (err) { /* si ya no existe el archivo, seguimos igual */ }
+      try { await deleteObject(storageRef(storage, (await get(ref(db, `acuerdosPago/${cicloIdActual}/pdfFirmadoUrl`))).val())); } catch (err) { /* si ya no existe el archivo, seguimos igual */ }
       await update(ref(db, `acuerdosPago/${cicloIdActual}`), { pdfFirmadoUrl: null });
       await cargarAcuerdoParaCiclo(cicloIdActual);
     } finally {

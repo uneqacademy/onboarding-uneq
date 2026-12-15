@@ -1,0 +1,262 @@
+/* ============================================================
+   cambio-programa.js — upgrade y downgrade de programa (OPEN, BEGIN, NEXT, eXIT), solo Director,
+   desde la pestaña "Acuerdo de Pago" de la ficha.
+
+   Se conserva el MISMO ciclo (ahí cuelgan hitos, fase, tests y bitácora de la persona): lo que cambia
+   es el contrato. Pasos:
+   1. Se define el programa nuevo, fecha del cambio, monto, traspaso, abono y cuotas. Se genera el PDF.
+      Todo queda en acuerdosPago/{ciclo}/cambioPendiente; el contrato vigente no se toca todavía.
+   2. "Marcar enviado para firma" → se sube el acuerdo firmado (en revisión) → "Confirmar firma y activar".
+   3. Al activar: el contrato anterior queda en acuerdosPago/{ciclo}/anulados (con sus pagos y PDF; sus
+      cuotas pendientes dejan de cobrarse) y el nuevo pasa a ser el vigente. El plazo del programa nuevo
+      se cuenta desde la fecha del cambio. ciclos/{ciclo}/historialProgramas guarda el programa anterior.
+   Mientras está pendiente la persona sigue con su programa y acceso actuales.
+   ============================================================ */
+
+import { db, storage } from './firebase-config.js';
+import { ref, get, update, push } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
+import { ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-storage.js";
+import { parsearMonto, formatMonto, hoyISO, fechaCorta, resumenAcuerdo } from './util-pagos.js';
+import { PROGRAMAS, programaLabel, calcularFechaEgreso, cargarPreciosProgramas, tipoCambioConfigurado, CONDICIONES_ACTUALES } from './ciclos.js';
+import { generarPdfAcuerdo } from './pdf-acuerdo.js';
+import { escaparHtml } from './util-html.js';
+
+const SIN_COPILOTO = ['open', 'begin'];
+const PASOS = { generado: 'Contrato generado', enviado_firma: 'Enviado para firma', en_revision: 'Firmado, en revisión' };
+let turno = 0; // para descartar pintadas antiguas si la ficha cambia mientras se lee
+
+const limpiar = (obj) => JSON.parse(JSON.stringify(obj));
+const error = (texto, err) => { console.error(texto, err); alert(texto + ' Detalle: ' + (err && err.message ? err.message : err)); };
+
+export async function pintarPanelCambio(cicloId, acuerdo, refrescar) {
+  const cont = document.getElementById('panel-cambio-programa');
+  if (!cont) return;
+  const miTurno = ++turno;
+  const snap = await get(ref(db, `ciclos/${cicloId}`));
+  const ciclo = snap.exists() ? snap.val() : null;
+  if (miTurno !== turno) return;
+  if (!ciclo || !acuerdo) { cont.classList.add('hidden'); cont.innerHTML = ''; return; }
+  const moneda = acuerdo.moneda || 'CLP';
+  const cambio = ciclo.cambioPrograma || null;
+  const pendiente = acuerdo.cambioPendiente || null;
+  const anulados = Object.values(acuerdo.anulados || {}).sort((a, b) => (b.anuladoEn || 0) - (a.anuladoEn || 0));
+  const traspaso = parsearMonto(acuerdo.traspaso);
+
+  const historial = anulados.length ? `
+    <div style="margin-top:12px;">
+      <strong style="font-size:13px;">Contratos anulados</strong>
+      ${anulados.map(a => `<div style="font-size:12.5px; padding:6px 0; border-top:0.5px solid var(--border);">
+        ${escaparHtml(programaLabel(a.programa))} · anulado el ${fechaCorta(new Intl.DateTimeFormat('en-CA').format(new Date(a.anuladoEn)))}
+        · total ${formatMonto(a.total, a.moneda)} ${escaparHtml(a.moneda)} · pagado ${formatMonto(a.pagado, a.moneda)} · traspasado ${formatMonto(a.traspasado, a.moneda)}
+        ${a.pdfFirmadoUrl ? ` · <a href="${escaparHtml(a.pdfFirmadoUrl)}" target="_blank" rel="noopener">PDF firmado ↗</a>` : ''}
+        ${a.pdfUrl ? ` · <a href="${escaparHtml(a.pdfUrl)}" target="_blank" rel="noopener">PDF ↗</a>` : ''}
+      </div>`).join('')}
+    </div>` : '';
+  const notaTraspaso = traspaso ? `<p style="margin:0 0 10px; font-size:13px;">Este acuerdo tiene <strong>${formatMonto(traspaso, moneda)} ${escaparHtml(moneda)}</strong> traspasados del contrato anterior (ya descontados del saldo)${parsearMonto(acuerdo.saldoFavor) ? ` · saldo a favor: <strong>${formatMonto(parsearMonto(acuerdo.saldoFavor), moneda)}</strong>` : ''}.</p>` : '';
+
+  cont.classList.remove('hidden');
+
+  if (cambio && pendiente) {
+    const firmado = !!pendiente.pdfFirmadoUrl;
+    cont.innerHTML = `
+      <p style="margin:0 0 6px;"><strong>⏳ Cambio de ${escaparHtml(programaLabel(cambio.desde))} a ${escaparHtml(programaLabel(cambio.hasta))} pendiente</strong></p>
+      <p style="margin:0 0 6px; font-size:13px;">Paso: <strong>${PASOS[cambio.estado] || ''}</strong> · desde el ${fechaCorta(cambio.fechaCambio)} · total ${formatMonto(resumenAcuerdo(pendiente).total, moneda)} ${escaparHtml(moneda)} · traspaso ${formatMonto(parsearMonto(pendiente.traspaso), moneda)}</p>
+      <p class="text-soft" style="margin:0 0 10px; font-size:13px;">La persona sigue en su programa actual hasta que confirmes la firma. El contrato nuevo: ${pendiente.pdfUrl ? `<a href="${escaparHtml(pendiente.pdfUrl)}" target="_blank" rel="noopener">Ver PDF ↗</a>` : 'sin PDF'}${firmado ? ` · <a href="${escaparHtml(pendiente.pdfFirmadoUrl)}" target="_blank" rel="noopener">Ver firmado ↗</a>` : ''}</p>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        ${cambio.estado === 'generado' ? '<button type="button" class="btn btn--accent" data-accion="enviado">Marcar enviado para firma</button>' : ''}
+        ${cambio.estado !== 'generado' ? `<button type="button" class="btn ${firmado ? 'btn--ghost' : 'btn--accent'}" data-accion="subir">${firmado ? 'Reemplazar firmado' : 'Subir acuerdo firmado'}</button>` : ''}
+        ${cambio.estado === 'en_revision' && firmado ? '<button type="button" class="btn btn--accent" data-accion="activar">Confirmar firma y activar</button>' : ''}
+        <button type="button" class="btn btn--ghost" data-accion="pdf">🔄 Regenerar PDF</button>
+        <button type="button" class="btn btn--ghost" data-accion="cancelar">Cancelar cambio</button>
+      </div>
+      <input type="file" accept=".pdf" class="hidden" data-archivo>
+      ${historial}`;
+    const archivo = cont.querySelector('[data-archivo]');
+    cont.querySelectorAll('[data-accion]').forEach(b => b.addEventListener('click', async () => {
+      const accion = b.dataset.accion;
+      try {
+        if (accion === 'subir') { archivo.click(); return; }
+        b.disabled = true;
+        if (accion === 'enviado') await update(ref(db, `ciclos/${cicloId}/cambioPrograma`), { estado: 'enviado_firma' });
+        if (accion === 'pdf') await generarPdfCambio(cicloId, ciclo, pendiente);
+        if (accion === 'cancelar') {
+          if (!confirm('¿Cancelar el cambio de programa? Se descarta el contrato nuevo; el vigente queda como está.')) { b.disabled = false; return; }
+          await update(ref(db), { [`acuerdosPago/${cicloId}/cambioPendiente`]: null, [`ciclos/${cicloId}/cambioPrograma`]: null });
+        }
+        if (accion === 'activar' && !(await activar(cicloId))) { b.disabled = false; return; }
+        await refrescar();
+      } catch (err) { b.disabled = false; error('No se pudo completar el paso.', err); }
+    }));
+    archivo.addEventListener('change', async () => {
+      const file = archivo.files[0];
+      if (!file) return;
+      try {
+        const destino = storageRef(storage, `acuerdos-firmados/${cicloId}-cambio-${Date.now()}`);
+        await uploadBytes(destino, file);
+        const url = await getDownloadURL(destino);
+        await update(ref(db), { [`acuerdosPago/${cicloId}/cambioPendiente/pdfFirmadoUrl`]: url, [`ciclos/${cicloId}/cambioPrograma/estado`]: 'en_revision' });
+        await refrescar();
+      } catch (err) { error('No se pudo subir el acuerdo firmado.', err); }
+    });
+    return;
+  }
+
+  const motivo = ciclo.upgradeVitalicio && ciclo.upgradeVitalicio.estado === 'pendiente_firma' ? 'Hay un paso a OPEN Vitalicio pendiente de firma.'
+    : !['activo', 'egresado'].includes(ciclo.estadoAlumno) ? 'Disponible cuando la matrícula esté finalizada y la persona esté activa o egresada (si está congelada, reactívala primero).' : '';
+  cont.innerHTML = `
+    <p style="margin:0 0 6px;"><strong>🔁 Cambiar de programa (upgrade / downgrade)</strong></p>
+    ${notaTraspaso}
+    <p class="text-soft" style="margin:0 0 10px; font-size:13px;">${motivo || 'Se anula el contrato actual (queda como registro) y se genera uno nuevo que pasa por firma. Los hitos, la fase y todo lo que hizo en la app se mantienen.'}</p>
+    ${motivo ? '' : '<button type="button" class="btn btn--ghost" data-abrir>Cambiar de programa</button>'}
+    <div data-form></div>
+    ${historial}`;
+  cont.querySelector('[data-abrir]')?.addEventListener('click', (e) => {
+    e.currentTarget.classList.add('hidden');
+    pintarFormulario(cont.querySelector('[data-form]'), cicloId, ciclo, acuerdo, refrescar);
+  });
+}
+
+async function pintarFormulario(zona, cicloId, ciclo, acuerdo, refrescar) {
+  await cargarPreciosProgramas(true);
+  const usuarios = (await get(ref(db, 'usuarios'))).val() || {};
+  const coaches = Object.entries(usuarios).filter(([, u]) => (u.roles && typeof u.roles === 'object') ? u.roles.coach === true : u.rol === 'coach');
+  const moneda = acuerdo.moneda || 'CLP';
+  const actual = resumenAcuerdo(acuerdo);
+  const destinos = Object.keys(PROGRAMAS).filter(k => k !== ciclo.programa);
+
+  zona.innerHTML = `
+    <div class="field-grid mb-16" style="margin-top:10px;">
+      <div class="field"><label>Programa nuevo</label><select data-f="programa">${destinos.map(k => `<option value="${k}">${programaLabel(k)}</option>`).join('')}</select></div>
+      <div class="field" data-campo-coach><label>Copiloto asignado</label><select data-f="coach"><option value="">Selecciona…</option>${coaches.map(([id, u]) => `<option value="${escaparHtml(id)}"${id === ciclo.coachId ? ' selected' : ''}>${escaparHtml(u.nombre || u.email)}</option>`).join('')}</select></div>
+      <div class="field"><label>Fecha del cambio (desde aquí corre el plazo)</label><input type="date" data-f="fecha" value="${hoyISO()}"></div>
+      <div class="field"><label>Monto total (${escaparHtml(moneda)})</label><input data-f="monto"></div>
+      <div class="field"><label>Descuento</label><input data-f="descuento" placeholder="0"></div>
+      <div class="field"><label>Traspasado del contrato anterior (pagado: ${formatMonto(actual.pagado, moneda)})</label><input data-f="traspaso" placeholder="0"></div>
+      <div class="field"><label>Abono nuevo</label><input data-f="abono" placeholder="0"></div>
+      <div class="field"><label>Fecha del abono</label><input type="date" data-f="fechaAbono" value="${hoyISO()}"></div>
+    </div>
+    <p style="margin:0 0 6px; font-size:13px;">Cuotas del contrato nuevo</p>
+    <div data-cuotas></div>
+    <button type="button" class="btn btn--ghost" data-mas>+ Agregar cuota</button>
+    <p style="margin:10px 0; font-size:13px;" data-saldo></p>
+    <button type="button" class="btn btn--primary" data-generar>Generar contrato nuevo</button>`;
+
+  const f = (n) => zona.querySelector(`[data-f="${n}"]`);
+  const num = (n) => parsearMonto(f(n).value.trim());
+  const precio = () => {
+    const clp = PROGRAMAS[f('programa').value].precioClp;
+    const tc = tipoCambioConfigurado();
+    f('monto').value = moneda === 'CLP' ? formatMonto(clp, moneda) : (tc > 0 ? formatMonto(Math.round((clp / tc) * 100) / 100, moneda) : '');
+  };
+  const cuotas = () => Array.from(zona.querySelectorAll('[data-cuota]')).map(d => ({ fecha: d.querySelector('input[type=date]').value, monto: d.querySelector('input:not([type=date])').value.trim() })).filter(c => c.fecha || c.monto);
+  const saldo = () => {
+    const total = num('monto') - num('descuento');
+    const resto = Math.round((total - num('traspaso') - num('abono')) * 100) / 100;
+    const enCuotas = cuotas().reduce((s, c) => s + parsearMonto(c.monto), 0);
+    zona.querySelector('[data-saldo]').innerHTML = resto >= 0
+      ? `Saldo: <strong>${formatMonto(resto, moneda)}</strong> · en cuotas: ${formatMonto(enCuotas, moneda)}`
+      : `Sin saldo: queda un <strong>saldo a favor de ${formatMonto(-resto, moneda)}</strong> (la app no hace devoluciones).`;
+  };
+  const coach = () => zona.querySelector('[data-campo-coach]').classList.toggle('hidden', SIN_COPILOTO.includes(f('programa').value));
+
+  f('programa').addEventListener('change', () => { precio(); coach(); saldo(); });
+  zona.addEventListener('input', saldo);
+  zona.querySelector('[data-mas]').addEventListener('click', () => {
+    const d = document.createElement('div');
+    d.dataset.cuota = '1';
+    d.style.cssText = 'display:flex; gap:8px; margin-bottom:6px;';
+    d.innerHTML = '<input type="date"><input placeholder="Monto"><button type="button" class="btn btn--danger">Quitar</button>';
+    d.querySelector('button').addEventListener('click', () => { d.remove(); saldo(); });
+    zona.querySelector('[data-cuotas]').appendChild(d);
+  });
+  precio(); coach(); saldo();
+
+  zona.querySelector('[data-generar]').addEventListener('click', async (e) => {
+    const hasta = f('programa').value;
+    const coachId = SIN_COPILOTO.includes(hasta) ? null : f('coach').value;
+    if (!f('fecha').value) { alert('Falta la fecha del cambio.'); return; }
+    if (!SIN_COPILOTO.includes(hasta) && !coachId) { alert('Selecciona un copiloto.'); return; }
+    if (!(num('monto') > 0)) { alert('Falta el monto del programa nuevo.'); return; }
+    if (num('traspaso') > actual.pagado + 0.001) { alert(`No puedes traspasar más de lo pagado (${formatMonto(actual.pagado, moneda)} ${moneda}).`); return; }
+    const nuevasCuotas = {};
+    cuotas().forEach(c => { nuevasCuotas[push(ref(db)).key] = { fecha: c.fecha, monto: c.monto, estado: 'pendiente', fechaPago: null }; });
+    const resto = num('monto') - num('descuento') - num('traspaso') - num('abono');
+    const enCuotas = Object.values(nuevasCuotas).reduce((s, c) => s + parsearMonto(c.monto), 0);
+    if (resto > 0 && Math.abs(resto - enCuotas) > 0.5 && !confirm(`Las cuotas suman ${formatMonto(enCuotas, moneda)} y el saldo es ${formatMonto(resto, moneda)}. ¿Generar igual?`)) return;
+
+    const pendiente = {
+      montoTotal: f('monto').value.trim(), moneda, descuento: f('descuento').value.trim(),
+      abono: f('abono').value.trim(), fechaAbono: f('fechaAbono').value || null,
+      traspaso: f('traspaso').value.trim(), saldoFavor: resto < 0 ? formatMonto(-resto, moneda) : '',
+      cuotas: nuevasCuotas, pdfUrl: ''
+    };
+    const boton = e.currentTarget;
+    boton.disabled = true; boton.textContent = 'Generando contrato…';
+    try {
+      const cambio = { estado: 'generado', desde: ciclo.programa, hasta, coachId, fechaCambio: f('fecha').value, iniciadoEn: Date.now() };
+      await update(ref(db), { [`acuerdosPago/${cicloId}/cambioPendiente`]: limpiar(pendiente), [`ciclos/${cicloId}/cambioPrograma`]: cambio });
+      try { await generarPdfCambio(cicloId, { ...ciclo, cambioPrograma: cambio }, pendiente); }
+      catch (err) { error('El cambio quedó iniciado, pero no se generó el PDF. Usa «Regenerar PDF».', err); }
+      await refrescar();
+    } catch (err) {
+      boton.disabled = false; boton.textContent = 'Generar contrato nuevo';
+      error('No se pudo iniciar el cambio de programa.', err);
+    }
+  });
+}
+
+function datosCicloNuevo(cambio) {
+  return {
+    programa: cambio.hasta, coachId: cambio.coachId || null, fechaIngreso: cambio.fechaCambio,
+    fechaEgreso: calcularFechaEgreso(cambio.fechaCambio, cambio.hasta), condiciones: CONDICIONES_ACTUALES,
+    modalidadPago: null, vitalicio: false, upgradeVitalicio: null, renovacionContinuidad: false
+  };
+}
+
+async function generarPdfCambio(cicloId, ciclo, pendiente) {
+  const cambio = ciclo.cambioPrograma;
+  await generarPdfAcuerdo(ciclo.alumnoId, cicloId, { ciclo: datosCicloNuevo(cambio), acuerdo: pendiente, desde: cambio.desde });
+}
+
+async function activar(cicloId) {
+  const [cs, as] = await Promise.all([get(ref(db, `ciclos/${cicloId}`)), get(ref(db, `acuerdosPago/${cicloId}`))]);
+  const ciclo = cs.val(); const acuerdo = as.val();
+  const cambio = ciclo && ciclo.cambioPrograma;
+  const nuevo = acuerdo && acuerdo.cambioPendiente;
+  if (!cambio || !nuevo || !nuevo.pdfFirmadoUrl) { alert('Falta el acuerdo firmado.'); return false; }
+  const antes = resumenAcuerdo(acuerdo);
+  const traspasado = parsearMonto(nuevo.traspaso);
+  if (traspasado > antes.pagado + 0.001) { alert('Lo traspasado supera lo pagado en el contrato vigente. Cancela el cambio y vuelve a hacerlo.'); return false; }
+  if (!confirm(`¿Confirmar la firma y pasar de ${programaLabel(cambio.desde)} a ${programaLabel(cambio.hasta)}?\n\nEl contrato anterior queda anulado (con sus cuotas pendientes) y guardado como registro.`)) return false;
+
+  const clave = push(ref(db, `acuerdosPago/${cicloId}/anulados`)).key;
+  const datos = datosCicloNuevo(cambio);
+  const cambios = {
+    [`acuerdosPago/${cicloId}/anulados/${clave}`]: limpiar({
+      programa: cambio.desde, fechaIngreso: ciclo.fechaIngreso || null, fechaEgreso: ciclo.fechaEgreso || null, anuladoEn: Date.now(),
+      moneda: antes.moneda, total: antes.total, pagado: antes.pagado, traspasado, retenido: antes.pagado - traspasado,
+      montoTotal: acuerdo.montoTotal || '', montoMensual: acuerdo.montoMensual || null, descuento: acuerdo.descuento || '', abono: acuerdo.abono || '',
+      fechaAbono: acuerdo.fechaAbono || null, traspaso: acuerdo.traspaso || null, cuotas: acuerdo.cuotas || null,
+      pdfUrl: acuerdo.pdfUrl || null, pdfFirmadoUrl: acuerdo.pdfFirmadoUrl || null
+    }),
+    [`acuerdosPago/${cicloId}/cambioPendiente`]: null,
+    [`acuerdosPago/${cicloId}/acuerdoAnterior`]: null,
+    [`acuerdosPago/${cicloId}/montoMensual`]: null,
+    [`ciclos/${cicloId}/cambioPrograma`]: null,
+    [`ciclos/${cicloId}/historialProgramas/${clave}`]: { programa: cambio.desde, fechaIngreso: ciclo.fechaIngreso || null, hasta: cambio.fechaCambio },
+    [`ciclos/${cicloId}/estadoProceso`]: 'matricula_finalizada',
+    [`ciclos/${cicloId}/estadoProcesoDesde`]: Date.now(),
+    [`ciclos/${cicloId}/estadoAlumno`]: 'activo',
+    [`ciclos/${cicloId}/acuerdoCerrado`]: true,
+    [`ciclos/${cicloId}/bloqueoCoach`]: true
+  };
+  ['montoTotal', 'descuento', 'abono', 'fechaAbono', 'traspaso', 'saldoFavor', 'cuotas', 'pdfUrl', 'pdfFirmadoUrl'].forEach(k => {
+    cambios[`acuerdosPago/${cicloId}/${k}`] = nuevo[k] || null;
+  });
+  Object.entries(datos).forEach(([k, v]) => { cambios[`ciclos/${cicloId}/${k}`] = v; });
+  const ids = Array.isArray(ciclo.alumnoIds) && ciclo.alumnoIds.length ? ciclo.alumnoIds : [ciclo.alumnoId];
+  ids.forEach(id => { cambios[`alumnos/${id}/coachId`] = datos.coachId; });
+  await update(ref(db), cambios);
+  document.dispatchEvent(new CustomEvent('uneq:recargar-ficha'));
+  return true;
+}

@@ -40,7 +40,7 @@ export function calcularKpisAlumnos(alumnos, ciclos, acuerdos) {
 
     if (acuerdo) {
       const moneda = acuerdo.moneda || 'CLP';
-      const saldoBase = parsearMonto(acuerdo.montoTotal) - parsearMonto(acuerdo.descuento) - parsearMonto(acuerdo.abono);
+      const saldoBase = parsearMonto(acuerdo.montoTotal) - parsearMonto(acuerdo.descuento) - parsearMonto(acuerdo.abono) - parsearMonto(acuerdo.traspaso);
       const cuotas = acuerdo.cuotas ? Object.values(acuerdo.cuotas) : [];
       const suma = (estado) => cuotas.filter(c => c.estado === estado).reduce((s, c) => s + parsearMonto(c.monto), 0);
       const pendiente = Math.max(saldoBase - suma('pagada'), 0);
@@ -64,6 +64,11 @@ export function calcularVentas(alumnos, ciclos, acuerdos) {
     if (!ciclo || !acuerdo) return;
     const ids = Array.isArray(ciclo.alumnoIds) && ciclo.alumnoIds.length ? ciclo.alumnoIds : [ciclo.alumnoId];
     if (!ids.some(id => alumnos[id] && !alumnos[id].esDemo)) return;
+    // Contratos anulados (cambio de programa): solo cuenta como venta lo que no se traspasó al contrato nuevo.
+    Object.values(acuerdo.anulados || {}).forEach((an) => {
+      const b = porMoneda[an.moneda || 'CLP'] || (porMoneda[an.moneda || 'CLP'] = { acuerdos: 0, total: 0, pagado: 0, porCubrir: 0 });
+      b.total += an.retenido || 0; b.pagado += an.retenido || 0;
+    });
     const r = resumenAcuerdo(acuerdo);
     if (!r.monto && !r.cuotas.length) return;   // acuerdo aún sin definir
     const m = porMoneda[r.moneda] || (porMoneda[r.moneda] = { acuerdos: 0, total: 0, pagado: 0, porCubrir: 0 });
