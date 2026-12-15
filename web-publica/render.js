@@ -11,6 +11,7 @@ import { ponerTexto, quitarMarcas } from './formato.js';
 export const TIPOS_SECCION = {
   portada: 'Portada', video: 'Video', formulario: 'Formulario de registro', lista: 'Puntos', texto: 'Texto', agenda: 'Calendario',
   clases: 'Clases', precio: 'Precio', preguntas: 'Preguntas frecuentes', llamado: 'Llamado a la acción', pie: 'Pie de página',
+  barra: 'Barra superior', logos: 'Logos y prueba social', perfil: 'Quién lo dicta', testimonios: 'Testimonios',
   documento: 'Documento'   // solo las páginas legales
 };
 
@@ -29,6 +30,7 @@ export const TEMA_BASE = { estilo: 'plano', fondo: '#ffffff', texto: '#12203a', 
 export const ESTILOS = {
   laboratorio: { nombre: 'Laboratorio UNEQ (oscuro, con brillos)', tema: { estilo: 'laboratorio', fondo: '#050a1c', texto: '#e8eeff', acento: '#2f76ff', acento2: '#b52ad0', acentoTexto: '#ffffff', tarjeta: '#101b40', fuente: 'moderna', logo: true } },
   degradado: { nombre: 'Degradados de color UNEQ', tema: { estilo: 'degradado', fondo: '#f6f9ff', texto: '#0f2145', acento: '#184696', acento2: '#009fe3', acentoTexto: '#ffffff', tarjeta: '#ffffff', fuente: 'moderna', logo: true } },
+  webinar: { nombre: 'Webinar (azul, naranja y amarillo)', tema: { estilo: 'webinar', fondo: '#ffffff', texto: '#12203a', acento: '#f97316', acento2: '#0b1f4d', acentoTexto: '#ffffff', tarjeta: '#f2f5fb', fuente: 'moderna', logo: true } },
   claro: { nombre: 'Limpio y claro', tema: { ...TEMA_BASE } }
 };
 // Lo que puede pedir un formulario de registro. El correo va siempre: es con lo que se guarda el contacto.
@@ -168,7 +170,7 @@ export function estilos(tema) {
 .wp-documento h3 { margin-top:10px; }
 
 /* ---------- Degradados ---------- */
-.wp--degradado, .wp--laboratorio { position:relative; isolation:isolate; overflow:hidden; }
+.wp--degradado, .wp--laboratorio { position:relative; isolation:isolate; overflow:clip; }
 .wp--degradado { background:
   radial-gradient(620px 380px at 0% 0%, color-mix(in srgb, var(--acento2) 28%, transparent), transparent 70%),
   radial-gradient(560px 420px at 100% 22%, color-mix(in srgb, var(--acento) 24%, transparent), transparent 70%),
@@ -212,6 +214,77 @@ export function estilos(tema) {
 .wp--laboratorio .wp-precio { color:var(--luz); text-shadow:0 0 26px rgba(34,211,238,.6); }
 .wp--laboratorio .wp-video :is(iframe, .wp-hueco) { border:1px solid rgba(34,211,238,.4); box-shadow:0 0 40px color-mix(in srgb, var(--acento) 45%, transparent); }
 @keyframes wp-barrido { to { background-position:-200% 0; } }
+
+/* ---------- Barra superior, portada con formulario, logos, perfil y testimonios ---------- */
+.wp-barra { position:sticky; top:0; z-index:5; padding:10px 16px; background:var(--tarjeta); box-shadow:0 4px 14px rgba(0,0,0,.14); }
+.wp-barra .wp-caja { max-width:1140px; flex-direction:row; flex-wrap:wrap; justify-content:space-between; gap:8px 18px; }
+.wp-barra .wp-logo { width:auto; height:36px; max-width:150px; }
+.wp-barra p { font-size:13px; font-weight:700; }
+.wp-aviso-vivo { padding:6px 14px; border-radius:999px; background:#d92d20; color:#fff; font-size:12px; font-weight:800; text-transform:uppercase; }
+.wp-reloj { display:flex; gap:6px; font-variant-numeric:tabular-nums; }
+.wp-reloj span { display:flex; flex-direction:column; align-items:center; min-width:42px; padding:4px 6px; border-radius:8px; background:var(--texto); color:var(--fondo); font-weight:800; font-size:17px; line-height:1.15; }
+.wp-reloj small { font-size:8.5px; font-weight:600; text-transform:uppercase; opacity:.75; }
+.wp .wp-portada > .wp-caja.wp-hero { display:grid; grid-template-columns:minmax(0, 1fr); gap:24px; max-width:1140px; }
+.wp-hero .wp-img { justify-self:center; max-height:460px; object-fit:contain; }
+.wp-heroform { display:flex; flex-direction:column; gap:12px; width:100%; max-width:440px; justify-self:center; padding:24px 20px; border-radius:18px; background:var(--tarjeta); color:var(--texto); box-shadow:0 16px 40px rgba(0,0,0,.28); }
+.wp .wp-heroform h2 { font-size:22px; color:inherit; }
+.wp .wp-heroform h2::after { display:none; }
+.wp .wp-heroform form, .wp .wp-sec .wp-heroform form { background:none; color:inherit; border:0; box-shadow:none; padding:0; max-width:none; }
+.wp-heroform .wp-boton { width:100%; min-height:54px; padding:15px 12px; font-size:16px; }
+@container (min-width: 940px) {
+  .wp .wp-portada > .wp-caja.wp-hero { grid-template-columns:minmax(0, 1.2fr) minmax(0, 1fr); align-items:center; }
+  .wp .wp-portada > .wp-caja.wp-hero--foto { grid-template-columns:minmax(0, 1.15fr) minmax(0, .85fr) minmax(0, 1fr); }
+  .wp-hero > .wp-columna { align-items:flex-start; text-align:left; }
+  .wp .wp-hero h1 { font-size:38px; }
+}
+.wp .wp-linea form { max-width:900px; flex-direction:row; flex-wrap:wrap; justify-content:center; background:none; color:inherit; box-shadow:none; border:0; padding:0; }
+.wp .wp-linea form input { flex:1 1 200px; width:auto; }
+.wp .wp-linea form .wp-tel { flex:1 1 280px; }
+.wp .wp-linea form .wp-nota, .wp .wp-linea form .wp-error { flex:1 0 100%; }
+.wp-logos { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:18px 34px; width:100%; }
+.wp-logos img { height:36px; max-width:130px; object-fit:contain; }
+.wp-logos .wp-hueco { aspect-ratio:auto; min-width:110px; padding:8px 12px; font-size:12px; }
+.wp-estrellas { color:#f5a623; letter-spacing:2px; font-size:18px; line-height:1; }
+.wp-checks { list-style:none; margin:4px 0 0; padding:0; display:flex; flex-direction:column; gap:6px; font-size:15px; }
+.wp-checks li { position:relative; padding-left:24px; }
+.wp-checks li::before { content:'✓'; position:absolute; left:0; color:var(--acento); font-weight:800; }
+.wp-avatar { width:96px; height:96px; border-radius:50%; object-fit:cover; align-self:center; }
+.wp-hueco.wp-avatar { aspect-ratio:auto; padding:6px; font-size:11px; text-align:center; }
+.wp-perfil .wp-img, .wp-perfil .wp-hueco--imagen { width:100%; max-width:300px; aspect-ratio:1; border-radius:50%; object-fit:cover; }
+.wp-insignias { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+.wp-insignias span { padding:6px 14px; border-radius:999px; background:var(--tarjeta); color:var(--texto); border:1px solid var(--acento); font-size:13px; font-weight:700; }
+.wp-lado .wp-insignias { justify-content:flex-start; }
+.wp-carrusel { display:flex; gap:14px; width:100%; overflow-x:auto; scroll-snap-type:x mandatory; padding-bottom:10px; }
+.wp-carrusel > .wp-tarjeta { flex:0 0 min(320px, 86%); scroll-snap-align:center; }
+.wp-carrusel > .wp-tarjeta:first-child { margin-left:auto; }
+.wp-carrusel > .wp-tarjeta:last-child { margin-right:auto; }
+.wp-quien { display:flex; align-items:center; gap:10px; }
+.wp-quien .wp-avatar { width:56px; height:56px; }
+@container (max-width: 600px) {
+  .wp-barra { padding:7px 8px; }
+  .wp-barra .wp-caja { gap:5px 6px; }
+  .wp-barra .wp-logo { height:26px; max-width:80px; }
+  .wp-aviso-vivo { order:1; padding:4px 8px; font-size:9.5px; }
+  .wp-reloj { order:2; gap:4px; }
+  .wp-reloj span { min-width:30px; padding:2px 3px; font-size:13px; }
+  .wp-reloj small { font-size:7px; }
+  .wp .wp-barra p { order:3; flex:1 0 100%; font-size:11px; }
+  .wp-hero .wp-img { max-height:300px; }
+  .wp-perfil .wp-img, .wp-perfil .wp-hueco--imagen { max-width:200px; }
+  .wp-avatar { width:64px; height:64px; }
+}
+
+/* ---------- Webinar ---------- */
+.wp--webinar .wp-portada, .wp--webinar .wp-barra, .wp--webinar .wp-pie { background:var(--acento2); color:#fff; }
+.wp--webinar .wp-pie { opacity:1; }
+.wp--webinar .wp-barra { border-bottom:1px solid rgba(255,255,255,.14); }
+.wp--webinar .wp-reloj span { background:rgba(255,255,255,.14); color:#fff; }
+.wp--webinar .wp-sec--acento { background:linear-gradient(120deg, var(--acento2), color-mix(in srgb, var(--acento) 70%, var(--acento2))); color:#fff; }
+.wp--webinar .wp-sec--acento .wp-boton { background:var(--acento); color:var(--acento-texto); }
+.wp--webinar .wp-boton { border-radius:12px; }
+.wp--webinar .wp-legales { margin:0; padding-top:4px; background:var(--acento2); color:#fff; }
+.wp--webinar .wp-tarjeta { box-shadow:0 10px 28px rgba(11,31,77,.1); }
+.wp--laboratorio .wp-barra { background:rgba(5,10,28,.92); border-bottom:1px solid var(--borde); }
 @media (prefers-reduced-motion: reduce) { .wp--laboratorio .wp-portada > .wp-caja::before { animation:none; } }
 `;
 }
@@ -229,7 +302,7 @@ function crear(etiqueta, clase, texto) {
 export function pintarPagina(destino, pagina, opciones = {}) {
   const { editar = false } = opciones;
   const estilo = ((pagina && pagina.tema) || {}).estilo;
-  const raiz = crear('div', estilo === 'laboratorio' || estilo === 'degradado' ? `wp wp--${estilo}` : 'wp');
+  const raiz = crear('div', ['laboratorio', 'degradado', 'webinar'].includes(estilo) ? `wp wp--${estilo}` : 'wp');
 
   // Un texto de la página. Sin texto no se dibuja.
   const t = (padre, etiqueta, clase, valor, ruta) => {
@@ -288,22 +361,94 @@ export function pintarPagina(destino, pagina, opciones = {}) {
   };
 
   const hayFormulario = tieneFormulario(pagina);
+  // Foto de un elemento (avatar, testimonio): en el editor se ve el hueco si la sección la pide
+  const fotoItem = (padre, s, x) => {
+    const src = imagenSegura(x.imagen);
+    if (src) {
+      const img = crear('img', 'wp-avatar');
+      img.src = src;
+      img.alt = txt(x.nombre) || quitarMarcas(txt(x.titulo));
+      img.loading = 'lazy';
+      padre.appendChild(img);
+    } else if (editar && s.pideImagen) padre.appendChild(crear('div', 'wp-hueco wp-avatar', '🖼️ Foto'));
+  };
+  const puntos = (padre, valor, ruta) => {
+    const filas = txt(valor).split('\n').filter((l) => l.trim());
+    if (!filas.length) return;
+    // En el editor es un solo texto, para poder cambiarlo de una vez
+    if (editar) return t(padre, 'p', '', valor, ruta);
+    const ul = crear('ul', 'wp-checks');
+    filas.forEach((l) => ul.appendChild(conFormato(crear('li'), l)));
+    padre.appendChild(ul);
+  };
+  const estrellas = (padre, n) => {
+    const cuantas = Math.min(5, Math.round(Number(n) || 0));
+    if (cuantas > 0) {
+      const e = crear('div', 'wp-estrellas', '★'.repeat(cuantas));
+      e.setAttribute('aria-label', `${cuantas} de 5 estrellas`);
+      padre.appendChild(e);
+    }
+  };
+  // Cuenta regresiva a la fecha real del evento; al llegar la hora desaparece (nunca se reinicia)
+  const reloj = (padre, termina) => {
+    const fin = Date.parse(txt(termina));
+    if (!(fin > Date.now())) {
+      if (editar) padre.appendChild(crear('div', 'wp-hueco', '⏱ Cuenta regresiva: pon la fecha en ⚙'));
+      return;
+    }
+    const caja = crear('div', 'wp-reloj');
+    caja.setAttribute('role', 'timer');
+    const partes = ['días', 'horas', 'min', 'seg'].map((nombre) => {
+      const bloque = crear('span');
+      const numero = crear('b');
+      bloque.append(numero, crear('small', '', nombre));
+      caja.appendChild(bloque);
+      return numero;
+    });
+    const pintar = () => {
+      let queda = Math.max(0, Math.floor((fin - Date.now()) / 1000));
+      if (!queda) return false;
+      [86400, 3600, 60, 1].forEach((tramo, i) => {
+        partes[i].textContent = String(Math.floor(queda / tramo)).padStart(2, '0');
+        queda %= tramo;
+      });
+      return true;
+    };
+    pintar();
+    padre.appendChild(caja);
+    const cada = setInterval(() => {
+      if (!caja.isConnected) return clearInterval(cada);
+      if (!pintar()) { clearInterval(cada); caja.remove(); }
+    }, 1000);
+  };
 
   lista(pagina && pagina.secciones).forEach((s, i) => {
     if (!s || !TIPOS_SECCION[s.tipo]) return;
     const ruta = `secciones.${i}`;
     const sec = crear('section', `wp-sec wp-sec--${s.fondo === 'suave' || s.fondo === 'acento' ? s.fondo : 'normal'}`);
     sec.dataset.seccion = String(i);
-    if (s.tipo === 'formulario') sec.id = 'formulario';
+    if (s.tipo === 'formulario' && !raiz.querySelector('#formulario')) sec.id = 'formulario';
+    if (s.tipo === 'formulario' && s.estilo === 'linea') sec.classList.add('wp-linea');
+    if (s.tipo === 'barra') sec.className = 'wp-barra';
+    if (s.tipo === 'perfil') sec.classList.add('wp-perfil');
     if (s.tipo === 'pie') sec.className = 'wp-pie';
     const caja = crear('div', 'wp-caja');
     sec.appendChild(caja);
 
-    if (s.tipo === 'portada') {
+    if (s.tipo === 'barra') {
+      const tema = (pagina && pagina.tema) || {};
+      const logo = crear('img', 'wp-logo');
+      logo.src = imagenSegura(tema.logoUrl) || LOGO;
+      logo.alt = tema.logoUrl ? '' : 'UNEQ';
+      caja.appendChild(logo);
+      t(caja, 'p', '', s.fecha, `${ruta}.fecha`);
+      t(caja, 'span', 'wp-aviso-vivo', s.aviso, `${ruta}.aviso`);
+      reloj(caja, s.termina);
+    } else if (s.tipo === 'portada') {
       sec.classList.add('wp-portada');
       const tema = (pagina && pagina.tema) || {};
       const propio = imagenSegura(tema.logoUrl);
-      if (propio || tema.logo) {
+      if ((propio || tema.logo) && !lista(pagina.secciones).some((x) => x && x.tipo === 'barra')) {
         const logo = crear('img', 'wp-logo');
         if (propio) logo.classList.add('wp-logo--propio');
         logo.src = propio || LOGO;
@@ -343,14 +488,16 @@ export function pintarPagina(destino, pagina, opciones = {}) {
 
     const items = lista(s.items);
     const item = (j) => `${ruta}.items.${j}`;
-    if (!['portada', 'pie', 'formulario', 'documento'].includes(s.tipo)) imagen(caja, s);
+    if (!['portada', 'pie', 'formulario', 'documento', 'barra', 'logos', 'testimonios'].includes(s.tipo) && !s.avatares) imagen(caja, s);
     if (s.tipo === 'lista' && s.estilo !== 'puntos' && s.estilo !== 'pasos') {
       const g = crear('div', 'wp-grilla');
       items.forEach((x, j) => {
         const c = crear('div', 'wp-tarjeta');
+        fotoItem(c, s, x);
         t(c, 'span', 'wp-icono', x.icono, `${item(j)}.icono`);
         t(c, 'h3', '', x.titulo, `${item(j)}.titulo`);
         t(c, 'p', '', x.texto, `${item(j)}.texto`);
+        puntos(c, x.puntos, `${item(j)}.puntos`);
         g.appendChild(c);
       });
       caja.appendChild(g);
@@ -376,6 +523,41 @@ export function pintarPagina(destino, pagina, opciones = {}) {
         t(c, 'p', '', x.texto, `${item(j)}.texto`);
         caja.appendChild(c);
       });
+    } else if (s.tipo === 'logos') {
+      const g = crear('div', 'wp-logos');
+      items.forEach((x) => {
+        const src = imagenSegura(x.imagen);
+        if (src) {
+          const img = crear('img');
+          img.src = src;
+          img.alt = quitarMarcas(txt(x.titulo));
+          img.loading = 'lazy';
+          g.appendChild(img);
+        } else if (editar) g.appendChild(crear('div', 'wp-hueco', `🖼️ ${quitarMarcas(txt(x.titulo)) || 'Logo'}`));
+      });
+      if (g.children.length) caja.appendChild(g);
+    } else if (s.tipo === 'perfil') {
+      const filas = txt(s.insignias).split('\n').filter((l) => l.trim());
+      if (editar) t(caja, 'p', 'wp-sobre', s.insignias, `${ruta}.insignias`);
+      else if (filas.length) {
+        const g = crear('div', 'wp-insignias');
+        filas.forEach((l) => g.appendChild(conFormato(crear('span'), l)));
+        caja.insertBefore(g, caja.querySelector(':scope > .wp-bajada'));
+      }
+    } else if (s.tipo === 'testimonios') {
+      const g = crear('div', 'wp-carrusel');
+      items.forEach((x, j) => {
+        const c = crear('div', 'wp-tarjeta');
+        const quien = crear('div', 'wp-quien');
+        fotoItem(quien, s, x);
+        t(quien, 'p', 'wp-cuando', x.nombre, `${item(j)}.nombre`);
+        c.appendChild(quien);
+        estrellas(c, x.estrellas);
+        t(c, 'h3', '', x.titulo, `${item(j)}.titulo`);
+        t(c, 'p', '', x.texto, `${item(j)}.texto`);
+        g.appendChild(c);
+      });
+      if (items.length) caja.appendChild(g);
     } else if (s.tipo === 'preguntas') {
       items.forEach((x, j) => {
         const d = crear('details');
@@ -389,13 +571,34 @@ export function pintarPagina(destino, pagina, opciones = {}) {
     if (s.tipo === 'formulario') caja.appendChild(formulario(s, ruta, t, opciones));
     if (s.tipo === 'precio' || s.tipo === 'llamado' || s.tipo === 'video') boton(caja, s, ruta, hayFormulario ? '#formulario' : '');
     // Imagen al lado del texto: la imagen en una columna y todo lo demás en la otra
-    const foto = s.tipo !== 'portada' && (s.imagenModo === 'izquierda' || s.imagenModo === 'derecha') && caja.querySelector(':scope > .wp-img, :scope > .wp-hueco--imagen');
+    const lado = s.tipo === 'perfil' && s.imagenModo !== 'derecha' ? 'izquierda' : s.imagenModo;
+    const foto = s.tipo !== 'portada' && (lado === 'izquierda' || lado === 'derecha') && caja.querySelector(':scope > .wp-img, :scope > .wp-hueco--imagen');
     if (foto) {
       const columna = crear('div', 'wp-columna');
       columna.append(...[...caja.children].filter((e) => e !== foto));
-      caja.classList.add('wp-lado', `wp-lado--${s.imagenModo}`);
+      caja.classList.add('wp-lado', `wp-lado--${lado}`);
       caja.append(foto, columna);
     }
+    // Formulario «dentro de la portada»: pasa a ser una columna de la portada, al lado del titular
+    const hero = s.tipo === 'formulario' && s.lugar === 'portada' && raiz.querySelector('.wp-portada > .wp-caja');
+    if (hero) {
+      if (!hero.classList.contains('wp-hero')) {
+        const textos = crear('div', 'wp-columna');
+        const fotoPortada = hero.querySelector(':scope > .wp-img, :scope > .wp-hueco--imagen');
+        textos.append(...[...hero.children].filter((e) => e !== fotoPortada));
+        hero.classList.add('wp-hero');
+        hero.append(textos);
+        if (fotoPortada) { hero.append(fotoPortada); hero.classList.add('wp-hero--foto'); }
+      }
+      const columna = crear('div', 'wp-heroform');
+      columna.dataset.seccion = String(i);
+      if (sec.id) columna.id = sec.id;
+      columna.append(...caja.children);
+      hero.appendChild(columna);
+      return;
+    }
+    // Sin nada que mostrar (p. ej. testimonios sin llenar), la sección no se publica
+    if (!editar && ['logos', 'testimonios'].includes(s.tipo) && !caja.querySelector('.wp-logos, .wp-carrusel, .wp-bajada')) return;
     raiz.appendChild(sec);
   });
 
