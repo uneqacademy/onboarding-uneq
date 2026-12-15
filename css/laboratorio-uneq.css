@@ -74,3 +74,39 @@
 .luneq-tarea__accion { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .luneq-tarea select { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--lab-borde); background: var(--lab-panel); color: var(--lab-texto); font: inherit; }
 .luneq-tarea select option { color: #0F2145; background: #fff; }
+
+/* Ángulos y copys paso a paso */
+.lab-etapa__otros { font-size: 12px; margin: 10px 0 0; }
+.lab-etapa__activos .btn { width: 100%; }
+.act__cab, .act__fila, .act__botones, .act__lote-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.act__cab { justify-content: space-between; }
+.act__cab h4 { margin: 0; }
+.act__tipos { display: flex; gap: 8px; margin: 12px 0 4px; }
+.act__tipo { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid rgba(127, 127, 127, 0.35); background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.act__tipo.is-active { border-color: #2f76ff; background: rgba(47, 118, 255, 0.18); }
+.act__paso { border: 1px solid rgba(127, 127, 127, 0.3); border-radius: 12px; margin-top: 8px; }
+.act__paso summary { display: flex; align-items: center; gap: 10px; padding: 12px; cursor: pointer; }
+.act__paso summary .text-soft { margin-left: auto; font-size: 12px; }
+.act__num { display: inline-flex; flex: none; width: 24px; height: 24px; border-radius: 50%; align-items: center; justify-content: center; background: linear-gradient(135deg, #2f76ff, #b52ad0); color: #fff; font-size: 12px; font-weight: 800; }
+.act__cuerpo { padding: 0 12px 12px; }
+.act__cantidad input { width: 70px; margin-left: 6px; }
+.act__angulo { flex: 1 1 220px; }
+.act__angulo select { max-width: 100%; }
+.act__item { margin-top: 10px; padding: 10px; border-radius: 10px; border: 1px solid rgba(127, 127, 127, 0.25); }
+.act__item--ok { border-color: #2e9e6b; }
+.act__item input[type="text"], .act__item textarea { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+.act__lote { margin-top: 14px; }
+.act__lote-cab .btn { margin-left: auto; }
+
+/* El Laboratorio es oscuro: el panel de ángulos y copys sigue esa estética. */
+#view-laboratorio-ia .act { background: var(--lab-panel-2); border: 1px solid var(--lab-borde); border-radius: 16px; color: #e8eeff; margin-top: 16px; padding: 16px; }
+#view-laboratorio-ia .act h4, #view-laboratorio-ia .act strong { color: #fff; }
+#view-laboratorio-ia .act .text-soft { color: var(--lab-suave); }
+#view-laboratorio-ia .act .lab-error { color: #ff9b8f; }
+#view-laboratorio-ia .act :is(input[type="text"], input[type="number"], textarea, select) { background: rgba(5, 10, 28, 0.75); color: #e8eeff; border: 1px solid var(--lab-borde); border-radius: 10px; padding: 8px 10px; font: inherit; color-scheme: dark; }
+#view-laboratorio-ia .act textarea { resize: vertical; line-height: 1.5; }
+#view-laboratorio-ia .act .btn--ghost { background: rgba(47, 118, 255, 0.08); color: #cfe0ff; border: 1px solid rgba(140, 175, 255, 0.4); }
+#view-laboratorio-ia .act__tipo.is-active { border-color: #3fd9ff; color: #fff; }
+#view-laboratorio-ia .lab-etapa__otros { color: var(--lab-suave); }
+/* El grupo completo queda al pie de la tarjeta. */
+#view-laboratorio-ia .lab-etapa__otros + .lab-etapa__acciones { margin-top: 6px; }

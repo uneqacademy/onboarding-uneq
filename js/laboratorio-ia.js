@@ -13,6 +13,7 @@
    corresponde. Todo texto que viene de la base o de la IA se escapa.
    ============================================================ */
 
+import { montarActivos } from './activos-uneq.js';
 import { db, auth, app } from './firebase-config.js';
 import { escaparHtml } from './util-html.js';
 import { ref, get, update } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
@@ -554,6 +555,26 @@ function abrirRespuestasUneq(etapaId) {
   });
 }
 
+// Laboratorio UNEQ: primero los ángulos y copys paso a paso; debajo quedan Reels, historias, WhatsApp y DMs.
+const btnActivos = (id) => `<div class="lab-etapa__acciones lab-etapa__activos"><button type="button" class="btn btn--primary" data-activos="${id}">Ángulos y copys</button></div><p class="text-soft lab-etapa__otros">Reels, historias, WhatsApp y DMs:</p>`;
+
+function abrirActivos(id) {
+  if (!alternarPanel(`activos:${id}`)) return;
+  const caja = document.getElementById('lab-pagado');
+  const activa = id === 'encuentro' || id === 'venta' ? activaElegida(id) : null;
+  montarActivos(caja, {
+    funnel: id,
+    nombreEtapa: `${datos.etapas[id].nombre}${activa ? ` · ${activa.estrategiaNombre}` : ''}`,
+    estrategiaId: activa ? activa.id : '',
+    emojis: nivelEmojisActual,
+    puedeEliminar: datos.puedeEditarFicha === true,
+    llamar: (d) => estrategiaServidor(conFase(d)),
+    mensajeError,
+    alCerrar: cerrarPaneles
+  });
+  caja.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 // Botones de cada tarjeta de etapa cuando está abierta. Siempre en el mismo orden: primero los secundarios
 // (editar estrategia, flujo de mensajes) y al final el principal, así queda a la misma altura en todas las tarjetas.
 function botonesEtapa(id, e) {
@@ -563,7 +584,7 @@ function botonesEtapa(id, e) {
   if (modoUneq && (id === 'encuentro' || id === 'venta')) {   // Laboratorio UNEQ: se crea para una estrategia activa
     const u = activaElegida(id);
     if (!u) return `<div class="lab-etapa__acciones"><p class="lab-etapa__estado">${activasUneq().length ? 'Tus estrategias activas son solo para Encuentro. Para Venta diseña una que también se use en Venta.' : 'Primero diseña una estrategia con el Asistente Estratégico.'}</p><button type="button" class="btn btn--primary" data-ir-asistente>Ir al Dashboard</button></div>`;
-    return `${resumenActiva(u, id)}<div class="lab-etapa__acciones"><button type="button" class="btn btn--ghost" data-respuestas-uneq="${id}">Ver / editar respuestas</button>${btnFlujo}<button type="button" class="btn btn--ghost" data-formatos-libres="${id}">Elegir formatos y cantidad</button><button type="button" class="btn btn--primary" data-generar="${id}">Generar contenidos</button></div>`;
+    return `${resumenActiva(u, id)}${btnActivos(id)}<div class="lab-etapa__acciones"><button type="button" class="btn btn--ghost" data-respuestas-uneq="${id}">Ver / editar respuestas</button>${btnFlujo}<button type="button" class="btn btn--ghost" data-formatos-libres="${id}">Elegir formatos y cantidad</button><button type="button" class="btn btn--primary" data-generar="${id}">Generar contenidos</button></div>`;
   }
   if (datos.programa === 'open' && id === 'encuentro') {   // Encuentro en OPEN: la comunidad gratuita de WhatsApp
     const o = datos.estrategiaOpen;
@@ -587,7 +608,7 @@ function botonesEtapa(id, e) {
       : '<button type="button" class="btn btn--primary" data-organico-venta>Elegir y generar contenidos</button>'}</div>`;
   }
   const btnLibre = modoUneq ? `<button type="button" class="btn btn--ghost" data-formatos-libres="${id}">Elegir formatos y cantidad</button>` : '';
-  return `<div class="lab-etapa__acciones">${btnLibre}<button type="button" class="btn btn--primary" data-generar="${id}">Generar contenidos</button></div>`;
+  return `${modoUneq ? btnActivos(id) : ''}<div class="lab-etapa__acciones">${btnLibre}<button type="button" class="btn btn--primary" data-generar="${id}">Generar contenidos</button></div>`;
 }
 
 /* --- Paneles que se despliegan bajo las tarjetas (estrategia, ángulos, opciones, flujo) ---
@@ -1407,6 +1428,7 @@ function conectarAlumno(el) {
     abrirEditorFicha(b.dataset.abrirFicha, false);
   }));
   el.querySelectorAll('[data-generar]').forEach(b => b.addEventListener('click', () => generarEtapa(b.dataset.generar, b)));
+  el.querySelectorAll('[data-activos]').forEach(b => b.addEventListener('click', () => abrirActivos(b.dataset.activos)));
   el.querySelectorAll('[data-formatos-libres]').forEach(b => b.addEventListener('click', () => abrirFormatosLibres(b.dataset.formatosLibres)));
   el.querySelectorAll('[data-estrategia]').forEach(b => b.addEventListener('click', () => abrirEstrategia()));
   el.querySelectorAll('[data-respuestas-uneq]').forEach(b => b.addEventListener('click', () => abrirRespuestasUneq(b.dataset.respuestasUneq)));
