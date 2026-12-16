@@ -509,7 +509,7 @@ export async function cargarMentoriasDirector() {
 function pintarMentoriasDirector() {
   const tbody = document.getElementById('tabla-mentorias-director-body');
   const mentor = document.getElementById('mentorias-dir-filtro').value;
-  const filas = mentoriasDirectorCache.filter(x => !mentor || x.mentorId === mentor);
+  const filas = mentoriasDirectorCache.filter(x => !mentor || x.mentorId === mentor || x.m.coanfitrionId === mentor);
   tbody.innerHTML = filas.length ? '' : '<tr><td colspan="6" class="text-soft">No hay mentorías.</td></tr>';
   filas.forEach(({ mentorId, mentorNombre, id, m, entradas }) => {
     const puntajes = entradas.map(e => e.puntaje).filter(p => typeof p === 'number');
@@ -521,7 +521,7 @@ function pintarMentoriasDirector() {
     tr.innerHTML = `
       <td>${formatFechaCorta(m.fecha)}${badgeExclusivaMentoria(m)}</td>
       <td>${m.inicioTimestamp ? formatearHorarioParaTabla(m.inicioTimestamp) : escaparHtml(m.hora || '—')}</td>
-      <td>${escaparHtml(mentorNombre)}</td>
+      <td>${escaparHtml(m.coanfitrionNombre ? `${mentorNombre} y ${m.coanfitrionNombre}` : mentorNombre)}</td>
       <td>${estado}</td>
       <td>${promedio}${entradas.length ? '<br><button type="button" class="btn btn--ghost btn-coment" style="font-size:11px; padding:3px 8px; margin-top:4px;">Ver comentarios</button>' : ''}</td>
       <td>
@@ -629,7 +629,10 @@ async function cargarAccesosRapidosDashboardMentor() {
   const subProxima = document.getElementById('dashboard-proxima-sesion-sub');
   if (textoProxima && subProxima) {
     const ahora = Date.now();
-    const mentorias = mentoriasSnap.exists() ? Object.values(mentoriasSnap.val()) : [];
+    const mentorias = [
+      ...(mentoriasSnap.exists() ? Object.values(mentoriasSnap.val()) : []),
+      ...(await mentoriasComoCoanfitrion(uid)).map(c => c.m)
+    ];
     const proximas = mentorias
       .map(m => ({ ...m, instante: m.inicioTimestamp || new Date(`${m.fecha}T${(m.hora || '00:00')}`).getTime() }))
       .filter(m => m.instante && m.instante >= ahora)
@@ -1175,11 +1178,30 @@ async function cargarMentoriasView() {
   const mentorias = mentoriasSnap.exists() ? mentoriasSnap.val() : {};
   const npsTodas = npsSnap.exists() ? npsSnap.val() : {};
 
+  // Las propias más las que dicta junto a otra persona (están guardadas bajo quien las creó).
+  const propias = Object.entries(mentorias).map(([mentoriaId, m]) => ({
+    ownerUid: uid, ownerNombre: '', mentoriaId, m,
+    entradas: Object.values(npsTodas[mentoriaId] || {}),
+    asistentes: Object.keys(asistencias[mentoriaId] || {}).length
+  }));
+  const compartidas = await Promise.all((await mentoriasComoCoanfitrion(uid)).map(async (c) => {
+    const [n, a] = await Promise.all([
+      get(ref(db, `npsMentorias/${c.ownerUid}/${c.mentoriaId}`)).catch(() => null),
+      get(ref(db, `asistenciaVivo/mentorias/${c.ownerUid}/${c.mentoriaId}`)).catch(() => null)
+    ]);
+    return {
+      ...c,
+      entradas: n && n.exists() ? Object.values(n.val()) : [],
+      asistentes: a && a.exists() ? Object.keys(a.val()).length : 0
+    };
+  }));
+
   tbody.innerHTML = '';
-  Object.entries(mentorias)
-    .sort((a, b) => (b[1].fecha || '').localeCompare(a[1].fecha || ''))
-    .forEach(([mentoriaId, m]) => {
-      const entradas = npsTodas[mentoriaId] ? Object.values(npsTodas[mentoriaId]) : [];
+  [...propias, ...compartidas]
+    .sort((a, b) => (b.m.fecha || '').localeCompare(a.m.fecha || ''))
+    .forEach(({ ownerUid, ownerNombre, mentoriaId, m, entradas, asistentes }) => {
+      const esPropia = ownerUid === uid;
+      const con = esPropia ? m.coanfitrionNombre : ownerNombre;
       const puntajes = entradas.map(e => e.puntaje).filter(p => typeof p === 'number');
       const promedioTexto = puntajes.length
         ? `${(puntajes.reduce((a, b) => a + b, 0) / puntajes.length).toFixed(1)} ★ (${puntajes.length})`
@@ -1188,17 +1210,17 @@ async function cargarMentoriasView() {
       const tr = document.createElement('tr');
       const estadoMentoria = m.estado === 'dictada' ? 'dictada' : (m.estado === 'no_dictada' ? 'no_dictada' : '');
       tr.innerHTML = `
-        <td>${formatFechaCorta(m.fecha)}${badgeExclusivaMentoria(m)}</td>
+        <td>${formatFechaCorta(m.fecha)}${badgeExclusivaMentoria(m)}${con ? `<br><span class="text-soft" style="font-size:11px;">Con ${escaparHtml(con)}</span>` : ''}</td>
         <td>${m.inicioTimestamp ? formatearHorarioParaTabla(m.inicioTimestamp) : (m.hora || '—')}</td>
         <td>${m.link ? `<a href="${m.link}" target="_blank" rel="noopener">Ir al link</a>` : '—'}</td>
         <td>${promedioTexto}${entradas.length ? '<br><button class="btn btn--ghost btn-ver-comentarios-nps" style="font-size:11px; padding:4px 8px; margin-top:4px;">Ver comentarios</button>' : ''}</td>
         <td>
           ${m.sesion ? '<span class="badge badge--activo" style="font-size:10px;">✓ Publicada</span><br>' : ''}
           ${m.resumenUrl ? `<a href="${(m.sesion && m.sesion.resumenPdfUrl) || m.resumenUrl}" target="_blank" rel="noopener">Ver Resumen ↗</a><br>` : ''}
-          ${estadoMentoria === 'no_dictada' ? '—' : `<button class="btn btn--ghost btn-subir-sesion" style="font-size:11px; padding:4px 8px; margin-top:4px;">${m.sesion ? 'Editar sesión' : 'Subir sesión'}</button>`}
+          ${estadoMentoria === 'no_dictada' ? '—' : !esPropia ? `<span class="text-soft" style="font-size:11px;">La sube ${escaparHtml(ownerNombre)}</span>` : `<button class="btn btn--ghost btn-subir-sesion" style="font-size:11px; padding:4px 8px; margin-top:4px;">${m.sesion ? 'Editar sesión' : 'Subir sesión'}</button>`}
         </td>
         <td><button class="btn btn--ghost btn-ver-preguntas-vivo" style="font-size:11px; padding:4px 8px;">Ver Preguntas</button></td>
-        <td>${botonAsistenciaHtml(Object.keys(asistencias[mentoriaId] || {}).length)}</td>
+        <td>${botonAsistenciaHtml(asistentes)}</td>
         <td><button class="btn btn--ghost btn-copiar-link-nps-mentoria" style="font-size:11px; padding:4px 8px;">Copiar Link NPS</button></td>
         <td>
           ${estadoMentoria === 'dictada'
@@ -1214,7 +1236,7 @@ async function cargarMentoriasView() {
 
       const cambiarEstadoMentoria = async (nuevoEstado, textoConfirmacion) => {
         if (!confirm(textoConfirmacion)) return;
-        await update(ref(db, `mentorias/${uid}/${mentoriaId}`), { estado: nuevoEstado });
+        await update(ref(db, `mentorias/${ownerUid}/${mentoriaId}`), { estado: nuevoEstado });
         await cargarMentoriasView();
       };
       const btnDictada = tr.querySelector('.btn-marcar-dictada');
@@ -1225,7 +1247,7 @@ async function cargarMentoriasView() {
         '¿Marcar esta sesión como "No Dictada"? Una vez marcada queda bloqueada y no podrás cambiarla. Si necesitas agendarla de nuevo, tendrás que crear una mentoría nueva.'));
 
       tr.querySelector('.btn-asistencia-vivo').addEventListener('click', () => abrirAsistenciaVivo({
-        tipo: 'mentorias', ownerUid: uid, sesionId: mentoriaId, fecha: m.fecha,
+        tipo: 'mentorias', ownerUid, sesionId: mentoriaId, fecha: m.fecha,
         alGuardar: (n) => { tr.querySelector('.asistencia-vivo-contador').textContent = textoAsistentes(n); }
       }));
 
@@ -1241,7 +1263,7 @@ async function cargarMentoriasView() {
       let filaPreguntasVivo = null;
       tr.querySelector('.btn-ver-preguntas-vivo').addEventListener('click', async () => {
         if (filaPreguntasVivo) { filaPreguntasVivo.remove(); filaPreguntasVivo = null; return; }
-        const snap = await get(ref(db, `preguntasVivo/${uid}/${mentoriaId}`));
+        const snap = await get(ref(db, `preguntasVivo/${ownerUid}/${mentoriaId}`));
         const preguntasObj = snap.exists() ? snap.val() : {};
         const preguntas = Object.entries(preguntasObj).sort((a, b) => a[1].createdAt - b[1].createdAt);
         filaPreguntasVivo = document.createElement('tr');
@@ -1265,7 +1287,7 @@ async function cargarMentoriasView() {
             const preguntaId = item.dataset.preguntaId;
             btn.disabled = true;
             try {
-              await update(ref(db, `preguntasVivo/${uid}/${mentoriaId}/${preguntaId}`), { revisada: true });
+              await update(ref(db, `preguntasVivo/${ownerUid}/${mentoriaId}/${preguntaId}`), { revisada: true });
               btn.outerHTML = '<span class="badge badge--activo" style="font-size:10px;">✓ Revisada</span>';
               await actualizarNotificacionesMentor();
             } catch (err) {
@@ -1280,7 +1302,7 @@ async function cargarMentoriasView() {
       if (btnSubirSesion) btnSubirSesion.addEventListener('click', () => abrirSubirSesion({ mentoriaId, mentoria: m, alPublicar: cargarMentoriasView }));
 
       tr.querySelector('.btn-copiar-link-nps-mentoria').addEventListener('click', () => {
-        const url = construirLinkNpsMentoria(uid, mentoriaId, '');
+        const url = construirLinkNpsMentoria(ownerUid, mentoriaId, '');
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(url)
             .then(() => alert('Link copiado — mándalo a los asistentes al terminar la sesión.'))
@@ -1388,6 +1410,47 @@ function conectarPreviewHorario(idFecha, idHora, idPreview) {
 }
 conectarPreviewHorario('mentoria-fecha', 'mentoria-hora', 'mentoria-preview-horario');
 
+/* Sesiones que dictan dos personas: la guarda quien la crea, con coanfitrionId/coanfitrionNombre. */
+async function otrosMentores(uid, soloDireccion = false) {
+  const snap = await get(ref(db, 'usuarios'));
+  return Object.entries(snap.exists() ? snap.val() : {})
+    .filter(([id, u]) => id !== uid && u.activo !== false && tieneRol(u, 'mentor') && (!soloDireccion || tieneRol(u, 'director')))
+    .map(([id, u]) => [id, u.nombre || u.email || 'Mentor'])
+    .sort((a, b) => a[1].localeCompare(b[1], 'es'));
+}
+
+async function mentoriasComoCoanfitrion(uid) {
+  try {
+    const mentores = await otrosMentores(uid);
+    const snaps = await Promise.all(mentores.map(([id]) => get(ref(db, `mentorias/${id}`)).catch(() => null)));
+    return mentores.flatMap(([ownerUid, ownerNombre], i) =>
+      Object.entries(snaps[i] && snaps[i].exists() ? snaps[i].val() : {})
+        .filter(([, m]) => m.coanfitrionId === uid)
+        .map(([mentoriaId, m]) => ({ ownerUid, ownerNombre, mentoriaId, m })));
+  } catch (err) {
+    console.error('No se pudieron cargar las sesiones compartidas:', err);
+    return [];
+  }
+}
+
+const selectExclusivaMentoria = document.getElementById('mentoria-exclusiva');
+if (selectExclusivaMentoria) {
+  selectExclusivaMentoria.addEventListener('change', async () => {
+    const campo = document.getElementById('campo-mentoria-coanfitrion');
+    const select = document.getElementById('mentoria-coanfitrion');
+    const esOpen = selectExclusivaMentoria.value === 'open';
+    campo.classList.toggle('hidden', !esOpen);
+    if (!esOpen) { select.value = ''; return; }
+    if (select.options.length > 1 || !auth.currentUser) return;
+    try {
+      const mentores = await otrosMentores(auth.currentUser.uid, true);   // hoy la sesión compartida es entre Maca y Felipe (dirección)
+      select.innerHTML = '<option value="">Solo yo</option>' + mentores.map(([id, n]) => `<option value="${escaparHtml(id)}">${escaparHtml(n)}</option>`).join('');
+    } catch (err) {
+      console.error('No se pudo cargar la lista de mentores:', err);
+    }
+  });
+}
+
 const btnAgregarMentoria = document.getElementById('btn-agregar-mentoria');
 if (btnAgregarMentoria) {
   btnAgregarMentoria.addEventListener('click', async () => {
@@ -1413,8 +1476,12 @@ if (btnAgregarMentoria) {
       const zonaCreador = zonaHorariaLocal();
       const { fecha, hora } = fechaHoraChileDesdeInstante(inicioLocal);
 
+      const selectCo = document.getElementById('mentoria-coanfitrion');
+      const coId = exclusivaPrograma === 'open' ? selectCo.value : '';
       const nuevaRef = push(ref(db, `mentorias/${uid}`));
-      await set(nuevaRef, { fecha, hora, inicioTimestamp, zonaCreador, link, exclusivaBegin: exclusivaPrograma === 'begin', exclusivaPrograma: exclusivaPrograma || null, createdAt: Date.now() });
+      await set(nuevaRef, { fecha, hora, inicioTimestamp, zonaCreador, link, exclusivaBegin: exclusivaPrograma === 'begin', exclusivaPrograma: exclusivaPrograma || null, coanfitrionId: coId || null, coanfitrionNombre: coId ? selectCo.selectedOptions[0].textContent : null, createdAt: Date.now() });
+      selectCo.value = '';
+      document.getElementById('campo-mentoria-coanfitrion').classList.add('hidden');
 
       document.getElementById('mentoria-fecha').value = '';
       document.getElementById('mentoria-hora').value = '';

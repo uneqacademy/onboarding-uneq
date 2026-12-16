@@ -522,6 +522,7 @@ async function renderProximaMentoriaDashboard(programa) {
       const fechaLarga = new Intl.DateTimeFormat('es-CL', { day: '2-digit', month: 'long', year: 'numeric', timeZone: zonaHorariaLocal() }).format(s.inicio);
       const horaTexto = s.inicioTimestamp ? formatearHorarioSesion(s.inicioTimestamp) : (s.hora || '');
       const primerNombre = String(datos.nombre || datos.email || '').trim().split(/\s+/)[0];
+      const segundoNombre = String(s.coanfitrionNombre || '').trim().split(/\s+/)[0];
       let yaPreguntoEstaSemana = false;
       try {
         yaPreguntoEstaSemana = (await responsablesConPreguntaEstaSemana([s])).has(`${s.tipo}:${s.mentorUid}`);
@@ -534,7 +535,7 @@ async function renderProximaMentoriaDashboard(programa) {
           <div class="proxima-mentoria__fila">
             <img src="${escaparHtml(datos.fotoUrl || PLACEHOLDER_FOTO_ALUMNO)}" alt="" class="proxima-mentoria__foto">
             <div class="proxima-mentoria__quien">
-              <strong>${escaparHtml(primerNombre)}</strong>
+              <strong>${escaparHtml(primerNombre)}${segundoNombre ? ` y ${escaparHtml(segundoNombre)}` : ''}</strong>
               <span class="text-soft">${temas}</span>
             </div>
             <div class="proxima-mentoria__cuando">
@@ -2353,7 +2354,7 @@ export async function cargarPreguntasVivo() {
       <div class="panel__body" style="display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap;">
         <img src="${escaparHtml(s.mentorDatos.fotoUrl || PLACEHOLDER_FOTO_ALUMNO)}" alt="" style="width:56px; height:56px; border-radius:50%; object-fit:cover; flex-shrink:0;">
         <div style="flex:1; min-width:220px;">
-          <strong>${escaparHtml(s.mentorDatos.nombre || s.mentorDatos.email)}</strong>
+          <strong>${escaparHtml(s.mentorDatos.nombre || s.mentorDatos.email)}${s.coanfitrionNombre ? ` y ${escaparHtml(s.coanfitrionNombre)}` : ''}</strong>
           <span class="pv-badge-en-vivo hidden" style="background:#C0392B; color:#fff; font-size:10px; font-weight:700; letter-spacing:0.5px; padding:2px 8px; border-radius:4px; margin-left:6px; vertical-align:middle;">● EN VIVO</span>
           <p class="text-soft" style="margin:2px 0; font-size:12px;">${temasMentor}</p>
           <p class="text-soft" style="margin:6px 0 2px; font-size:12px;">${fechaLarga} · ${horaTexto}</p>
