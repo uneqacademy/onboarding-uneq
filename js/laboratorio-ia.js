@@ -76,6 +76,11 @@ function guardarEdicion(alumnoId, genId, i, cambios) {
   return update(ref(db, `laboratorioIA/generaciones/${alumnoId}/${genId}/piezas/${i}`), { ...cambios, editadoEn: Date.now() });
 }
 
+// Aprobar (o quitar la aprobación de) una propuesta. Lo guarda el servidor, que es quien aprende de ella.
+function aprobarPropuesta(genId, i, { aprobar, nota }) {
+  return estrategiaServidor(conFase({ etapa: 'aprobar', genId, i, aprobar, nota }));
+}
+
 async function cargarHistorial(alumnoId, contenedor, nombresFormato, editable) {
   contenedor.innerHTML = '<p class="text-soft">Cargando…</p>';
   let lista = [];
@@ -92,11 +97,11 @@ async function cargarHistorial(alumnoId, contenedor, nombresFormato, editable) {
   contenedor.innerHTML = lista.map((g, n) => `
     <details class="lab-historial__item lab-acordeon">
       <summary>${modoUneq && datos && datos.puedeEditarFicha ? `<button type="button" class="luneq-borrar" data-borrar-gen="${n}" title="Eliminar estos contenidos">Eliminar</button>` : ''}<strong>${esc(g.etapaNombre || g.etapa || '')}${g.flujoNombre ? ` · Flujo: ${esc(g.flujoNombre)}` : g.tipoContenido === 'ideas' ? ' · Ideas para tu grupo' : ''}${nombreTipoUneq(g.tipoContenido)}</strong> · ${esc(fechaLegible(g.creadoEn))} · ${(g.piezas || []).length} ${g.flujoNombre ? 'mensajes' : g.tipoContenido === 'ideas' ? 'ideas' : 'propuestas'}</summary>
-      <div class="lab-historial__cuerpo" data-g="${n}">${htmlPiezas(g.piezas, nombresFormato, { editable, flujo: g.flujoNombre || '' })}</div>
+      <div class="lab-historial__cuerpo" data-g="${n}">${htmlPiezas(g.piezas, nombresFormato, { editable, aprobar: editable, flujo: g.flujoNombre || '' })}</div>
     </details>`).join('');
   contenedor.querySelectorAll('[data-g]').forEach(div => {
     const gen = lista[Number(div.dataset.g)];
-    conectarPiezas(div, gen.piezas || [], { editable, guardar: (i, cambios) => guardarEdicion(alumnoId, gen.id, i, cambios) });
+    conectarPiezas(div, gen.piezas || [], { editable, guardar: (i, cambios) => guardarEdicion(alumnoId, gen.id, i, cambios), aprobar: editable ? (i, d) => aprobarPropuesta(gen.id, i, d) : null });
     if (modoUneq) conectarVideoReels(div, gen.piezas || [], { generacionId: gen.id, etapa: gen.etapa, tipoContenido: gen.tipoContenido });
   });
   // Laboratorio UNEQ: limpiar el historial.
@@ -1399,13 +1404,13 @@ async function generarEtapa(etapaId, btn, extra) {
       <details class="lab-historial__item lab-acordeon lab-acordeon--nuevo" open>
         <summary><strong>${esc(g.etapaNombre)}${g.flujoNombre ? ` · Flujo: ${esc(g.flujoNombre)}` : g.tipoContenido === 'ideas' ? ': ideas para tu grupo' : ': tus propuestas'}${nombreTipoUneq(g.tipoContenido)}</strong><span class="lab-acordeon__nuevo">Nuevo</span></summary>
         <div class="lab-historial__cuerpo">
-          <p class="lab-acordeon__sub">Edítalas con tu estilo o llévalas a tus mentores para pulirlas.</p>
+          <p class="lab-acordeon__sub">Aprueba las que te gusten (o edítalas primero): el Laboratorio aprende de ellas para escribirte cada vez mejor.</p>
           ${g.tareaId ? `<p class="lab-aviso">${g.tareaActualizada ? 'Quedó copiado en la tarea' : 'No se pudo copiar en la tarea'} «${esc(g.tareaTitulo || '')}». Lo que edites aquí no cambia la copia de la tarea.</p>` : ''}
           ${g.incompleta ? '<p class="lab-aviso">Uno de los formatos no se pudo generar esta vez. Puedes volver a intentarlo.</p>' : ''}
-          ${htmlPiezas(g.piezas, datos.formatos, { editable: true, flujo: g.flujoNombre || '' })}
+          ${htmlPiezas(g.piezas, datos.formatos, { editable: true, aprobar: true, flujo: g.flujoNombre || '' })}
         </div>
       </details>`;
-    conectarPiezas(resultado, g.piezas, { editable: true, guardar: (i, cambios) => guardarEdicion(alumnoIdActual, g.id, i, cambios) });
+    conectarPiezas(resultado, g.piezas, { editable: true, guardar: (i, cambios) => guardarEdicion(alumnoIdActual, g.id, i, cambios), aprobar: (i, d) => aprobarPropuesta(g.id, i, d) });
     if (modoUneq) conectarVideoReels(resultado, g.piezas, { generacionId: g.id, etapa: g.etapa || etapaId, tipoContenido: g.tipoContenido });   // «Subir video» en cada Reel
     enlazarAcordeon(raiz);
     cerrarOtrasPeticiones(raiz, resultado.querySelector('details'));   // el nuevo queda abierto y los demás se cierran

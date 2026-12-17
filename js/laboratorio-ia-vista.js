@@ -355,16 +355,32 @@ function htmlVista(p, i) {
     : htmlAntigua(p, i);
 }
 
+// Aprobar: el alumno marca lo que le gusta (con una indicación opcional) y el Laboratorio aprende de eso.
+function htmlAprobar(p) {
+  if (p.aprobada) {
+    return (p.nota ? `<p class="lab-aprobar__nota">Tu indicación: ${esc(p.nota)}</p>` : '');
+  }
+  return `<label class="lab-aprobar__campo"><span>¿Algo que deba tener en cuenta la próxima vez? (opcional)</span><input type="text" data-nota maxlength="400" value="${esc(p.nota || '')}" placeholder="Ej.: no uses la palabra «tips»; termina con algo más cercano"></label>`;
+}
+
 function htmlCuerpoVista(p, i, op) {
-  const acciones = (op && op.editable && esEditable(p))
-    ? '<div class="lab-acciones-pieza"><button type="button" class="btn btn--ghost lab-btn-editar" data-editar>Editar</button></div>'
-    : '';
-  return htmlVista(p, i) + acciones;
+  const editable = op && op.editable && esEditable(p);
+  if (!editable) {
+    const nota = p.aprobada && p.nota ? `<p class="lab-aprobar__nota">Indicación al aprobar: ${esc(p.nota)}</p>` : '';
+    return htmlVista(p, i) + nota;
+  }
+  const aprobar = !op.aprobar ? ''
+    : p.aprobada
+      ? '<button type="button" class="btn btn--ghost" data-aprobar="no">Quitar aprobación</button>'
+      : '<button type="button" class="btn btn--primary" data-aprobar="si">Aprobar</button>';
+  return htmlVista(p, i) + (op.aprobar ? htmlAprobar(p) : '')
+    + `<div class="lab-acciones-pieza">${aprobar}<button type="button" class="btn btn--ghost lab-btn-editar" data-editar>Editar</button></div>`
+    + (op.aprobar ? '<p class="lab-error hidden" data-error-aprobar></p>' : '');
 }
 
 function htmlPieza(p, i, op) {
   const titulo = p.tipo
-    ? `<div class="lab-propuesta__titulo">${esc(p.titulo)}${p.angulo ? ` <span class="lab-propuesta__angulo">Ángulo ${esc(p.angulo)}</span>` : ''}${p.formato === 'email' && p.orden ? ` <span class="lab-propuesta__angulo">Email ${esc(p.orden)}</span>` : ''}${p.formato !== 'email' && p.audiencia ? ` <span class="lab-propuesta__angulo">${esc(p.audiencia)}</span>` : ''}${p.editadoEn ? ' <span class="lab-propuesta__editado">Editado</span>' : ''}</div>`
+    ? `<div class="lab-propuesta__titulo">${esc(p.titulo)}${p.angulo ? ` <span class="lab-propuesta__angulo">Ángulo ${esc(p.angulo)}</span>` : ''}${p.formato === 'email' && p.orden ? ` <span class="lab-propuesta__angulo">Email ${esc(p.orden)}</span>` : ''}${p.formato !== 'email' && p.audiencia ? ` <span class="lab-propuesta__angulo">${esc(p.audiencia)}</span>` : ''}${p.editadoEn ? ' <span class="lab-propuesta__editado">Editado</span>' : ''}${p.aprobada ? ' <span class="lab-propuesta__aprobado">Aprobado ✓</span>' : ''}</div>`
     : '';
   return `<div class="lab-propuesta" data-i="${i}">${titulo}<div class="lab-propuesta__cuerpo">${htmlCuerpoVista(p, i, op)}</div></div>`;
 }
@@ -548,6 +564,52 @@ export function conectarPiezas(contenedor, piezas, op) {
       enlazarVista(cuerpo, piezas);
       const editar = cuerpo.querySelector('[data-editar]');
       if (editar) editar.addEventListener('click', entrarEdicion);
+      enlazarAprobar();
+    }
+
+    function marcarAprobado(si) {
+      const titulo = card.querySelector('.lab-propuesta__titulo');
+      if (!titulo) return;
+      const marca = titulo.querySelector('.lab-propuesta__aprobado');
+      if (!si && marca) marca.remove();
+      if (si && !marca) titulo.insertAdjacentHTML('beforeend', ' <span class="lab-propuesta__aprobado">Aprobado ✓</span>');
+    }
+
+    function avisar(texto) {
+      const aviso = document.createElement('p');
+      aviso.className = 'lab-edicion__ok';
+      aviso.textContent = texto;
+      cuerpo.prepend(aviso);
+      setTimeout(() => aviso.remove(), 6000);
+    }
+
+    function enlazarAprobar() {
+      const boton = cuerpo.querySelector('[data-aprobar]');
+      if (!boton) return;
+      boton.addEventListener('click', async () => {
+        const aprobar = boton.dataset.aprobar === 'si';
+        const campo = cuerpo.querySelector('[data-nota]');
+        const nota = campo ? campo.value.trim() : (piezas[i].nota || '');
+        const error = cuerpo.querySelector('[data-error-aprobar]');
+        const antes = boton.textContent;
+        error.classList.add('hidden');
+        boton.disabled = true;
+        boton.textContent = aprobar ? 'Aprobando…' : 'Quitando…';
+        try {
+          await opciones.aprobar(i, { aprobar, nota });
+          piezas[i].aprobada = aprobar;
+          piezas[i].nota = nota;
+          marcarAprobado(aprobar);
+          pintarVista();
+          avisar(aprobar ? 'Aprobado ✓ El Laboratorio lo tendrá en cuenta en tus próximos contenidos.' : 'Quitaste la aprobación: ya no se usará como referencia.');
+        } catch (err) {
+          console.error('No se pudo guardar la aprobación:', err);
+          boton.disabled = false;
+          boton.textContent = antes;
+          error.textContent = (err && err.message) || 'No se pudo guardar. Intenta de nuevo.';
+          error.classList.remove('hidden');
+        }
+      });
     }
 
     function entrarEdicion() {
@@ -570,12 +632,16 @@ export function conectarPiezas(contenedor, piezas, op) {
         try {
           await opciones.guardar(i, cambios);
           Object.assign(p, cambios, { editadoEn: Date.now() });
+          // Lo aprobado era la versión anterior: se quita la aprobación para que apruebe la nueva.
+          const estabaAprobada = !!p.aprobada;
+          if (estabaAprobada && opciones.aprobar) {
+            try { await opciones.aprobar(i, { aprobar: false, nota: p.nota || '' }); p.aprobada = false; marcarAprobado(false); }
+            catch (e) { console.error('No se pudo quitar la aprobación anterior:', e); }
+          }
           pintarVista();
-          const aviso = document.createElement('p');
-          aviso.className = 'lab-edicion__ok';
-          aviso.textContent = 'Cambios guardados ✓';
-          cuerpo.prepend(aviso);
-          setTimeout(() => aviso.remove(), 2500);
+          avisar(opciones.aprobar
+            ? (p.aprobada ? 'Cambios guardados ✓ Quita y vuelve a aprobar para que aprenda de esta versión.' : 'Cambios guardados ✓ Ahora apruébala para que el Laboratorio aprenda de tu versión.')
+            : 'Cambios guardados ✓');
           const titulo = card.querySelector('.lab-propuesta__titulo');
           if (titulo && !titulo.querySelector('.lab-propuesta__editado')) titulo.insertAdjacentHTML('beforeend', ' <span class="lab-propuesta__editado">Editado</span>');
         } catch (err) {
@@ -596,6 +662,7 @@ export function conectarPiezas(contenedor, piezas, op) {
     enlazarVista(cuerpo, piezas);
     const editar = cuerpo.querySelector('[data-editar]');
     if (editar) editar.addEventListener('click', entrarEdicion);
+    enlazarAprobar();
   });
 }
 
