@@ -935,3 +935,28 @@
 .lab-ac__ang { flex: 1 1 200px; font-size: 13.5px; color: var(--lab-texto); }
 .lab-ac__slot select { font: inherit; font-size: 13.5px; color: var(--lab-texto); background: rgba(5, 10, 28, 0.8); border: 1px solid var(--lab-borde); border-radius: 8px; padding: 6px 10px; }
 #view-laboratorio-ia .lab-ac__generar:disabled { background: #565d70; color: #c3c8d6; opacity: .75; box-shadow: none; transform: none; cursor: not-allowed; }
+
+/* Ángulos apilados (Atracción y Conexión): una línea por ángulo, de 10 en 10 */
+.lab-angrows { display: flex; flex-direction: column; gap: 6px; }
+.lab-angulos__total { margin: 0 0 6px; font-size: 13px; }
+.lab-angrow { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; border: 1px solid #dbdbdb; border-radius: 10px; background: #fff; cursor: pointer; font: inherit; color: #262626; }
+.lab-angrow:hover { border-color: #4b3fb8; }
+.lab-angrow--ok { border-color: #2F9E8F; }
+.lab-angrow__t { flex: 1; min-width: 0; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lab-angrow__f { color: #6b7280; }
+.lab-angulo__cab[data-ang-abrir] { cursor: pointer; }
+.lab-pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 10px; font-size: 13px; color: #6b7280; }
+/* Elegir ángulos para crear contenidos: lista desplegable con búsqueda */
+.lab-ac__abrir { align-self: flex-start; }
+.lab-ac__picker { border: 1px solid #dbdbdb; border-radius: 10px; padding: 10px; margin-top: 8px; background: #fff; display: flex; flex-direction: column; gap: 8px; }
+.lab-ac__buscar { width: 100%; padding: 9px 12px; border: 1px solid #cfcfd6; border-radius: 8px; font: inherit; }
+.lab-ac__opciones { max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.lab-ac__op { display: flex; justify-content: space-between; gap: 10px; align-items: center; text-align: left; width: 100%; padding: 8px 10px; border: 1px solid #e3e3e8; border-radius: 8px; background: #fff; cursor: pointer; font: inherit; color: #262626; }
+.lab-ac__op:hover { border-color: #4b3fb8; }
+.lab-ac__op--sel { background: #e8e6fb; border-color: #4b3fb8; color: #2c2480; }
+.lab-ac__op-t { flex: 1; min-width: 0; font-size: 13.5px; }
+.lab-ac__op-f { font-size: 11.5px; color: #6b7280; white-space: nowrap; }
+.lab-ac__elegidos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.lab-ac__chip { padding: 6px 10px; border: 1px solid #4b3fb8; border-radius: 999px; background: #e8e6fb; color: #2c2480; font: inherit; font-size: 13px; cursor: pointer; }
+.lab-ac__resumen { flex-basis: 100%; margin: 2px 0 0; font-size: 13px; }
+.lab-ac__aviso { margin: 6px 0 0; font-size: 13px; color: #b45309; }
