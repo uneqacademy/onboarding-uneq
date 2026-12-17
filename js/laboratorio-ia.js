@@ -612,6 +612,9 @@ function botonesEtapa(id, e) {
       ? '<button type="button" class="btn btn--primary" data-pagado-venta>Mis ángulos y contenidos</button>'
       : '<button type="button" class="btn btn--primary" data-organico-venta>Elegir y generar contenidos</button>'}</div>`;
   }
+  if (!modoUneq && (id === 'atraccion' || id === 'conexion')) {   // alumnos: primero los ángulos, luego los 3 contenidos
+    return `<div class="lab-etapa__acciones"><button type="button" class="btn btn--primary" data-angulos-ac="${id}">Mis ángulos y contenidos</button></div>`;
+  }
   const btnLibre = modoUneq ? `<button type="button" class="btn btn--ghost" data-formatos-libres="${id}">Elegir formatos y cantidad</button>` : '';
   return `${modoUneq ? btnActivos(id) : ''}<div class="lab-etapa__acciones">${btnLibre}<button type="button" class="btn btn--primary" data-generar="${id}">Generar contenidos</button></div>`;
 }
@@ -711,8 +714,13 @@ const angulosElegidos = new Set(); // ids de los ángulos marcados para crear co
 let etapaPanel = 'encuentro';      // etapa del panel de ángulos / opciones que está abierto: 'encuentro' o 'venta'
 
 const llamarAngulos = async (accion, extra) => {
-  const r = await estrategiaServidor(conFase({ accion, ...(etapaPanel === 'venta' ? { etapa: 'venta' } : {}), ...(extra || {}) }));
+  const r = await estrategiaServidor(conFase({ accion, ...(['venta', 'atraccion', 'conexion'].includes(etapaPanel) ? { etapa: etapaPanel } : {}), ...(extra || {}) }));
   angulos = (r.data && r.data.angulos) || [];
+  if (r.data && typeof r.data.usosHoy === 'number') {
+    datos.usosHoy = r.data.usosHoy;
+    const contador = document.getElementById('lab-contador');
+    if (contador) contador.textContent = `Generaciones de hoy: ${datos.usosHoy}/${datos.limiteDia}`;
+  }
   [...angulosElegidos].forEach(id => { const a = angulos.find(x => x.id === id); if (!a || !a.aprobado) angulosElegidos.delete(id); });
 };
 
@@ -749,7 +757,87 @@ function pintarAngulos(editandoId) {
   lista.innerHTML = angulos.length
     ? angulos.map(a => htmlAngulo(a, a.id === editandoId)).join('')
     : '<p class="text-soft">Aún no tienes ángulos. Crea los primeros 3 y revísalos: puedes editarlos, borrarlos y aprobarlos antes de generar contenidos.</p>';
-  pintarOpcionesPagado();
+  if (esAC()) pintarOpcionesAC(); else pintarOpcionesPagado();
+}
+
+/* --- Atracción y Conexión: cada clic crea 3 contenidos; cada uno con su ángulo aprobado y su formato --- */
+
+const esAC = () => etapaPanel === 'atraccion' || etapaPanel === 'conexion';
+let selAC = null;   // { modo: 'aleatorio' | 'unico', unico: id, mezcla: Set | null (null = los últimos 3), formatos: [f, f, f] }
+function reiniciarSeleccionAC() { selAC = { modo: 'aleatorio', unico: '', mezcla: null, formatos: ['reel', 'reel', 'reel'] }; }
+
+function pintarOpcionesAC() {
+  const cont = document.getElementById('lab-pagado-opciones');
+  if (!cont) return;
+  if (!selAC) reiniciarSeleccionAC();
+  const aprobados = angulos.filter(a => a.aprobado);
+  const permitidos = (datos.etapas[etapaPanel] || {}).formatos || ['reel'];
+  const nombreFormato = f => (datos.formatos[f] || {}).nombre || f;
+  // «Aleatorio»: 1 contenido por ángulo, con los últimos 3 ángulos aprobados (o los que la persona marque si tiene más de 3).
+  if (selAC.mezcla) {
+    selAC.mezcla = new Set([...selAC.mezcla].filter(id => aprobados.some(a => a.id === id)));
+    if (!selAC.mezcla.size) selAC.mezcla = null;
+  }
+  const mezcla = selAC.mezcla ? aprobados.filter(a => selAC.mezcla.has(a.id)) : aprobados.slice(-3);
+  if (selAC.modo === 'unico' && !aprobados.some(a => a.id === selAC.unico)) { selAC.modo = 'aleatorio'; selAC.unico = ''; }
+  const anguloDe = i => (selAC.modo === 'unico' ? aprobados.find(a => a.id === selAC.unico) : mezcla[i % mezcla.length]);
+  selAC.formatos = selAC.formatos.map(f => (permitidos.includes(f) ? f : permitidos[0]));
+  const puede = aprobados.length > 0;
+  const varios = permitidos.length > 1;
+  const tieneReel = permitidos.includes('reel'), tieneCarrusel = permitidos.includes('carrusel');
+
+  const slots = [0, 1, 2].map(i => {
+    const a = puede ? anguloDe(i) : null;
+    return `<div class="lab-ac__slot">
+      <span class="lab-ac__num">Contenido ${i + 1}</span>
+      <span class="lab-ac__ang">${a ? `Ángulo ${esc(a.numero)}: ${esc(a.titulo)}` : '—'}</span>
+      ${varios
+        ? `<select data-ac-formato="${i}">${permitidos.map(f => `<option value="${esc(f)}" ${selAC.formatos[i] === f ? 'selected' : ''}>${esc(nombreFormato(f))}</option>`).join('')}</select>`
+        : `<span class="lab-chip">${esc(nombreFormato(permitidos[0]))}</span>`}
+    </div>`;
+  }).join('');
+
+  cont.innerHTML = `
+    <h5>¿Con qué ángulo?</h5>
+    ${puede ? `
+      <label class="lab-estrategia__opcion"><input type="radio" name="lab-ac-modo" value="aleatorio" ${selAC.modo === 'aleatorio' ? 'checked' : ''}> <span><strong>Aleatorio</strong> <span class="text-soft">· 1 contenido de cada uno de tus últimos ángulos aprobados</span></span></label>
+      ${selAC.modo === 'aleatorio' && aprobados.length > 3 ? `
+        <div class="lab-ac__mezcla">
+          <p class="text-soft">Tienes más de 3 ángulos. La mezcla usa hasta 3: por defecto los últimos; marca los que prefieras.</p>
+          ${aprobados.map(a => `<label class="lab-estrategia__opcion"><input type="checkbox" data-ac-mezcla value="${esc(a.id)}" ${mezcla.some(m => m.id === a.id) ? 'checked' : ''}> <span><strong>Ángulo ${esc(a.numero)}:</strong> ${esc(a.titulo)}</span></label>`).join('')}
+        </div>` : ''}
+      ${aprobados.map(a => `<label class="lab-estrategia__opcion"><input type="radio" name="lab-ac-modo" value="${esc(a.id)}" ${selAC.modo === 'unico' && selAC.unico === a.id ? 'checked' : ''}> <span><strong>Ángulo ${esc(a.numero)}:</strong> ${esc(a.titulo)} <span class="text-soft">· 3 contenidos de este ángulo</span></span></label>`).join('')}`
+      : '<p class="text-soft">Aprueba al menos un ángulo para poder elegirlo aquí.</p>'}
+    <h5>¿Qué formato quieres?</h5>
+    ${varios && tieneReel && tieneCarrusel ? `
+      <div class="lab-acciones-pieza lab-ac__presets">
+        <button type="button" class="btn btn--ghost" data-ac-preset="reel,reel,reel">3 Reels</button>
+        <button type="button" class="btn btn--ghost" data-ac-preset="carrusel,carrusel,carrusel">3 Carruseles</button>
+        <button type="button" class="btn btn--ghost" data-ac-preset="reel,carrusel,reel">Mezclado</button>
+      </div>` : ''}
+    <div class="lab-ac__slots">${slots}</div>
+    <p class="text-soft lab-pagado__nota">Cada clic crea 3 contenidos y gasta 1 generación. ${tieneCarrusel && varios ? 'Los carruseles tienen 10 láminas y la última invita a guardar, comentar o compartir.' : ''}</p>
+    ${puede ? '' : '<p class="text-soft lab-pagado__nota">El botón se activa cuando tengas al menos un ángulo aprobado.</p>'}
+    <button type="button" class="btn btn--primary lab-ac__generar" id="lab-ac-generar" data-generar-pagado ${puede ? '' : 'disabled'}>Generar contenidos</button>`;
+
+  cont.querySelectorAll('input[name="lab-ac-modo"]').forEach(r => r.addEventListener('change', () => {
+    if (r.value === 'aleatorio') { selAC.modo = 'aleatorio'; selAC.unico = ''; } else { selAC.modo = 'unico'; selAC.unico = r.value; }
+    pintarOpcionesAC();
+  }));
+  cont.querySelectorAll('[data-ac-mezcla]').forEach(c => c.addEventListener('change', () => {
+    const marcados = new Set([...cont.querySelectorAll('[data-ac-mezcla]:checked')].map(x => x.value));
+    if (marcados.size < 1 || marcados.size > 3) { c.checked = !c.checked; return; }   // entre 1 y 3 ángulos
+    selAC.mezcla = marcados;
+    pintarOpcionesAC();
+  }));
+  cont.querySelectorAll('[data-ac-formato]').forEach(s => s.addEventListener('change', () => { selAC.formatos[Number(s.dataset.acFormato)] = s.value; }));
+  cont.querySelectorAll('[data-ac-preset]').forEach(b => b.addEventListener('click', () => { selAC.formatos = b.dataset.acPreset.split(','); pintarOpcionesAC(); }));
+  const btn = cont.querySelector('#lab-ac-generar');
+  btn.addEventListener('click', () => {
+    if (!puede) return;
+    const piezasAC = [0, 1, 2].map(i => ({ formato: selAC.formatos[i], angulo: anguloDe(i).id }));
+    generarEtapa(etapaPanel, btn, { piezasAC });
+  });
 }
 
 function pintarOpcionesPagado() {
@@ -844,24 +932,27 @@ function htmlLecturaFicha(seccion) {
 }
 
 async function abrirPagado(etapa) {
-  etapaPanel = etapa === 'venta' ? 'venta' : 'encuentro';
+  etapaPanel = etapa === 'venta' || etapa === 'atraccion' || etapa === 'conexion' ? etapa : 'encuentro';
   angulosElegidos.clear();
   angulos = [];
+  if (esAC()) reiniciarSeleccionAC();
   const cont = document.getElementById('lab-pagado');
   if (!cont) return;
   if (!alternarPanel('pagado-' + etapaPanel)) return;
   const esVenta = etapaPanel === 'venta';
   cont.innerHTML = `
     <div class="lab-estrategia lab-pagado">
-      <h4>${esVenta ? 'Contenido pagado de Venta: tus ángulos' : 'Contenido pagado: tus ángulos'}</h4>
-      <p class="text-soft">${esVenta
+      <h4>${esAC() ? `${esc((datos.etapas[etapaPanel] || {}).nombre || '')}: tus ángulos` : esVenta ? 'Contenido pagado de Venta: tus ángulos' : 'Contenido pagado: tus ángulos'}</h4>
+      <p class="text-soft">${esAC()
+        ? 'Un ángulo es el enfoque de tus contenidos: una forma distinta de hablarle a tu Cliente Soñado. La IA los crea de a 3 con lo que compartiste sobre ti y sobre él. Revísalos, edítalos o bórralos y aprueba los que quieras usar. Se guardan para siempre: puedes volver a usarlos cuando quieras. Crear ángulos nuevos gasta 1 generación; usar un ángulo que ya tienes no gasta nada.'
+        : esVenta
         ? 'Un ángulo es un enfoque para vender tu producto: una forma distinta de mostrar su promesa y su valor a tu Cliente Soñado. La IA los crea de a 3 a partir de tu producto, y se numeran seguidos. Son distintos de los de Encuentro. Revísalos, edítalos o bórralos, y aprueba los que quieras usar.'
         : datos.programa === 'open'
           ? 'Un ángulo es un enfoque para que quieran sumarse a tu comunidad de WhatsApp: una forma distinta de mostrar el valor de pertenecer a ella. La IA los crea de a 3 con lo que compartiste sobre tu Cliente Soñado, y se numeran seguidos. Revísalos, edítalos o bórralos, y aprueba los que quieras usar.'
           : 'Un ángulo es un enfoque comunicacional para conectar con tu Cliente Soñado. La IA los crea de a 3 con lo que compartiste sobre él, y se numeran seguidos. Revísalos, edítalos o bórralos, y aprueba los que quieras usar.'}</p>
       <div id="lab-angulos-lista"><p class="text-soft"><span class="lab-spinner"></span> Cargando tus ángulos…</p></div>
       <p class="lab-error hidden" id="lab-ang-error"></p>
-      <div class="lab-acciones-pieza"><button type="button" class="btn btn--primary" id="lab-ang-generar">Crear 3 ángulos nuevos</button>${BOTON_CERRAR_PANEL}</div>
+      <div class="lab-acciones-pieza"><button type="button" class="btn btn--primary" id="lab-ang-generar">${esAC() ? 'Crear 3 ángulos nuevos (gasta 1 generación)' : 'Crear 3 ángulos nuevos'}</button>${BOTON_CERRAR_PANEL}</div>
       <div id="lab-pagado-opciones"></div>
     </div>`;
   cont.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -1440,6 +1531,7 @@ function conectarAlumno(el) {
   el.querySelectorAll('[data-activa-uneq]').forEach(s => s.addEventListener('change', () => { elegirActiva(s.value, s.dataset.activaUneq); pintarAlumno(); }));
   el.querySelectorAll('[data-ir-asistente]').forEach(b => b.addEventListener('click', () => document.querySelector('#sidebar .nav-item[data-nav="sub-dashboard"]')?.click()));
   el.querySelectorAll('[data-pagado]').forEach(b => b.addEventListener('click', () => abrirPagado()));
+  el.querySelectorAll('[data-angulos-ac]').forEach(b => b.addEventListener('click', () => abrirPagado(b.dataset.angulosAc)));
   el.querySelectorAll('[data-organico]').forEach(b => b.addEventListener('click', () => abrirOrganico('encuentro')));
   el.querySelectorAll('[data-flujo]').forEach(b => b.addEventListener('click', () => iniciarFlujo(b.dataset.flujo, b)));
   el.querySelectorAll('[data-estrategia-open]').forEach(b => b.addEventListener('click', () => abrirEstrategiaOpen()));

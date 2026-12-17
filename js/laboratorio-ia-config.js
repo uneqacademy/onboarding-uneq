@@ -39,6 +39,9 @@ const NOMBRES_PROMPT = {
   emoji3: ['Nivel de emojis: «Bastantes»', 'Instrucción cuando la barra está en la cuarta posición.'],
   emoji4: ['Nivel de emojis: «Todos los que quieras»', 'Instrucción cuando la barra está en el extremo derecho.'],
   openGeneral: ['OPEN · Encuentro: reglas para todo contenido', 'Se suma a TODO lo que se genere en Encuentro del programa OPEN, sea orgánico o pagado: la invitación a la comunidad gratuita de WhatsApp. Admite {palabra}, {grupo} y {puente}. Los llamados a la acción (comentar la palabra, link directo, botón del anuncio) los arma la app según lo que eligió el alumno.'],
+  angulosAtraccion: ['Atracción: cómo crear los ángulos', 'Cómo debe pensar la IA los ángulos de Atracción para los alumnos: enfoques que detienen el scroll y hacen que el Cliente Soñado se identifique y quiera seguir la cuenta. Cada alumno los revisa y aprueba antes de generar contenidos.'],
+  angulosConexion: ['Conexión: cómo crear los ángulos', 'Cómo debe pensar la IA los ángulos de Conexión para los alumnos: enfoques que construyen vínculo y confianza. Cada alumno los revisa y aprueba antes de generar contenidos.'],
+  conexionCarrusel: ['Conexión: cómo son los carruseles', 'Cómo debe ser cada carrusel de Conexión: cantidad de láminas y llamado a la acción de la última (por defecto, 10 láminas y la última invita a guardar, comentar o compartir).'],
   openAngulos: ['OPEN · cómo crear los ángulos (contenido pagado)', 'Cómo debe pensar la IA los ángulos de OPEN: enfoques para que las personas quieran sumarse a la comunidad de WhatsApp.'],
   ideasGrupo: ['OPEN · ideas para el grupo: directrices técnicas', 'Directrices que se suman a cada tipo de idea (encuestas, preguntas abiertas, videos, audios y textos) que se crean para mantener la conexión y la interacción en el grupo. Cuántas se crean de cada tipo y cómo se escriben se define más arriba. Admite {palabra}, {grupo} y {puente}.'],
   ideasGrupoCerrado: ['OPEN · ideas para el grupo: el grupo está cerrado', 'Explica a la IA que el grupo de WhatsApp está cerrado (solo escribe el experto) y cuál es el llamado a la acción: una reacción con emoji («Déjame un 💛 si…»), nunca comentar. Se aplica a todas las ideas salvo «Abrir el grupo por un tiempo», donde sí se invita a escribir.'],
@@ -106,7 +109,9 @@ const FORMATOS_EXTRA_ETAPA = { encuentro: ['imagen', 'email'], venta: ['imagen',
 // Instrucciones que antes estaban sueltas más abajo y ahora viven dentro de su etapa.
 const PROMPTS_DE_ETAPA = {
   encuentro: ['encuentroGeneral', 'tecnica_web', 'tecnica_puente', 'tecnica_directo', 'estrategia', 'pagado', 'angulos'],
-  venta: ['ventaGeneral', 'ventaAngulos']
+  venta: ['ventaGeneral', 'ventaAngulos'],
+  atraccion: ['angulosAtraccion'],
+  conexion: ['angulosConexion', 'conexionCarrusel']
 };
 const etapasAbiertas = new Set();
 
