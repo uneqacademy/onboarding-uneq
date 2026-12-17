@@ -13,7 +13,7 @@ import { db, auth } from './firebase-config.js';
 import { escaparHtml } from './util-html.js';
 import { ref, get } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { getCurrentRole } from './main.js';
-import { pendientesMentor, pendientesCopiloto } from './pendientes-equipo.js';
+import { pendientesMentor, pendientesCopiloto, sinVer } from './pendientes-equipo.js';
 
 const ROLES = ['mentor', 'coach'];
 const SEGUNDOS_ENTRE_REVISIONES = 60;
@@ -44,6 +44,17 @@ async function leerPendientes(rol, uid) {
   return pendientesCopiloto({ preguntas, sesiones, asistencia }, hoyEnChile());
 }
 
+// Lo que ya se abrió desde la campanita se recuerda en este dispositivo.
+const claveVistos = () => `uneq.campanaEquipo.${auth.currentUser ? auth.currentUser.uid : ''}`;
+function leerVistos() {
+  try { return new Set(JSON.parse(localStorage.getItem(claveVistos()) || '[]')); } catch (err) { return new Set(); }
+}
+function guardarVistos(ids) {
+  try {
+    localStorage.setItem(claveVistos(), JSON.stringify([...new Set([...leerVistos(), ...ids])].slice(-1000)));
+  } catch (err) { /* sin almacenamiento local: el número reaparece al recargar */ }
+}
+
 // Abre la sección del pendiente (con clic en el menú, para que además se recarguen sus datos).
 function abrir(seccion, destino) {
   document.querySelector(`.nav-item[data-nav="${seccion}"]`)?.click();
@@ -51,18 +62,22 @@ function abrir(seccion, destino) {
 }
 
 function pintar(pendientes) {
-  badgeEl.textContent = pendientes.length > 9 ? '9+' : String(pendientes.length);
-  badgeEl.classList.toggle('hidden', pendientes.length === 0);
+  const vistos = leerVistos();
+  const nuevos = pendientes.filter((p) => sinVer(p, vistos)).length;
+  badgeEl.textContent = nuevos > 9 ? '9+' : String(nuevos);
+  badgeEl.classList.toggle('hidden', nuevos === 0);
   if (!pendientes.length) {
     listaEl.innerHTML = '<p class="notif-vacio">No tienes pendientes. 🎉</p>';
     return;
   }
   listaEl.innerHTML = pendientes.map((p, i) => `
-    <button type="button" class="notif-item no-leida" data-indice="${i}">${escaparHtml(p.texto)}</button>`).join('');
+    <button type="button" class="notif-item ${sinVer(p, vistos) ? 'no-leida' : ''}" data-indice="${i}">${escaparHtml(p.texto)}</button>`).join('');
   listaEl.querySelectorAll('.notif-item').forEach((item) => {
     item.addEventListener('click', () => {
       const p = pendientes[Number(item.dataset.indice)];
       document.getElementById('notif-btn-cerrar')?.click();
+      guardarVistos(p.ids);
+      pintar(pendientes);
       abrir(p.seccion, p.destino);
     });
   });

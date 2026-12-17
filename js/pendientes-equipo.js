@@ -15,23 +15,28 @@ function deSesiones({ preguntas, sesiones, asistencia }, hoy, seccion, destino) 
       if (!s || s.estado === 'no_dictada') return;
       const dias = diasDesde(s.fecha, hoy);
       if (!(dias <= DIAS_PENDIENTE)) return;           // también descarta las sin fecha
-      const sinRevisar = Object.values((preguntas || {})[id] || {}).filter((p) => p && !p.revisada).length;
+      const porVer = Object.entries((preguntas || {})[id] || {}).filter(([, p]) => p && !p.revisada).map(([pid]) => `vivo-${pid}`);
+      const sinRevisar = porVer.length;
       if (sinRevisar) {
-        avisos.push({ texto: `❓ ${sinRevisar} ${plural(sinRevisar, 'pregunta', 'preguntas')} por revisar para tu sesión del ${fechaCorta(s.fecha)}`, seccion, destino });
+        avisos.push({ texto: `❓ ${sinRevisar} ${plural(sinRevisar, 'pregunta', 'preguntas')} por revisar para tu sesión del ${fechaCorta(s.fecha)}`, seccion, destino, ids: porVer });
       }
       if (dias <= 0) return;                            // hoy o a futuro: todavía no se le pide nada más
       const faltan = [];
       if (!Object.keys((asistencia || {})[id] || {}).length) faltan.push('marcar la asistencia');
       if (!s.resumenUrl && !s.sesion) faltan.push('subir la sesión');
-      if (faltan.length) avisos.push({ texto: `📋 Sesión del ${fechaCorta(s.fecha)}: falta ${faltan.join(' y ')}`, seccion, destino });
+      if (faltan.length) avisos.push({ texto: `📋 Sesión del ${fechaCorta(s.fecha)}: falta ${faltan.join(' y ')}`, seccion, destino, ids: [`falta-${id}`] });
     });
   return avisos;
 }
 
+// Un aviso está sin ver mientras traiga algo que todavía no se ha abierto (una pregunta nueva lo vuelve a contar).
+export const sinVer = (aviso, vistos) => aviso.ids.some((id) => !vistos.has(id));
+
 export function pendientesMentor({ box, preguntas, sesiones, asistencia }, hoy) {
-  const porRevisar = Object.values(box || {}).filter((p) => p && p.respuesta && (p.respuesta.estadoRevision || 'sin_revisar') === 'sin_revisar').length;
+  const delBox = Object.entries(box || {}).filter(([, p]) => p && p.respuesta && (p.respuesta.estadoRevision || 'sin_revisar') === 'sin_revisar').map(([id]) => `box-${id}`);
+  const porRevisar = delBox.length;
   const avisos = porRevisar
-    ? [{ texto: `💬 ${porRevisar} ${plural(porRevisar, 'respuesta', 'respuestas')} del BOX Inteligente por revisar`, seccion: 'box-consultas', destino: 'box-mentor-contenido' }]
+    ? [{ texto: `💬 ${porRevisar} ${plural(porRevisar, 'respuesta', 'respuestas')} del BOX Inteligente por revisar`, seccion: 'box-consultas', destino: 'box-mentor-contenido', ids: delBox }]
     : [];
   return avisos.concat(deSesiones({ preguntas, sesiones, asistencia }, hoy, 'mentorias-mentor', 'tabla-mentorias-body'));
 }
