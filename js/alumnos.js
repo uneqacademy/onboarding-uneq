@@ -28,8 +28,9 @@ import { cargarBitacoraParaCiclo } from './bitacora.js';
 import { generarPdfAcuerdo } from './pdf-acuerdo.js';
 import './respaldo.js';
 import { cargarMiEvaluacionCoach } from './coaches.js';
-import { cargarDashboardMentor, cargarAlumnosMentor, cargarPerfilMentor, cargarMentoriasView, cargarBoxMentor, actualizarNotificacionesMentor } from './mentores.js';
+import { cargarDashboardMentor, cargarAlumnosMentor, cargarPerfilMentor, cargarMentoriasView, cargarBoxMentor } from './mentores.js';
 import { cargarSesionesBeginCoach } from './dashboard-coach.js';
+import { actualizarCampanaEquipo } from './notificaciones-equipo.js';
 
 // BEGIN y OPEN no llevan copiloto individual: los ve el Copiloto de Cabecera.
 const sinCopilotoIndividual = (programa) => programa === 'begin' || programa === 'open';
@@ -1843,6 +1844,7 @@ if (btnCrearNuevoCiclo) {
 
 /* --- Llamado desde auth.js apenas se confirma el rol tras el login --- */
 export async function initAlumnosModule() {
+  actualizarCampanaEquipo();   // campanita de mentores y copilotos (para otros roles la retira)
   if (getCurrentRole() === 'director') {
     await cargarCoaches();
     await cargarListasAlumnos();
@@ -1856,7 +1858,6 @@ export async function initAlumnosModule() {
     await cargarPerfilMentor();
     await cargarMentoriasView();
     await cargarBoxMentor();
-    await actualizarNotificacionesMentor();
   }
 }
 

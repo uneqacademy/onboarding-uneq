@@ -28,6 +28,27 @@
     }).catch(function () { /* nada que hacer si falla */ });
   }
 
+  // location.reload() no basta: los módulos que se importan entre sí van sin
+  // ?v= y el navegador puede seguir usando su copia. Antes de recargar se
+  // vuelven a bajar, saltándose la caché, todos los .js y .css ya cargados.
+  function refrescarArchivos() {
+    const cargada = document.readyState === 'complete'
+      ? Promise.resolve()
+      : new Promise(function (listo) { window.addEventListener('load', listo, { once: true }); });
+    return cargada.then(function () {
+      const urls = performance.getEntriesByType('resource')
+        .map(function (e) { return e.name; })
+        .filter(function (u) { return u.indexOf(location.origin + '/') === 0 && /\.(js|css)(\?|$)/.test(u); });
+      return Promise.all(urls.map(function (u) {
+        return fetch(u, { cache: 'reload' }).catch(function () { /* se sigue con el resto */ });
+      }));
+    });
+  }
+
+  function recargar() {
+    return limpiarCacheStorage().then(refrescarArchivos).then(function () { location.reload(); });
+  }
+
   function pedirVersionRemota() {
     return fetch('version.json?_=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { return r.json(); })
@@ -35,29 +56,21 @@
   }
 
   // Revisa si hay una versión nueva. Si feedback=true (botón manual),
-  // avisa igual cuando ya está al día — si no, es el chequeo
-  // automático de fondo y no hace falta molestar con nada.
+  // SIEMPRE vuelve a bajar los archivos y recarga, haya cambio o no.
+  // Si no, es el chequeo automático de fondo: recarga una sola vez por
+  // versión nueva.
   function verificarActualizacion(feedback) {
     const boton = document.getElementById('btn-buscar-actualizacion');
-    if (feedback && boton) { boton.disabled = true; boton.textContent = 'Buscando...'; }
+    if (feedback && boton) { boton.disabled = true; boton.textContent = 'Actualizando...'; }
 
     return pedirVersionRemota().then(function (versionRemota) {
       const huboCambio = versionRemota && versionRemota !== window.VERSION_ACTUAL;
       if (huboCambio) {
-        const yaRecargadoPorEstaVersion = sessionStorage.getItem('uneq_recargado_por') === versionRemota;
-        if (!yaRecargadoPorEstaVersion) {
-          sessionStorage.setItem('uneq_recargado_por', versionRemota);
-          return limpiarCacheStorage().then(function () {
-            if (feedback && boton) boton.textContent = 'Actualizando...';
-            location.reload();
-          });
-        }
+        const yaRecargado = sessionStorage.getItem('uneq_recargado_por') === versionRemota;
+        sessionStorage.setItem('uneq_recargado_por', versionRemota);
+        if (!yaRecargado) return recargar();
       }
-      if (feedback && boton) {
-        boton.disabled = false;
-        boton.textContent = huboCambio ? '🔄 Buscar actualización' : '✓ Estás al día';
-        if (!huboCambio) setTimeout(function () { boton.textContent = '🔄 Buscar actualización'; }, 2500);
-      }
+      if (feedback) return recargar();
     }).catch(function (err) {
       console.error('No se pudo revisar la versión:', err);
       if (feedback && boton) { boton.disabled = false; boton.textContent = '🔄 Buscar actualización'; }

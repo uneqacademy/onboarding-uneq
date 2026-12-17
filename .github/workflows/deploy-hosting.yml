@@ -46,6 +46,15 @@ jobs:
         with:
           node-version: 22
 
+      # index.html lleva anotada su propia versión; se copia de version.json
+      # para que nunca quede atrasada.
+      - name: Anotar la versión en index.html
+        run: |
+          version=$(sed -n 's/.*"version"[^"]*"\([^"]*\)".*/\1/p' version.json)
+          test -n "$version"
+          sed -i -E "s/(VERSION_ACTUAL = \")[^\"]*/\1$version/; s/(version-check\.js\?v=)[^\"]*/\1$version/" index.html
+          grep -q "VERSION_ACTUAL = \"$version\"" index.html
+
       - name: Desplegar a Firebase Hosting
         run: npx --yes firebase-tools@15.34.0 deploy --only hosting --project onboarding-uneq --non-interactive
 

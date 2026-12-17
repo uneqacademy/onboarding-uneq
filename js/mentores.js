@@ -21,6 +21,7 @@ import { getAuth, createUserWithEmailAndPassword, signOut as signOutSecundaria, 
 import { aplicarClampTexto } from './texto-clamp.js';
 import { abrirSubirSesion, abrirSesionComoDireccion, pintarPortadaSesiones } from './sesion-mentor.js';
 import { getCurrentRole, setNav } from './main.js';
+import { actualizarCampanaEquipo } from './notificaciones-equipo.js';
 import { programaLabel } from './ciclos.js';
 import { textoPrograma, etiquetaProgramaHtml } from './etiqueta-programa.js';
 
@@ -1140,29 +1141,6 @@ function construirLinkNpsMentoria(mentorId, mentoriaId, tema) {
   return url.href;
 }
 
-export async function actualizarNotificacionesMentor() {
-  const uid = auth.currentUser ? auth.currentUser.uid : null;
-  if (!uid || getCurrentRole() !== 'mentor') return;
-
-  const [boxSnap, boxBeginSnap, preguntasVivoSnap] = await Promise.all([
-    get(ref(db, `box/${uid}`)),
-    get(ref(db, 'boxBegin')),
-    get(ref(db, `preguntasVivo/${uid}`))
-  ]);
-
-  const hayBoxIA = boxSnap.exists() && Object.values(boxSnap.val()).some(p => p.respuesta && p.respuesta.estadoRevision === 'sin_revisar');
-  const hayBoxBegin = boxBeginSnap.exists() && Object.values(boxBeginSnap.val()).some(p => !p.respuesta);
-  let hayVivoSinRevisar = false;
-  if (preguntasVivoSnap.exists()) {
-    Object.values(preguntasVivoSnap.val()).forEach(mentoria => {
-      if (Object.values(mentoria || {}).some(p => !p.revisada)) hayVivoSinRevisar = true;
-    });
-  }
-
-  document.querySelector('.nav-item[data-nav="box-consultas"]')?.classList.toggle('tiene-notificacion', hayBoxIA || hayBoxBegin);
-  document.querySelector('.nav-item[data-nav="dashboard"]')?.classList.toggle('tiene-notificacion', hayVivoSinRevisar);
-}
-
 async function cargarMentoriasView() {
   if (getCurrentRole() !== 'mentor') return;
   const uid = auth.currentUser ? auth.currentUser.uid : null;
@@ -1289,7 +1267,7 @@ async function cargarMentoriasView() {
             try {
               await update(ref(db, `preguntasVivo/${ownerUid}/${mentoriaId}/${preguntaId}`), { revisada: true });
               btn.outerHTML = '<span class="badge badge--activo" style="font-size:10px;">✓ Revisada</span>';
-              await actualizarNotificacionesMentor();
+              await actualizarCampanaEquipo();
             } catch (err) {
               alert('No se pudo marcar. Intenta de nuevo.');
               btn.disabled = false;
@@ -1705,7 +1683,7 @@ export async function cargarBoxMentor() {
   if (filtroAlumnoEl) filtroAlumnoEl.onchange = render;
   if (filtroDesdeEl) filtroDesdeEl.onchange = render;
   if (filtroHastaEl) filtroHastaEl.onchange = render;
-  await actualizarNotificacionesMentor();
+  await actualizarCampanaEquipo();
 }
 
 document.querySelectorAll('.nav-item[data-nav="box-consultas"]').forEach(item => {

@@ -13,7 +13,7 @@ Web estática publicada en dos dominios: el equipo entra por `app.somosuneq.com`
   y `util-pagos.js` (cálculos comunes). Ambas vistas leen y escriben `acuerdosPago/{cicloId}`, con cuotas de id estable y `fechaPago`.
 - `agendamiento/`: módulo aparte para closers y director comercial (ver `DISENO-AGENDAMIENTO.md`).
 - `nps*.html`, `arreglar-correo.html`: páginas sueltas.
-- `version.json` + `js/version-check.js`: aviso de nueva versión.
+- `version.json` + `js/version-check.js`: aviso de nueva versión. La versión de `index.html` (`VERSION_ACTUAL`) la copia de `version.json` el flujo de despliegue; basta con subir `version.json`.
 
 ## Roles (`/usuarios/{uid}`)
 Lista, nombres en pantalla y quién asigna a quién: `js/roles-cuenta.js` (`NOMBRES_ROL`, `ASIGNA`, `MENU_POR_ROL`, `ROLES_LABORATORIO`); el alumno se resuelve por `/alumnoPorAuthUid/{uid}`. Una cuenta puede tener varios roles (`usuarios/{uid}/roles`) y elige con cuál actuar.
@@ -84,6 +84,9 @@ Dos alumnas que comparten ciclo (`ciclos/{id}/alumnoIds`, máx. 2; la primera es
 
 ## Campos de teléfono
 Todos los campos de teléfono llevan selector de país con bandera (`js/telefono-pais.js` + `css/telefono-pais.css`, Chile +56 por defecto). Un campo nuevo solo necesita `type="tel"` o el atributo `data-telefono`: `activarSelectoresTelefono()` lo detecta (también los que se dibujan con JavaScript) y su `.value` sigue siendo el teléfono completo (`+56 987654321`; con `data-telefono-formato="digitos"`, `56987654321`). `data-tel-manual` lo deja para quien lo monte a mano (Nuevo Alumno). La página pública de agendamiento usa intl-tel-input aparte.
+
+## Campanita del equipo
+La campanita de arriba la comparten alumnos (`js/notificaciones.js`) y mentores/copilotos (`js/notificaciones-equipo.js`). La del equipo no guarda nada: calcula los pendientes (`js/pendientes-equipo.js`: respuestas del BOX por revisar, preguntas en vivo sin revisar y sesiones de los últimos 30 días sin asistencia o sin resumen) y cada uno desaparece al resolverse; al abrirlo deja de contar en el número (se recuerda en el dispositivo). El correo por pregunta del BOX lo envía la función `notificarPreguntaBox`.
 
 ## Alumno Demo
 Director, copiloto y mentor pueden "Ver como Alumno" (Dashboard; ids `demo-open|begin|next|exit`, `esDemo:true`). En modo demo `document.body` lleva la clase `modo-demo` (`esModoDemo()` en `main.js`) y la sesión queda mapeada en `alumnoPorAuthUid` hasta salir. **Lo que el demo escribe en lo público no lo ven los alumnos reales**: `js/demo.js` marca lo que se guarda (`...marcaDemo()`) y filtra al leer (`sinDemo`, `ocultarParaAlumno`); también reconoce lo antiguo por el id `demo-` o el nombre "(… · DEMO)". Cada lugar nuevo donde un alumno escriba algo visible para otros debe usar `marcaDemo()` y filtrar al mostrarlo. En las funciones el demo se excluye del ranking y de los avisos. **Reiniciar demo** (botón en la barra amarilla del modo demo, solo Director y Sub-directora): pide a la función `reiniciarDemoProcesar` (`functions/reiniciar-demo.js`, disparada por `mantenimiento/reiniciarDemo/{id}`) que borre TODO lo del demo de los 4 programas: nodos con clave `demo-open|begin|next|exit`, nodos con `esDemo:true`, nodos cuyo `alumnoId`/`alumnoIdPublicador`/`proyectoId` sea de un demo, lo antiguo por nombre y el `soporteChat` del equipo, más sus archivos de Storage; después la web recrea los 4 alumnos demo y recarga. Una sección nueva donde un alumno escriba debe usar `marcaDemo()` o una clave/campo `demo-…`, y si está en una sección raíz nueva, añadirla a `RAICES` de `reiniciar-demo.js`. La sección Contenidos está abierta a los alumnos desde el 4-dic-2026: cada uno ve solo lo publicado de su programa (y la base común), con candado por fase.
