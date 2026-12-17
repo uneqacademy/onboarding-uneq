@@ -925,3 +925,13 @@
 }
 #view-box-alumno #box-alumno-mentores-grid .mentor-card-ia:hover { transform: translateY(-3px); border-color: rgba(34, 211, 238, 0.55); box-shadow: 0 0 22px rgba(47, 118, 255, 0.4), 0 10px 28px rgba(5, 10, 28, 0.6); }
 #view-box-alumno #box-alumno-mentores-grid .mentor-card-ia > img { border: 2px solid var(--lab-cian); box-shadow: 0 0 14px rgba(34, 211, 238, 0.45); }
+
+/* Atracción y Conexión: elegir ángulo y formato de los 3 contenidos */
+.lab-ac__mezcla { margin: 2px 0 6px 26px; padding: 8px 12px; border-left: 2px solid rgba(140, 175, 255, 0.4); display: flex; flex-direction: column; gap: 2px; }
+.lab-ac__presets { margin-top: 0; }
+.lab-ac__slots { display: flex; flex-direction: column; gap: 8px; }
+.lab-ac__slot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--lab-borde); border-radius: 10px; background: rgba(5, 10, 28, 0.45); }
+.lab-ac__num { font-size: 12px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; color: var(--lab-suave); }
+.lab-ac__ang { flex: 1 1 200px; font-size: 13.5px; color: var(--lab-texto); }
+.lab-ac__slot select { font: inherit; font-size: 13.5px; color: var(--lab-texto); background: rgba(5, 10, 28, 0.8); border: 1px solid var(--lab-borde); border-radius: 8px; padding: 6px 10px; }
+#view-laboratorio-ia .lab-ac__generar:disabled { background: #565d70; color: #c3c8d6; opacity: .75; box-shadow: none; transform: none; cursor: not-allowed; }
