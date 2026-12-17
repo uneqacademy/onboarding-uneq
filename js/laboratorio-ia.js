@@ -613,7 +613,7 @@ function botonesEtapa(id, e) {
       : '<button type="button" class="btn btn--primary" data-organico-venta>Elegir y generar contenidos</button>'}</div>`;
   }
   if (!modoUneq && (id === 'atraccion' || id === 'conexion')) {   // alumnos: primero los ángulos, luego los 3 contenidos
-    return `<div class="lab-etapa__acciones"><button type="button" class="btn btn--primary" data-angulos-ac="${id}">Mis ángulos y contenidos</button></div>`;
+    return `<div class="lab-etapa__acciones"><button type="button" class="btn btn--primary" data-angulos-ac="${id}">Definir Ángulos</button></div>`;
   }
   const btnLibre = modoUneq ? `<button type="button" class="btn btn--ghost" data-formatos-libres="${id}">Elegir formatos y cantidad</button>` : '';
   return `${modoUneq ? btnActivos(id) : ''}<div class="lab-etapa__acciones">${btnLibre}<button type="button" class="btn btn--primary" data-generar="${id}">Generar contenidos</button></div>`;
