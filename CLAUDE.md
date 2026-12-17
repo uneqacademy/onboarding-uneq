@@ -13,7 +13,7 @@ Web estática publicada en dos dominios: el equipo entra por `app.somosuneq.com`
   y `util-pagos.js` (cálculos comunes). Ambas vistas leen y escriben `acuerdosPago/{cicloId}`, con cuotas de id estable y `fechaPago`.
 - `agendamiento/`: módulo aparte para closers y director comercial (ver `DISENO-AGENDAMIENTO.md`).
 - `nps*.html`, `arreglar-correo.html`: páginas sueltas.
-- `version.json` + `js/version-check.js`: aviso de nueva versión.
+- `version.json` + `js/version-check.js`: aviso de nueva versión. La versión de `index.html` (`VERSION_ACTUAL`) la copia de `version.json` el flujo de despliegue; basta con subir `version.json`.
 
 ## Roles (`/usuarios/{uid}`)
 Lista, nombres en pantalla y quién asigna a quién: `js/roles-cuenta.js` (`NOMBRES_ROL`, `ASIGNA`, `MENU_POR_ROL`, `ROLES_LABORATORIO`); el alumno se resuelve por `/alumnoPorAuthUid/{uid}`. Una cuenta puede tener varios roles (`usuarios/{uid}/roles`) y elige con cuál actuar.
