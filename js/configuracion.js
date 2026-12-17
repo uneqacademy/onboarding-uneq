@@ -595,7 +595,8 @@ document.getElementById('btn-gami-guardar-puntos')?.addEventListener('click', as
   }
   btn.disabled = true;
   try {
-    await set(ref(db, 'configuracion/gamificacion/puntos'), puntos);
+    // update y no set: no borra lo guardado de acciones que este mes no rigen (el mes anterior se recalcula al cerrarlo).
+    await update(ref(db, 'configuracion/gamificacion/puntos'), puntos);
     btn.textContent = 'Guardado ✓';
     setTimeout(() => { btn.textContent = 'Guardar puntos'; }, 2000);
   } catch (err) {
