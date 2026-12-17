@@ -320,6 +320,7 @@
         ".read": "auth != null && (auth.uid === $mentorId || ((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true)) || root.child('alumnoPorAuthUid').child(auth.uid).exists())",
         "$mentoriaId": {
           "$preguntaId": {
+            "revisada": { ".write": "auth != null && root.child('mentorias').child($mentorId).child($mentoriaId).child('coanfitrionId').val() === auth.uid" },
             ".write": "auth != null && (auth.uid === $mentorId || (!data.exists() && newData.child('alumnoId').val() === root.child('alumnoPorAuthUid').child(auth.uid).val()) || (data.exists() && data.child('alumnoId').val() === root.child('alumnoPorAuthUid').child(auth.uid).val() && data.child('revisada').val() !== true))"
           }
         }
@@ -369,6 +370,7 @@
         ".read": "auth != null && (auth.uid === $mentorId || ((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true)) || root.child('alumnoPorAuthUid').child(auth.uid).exists())",
         ".write": "auth != null && auth.uid === $mentorId",
         "$mentoriaId": {
+          "estado": { ".write": "auth != null && data.parent().child('coanfitrionId').val() === auth.uid" },
           ".write": "auth != null && !newData.exists() && ((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true))",
           "resumenUrl": {
             ".write": "auth != null && ((root.child('usuarios').child(auth.uid).child('roles').child('director').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'director' || root.child('usuarios').child(auth.uid).child('roles').child('subdirectora').val() === true) && root.child('usuarios').child(auth.uid).child('activo').val() !== false) && root.child('mentorias').child($mentorId).child($mentoriaId).exists() && newData.isString() && newData.val().beginsWith('https://firebasestorage.googleapis.com/')"
