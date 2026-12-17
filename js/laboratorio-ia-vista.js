@@ -360,7 +360,7 @@ function htmlAprobar(p) {
   if (p.aprobada) {
     return (p.nota ? `<p class="lab-aprobar__nota">Tu indicación: ${esc(p.nota)}</p>` : '');
   }
-  return `<label class="lab-aprobar__campo"><span>¿Algo que deba tener en cuenta la próxima vez? (opcional)</span><textarea data-nota rows="3" maxlength="400" placeholder="Ej.: no uses la palabra «tips»; termina con algo más cercano">${esc(p.nota || '')}</textarea></label>`;
+  return `<label class="lab-aprobar__campo"><span>Antes de aprobar, ¿Algo que deba tener en cuenta la próxima vez?</span><textarea data-nota rows="3" maxlength="400" placeholder="Ej.: no uses la palabra «tips»; termina con algo más cercano">${esc(p.nota || '')}</textarea></label>`;
 }
 
 function htmlCuerpoVista(p, i, op) {
