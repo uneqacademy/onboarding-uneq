@@ -16,6 +16,27 @@
         }
       }
     },
+    "mentoriasPersonalizadas": {
+      "config": {
+        ".read": "auth != null && root.child('agendamiento/staff').child(auth.uid).child('rol').val() === 'directorComercial'",
+        ".write": "auth != null && root.child('agendamiento/staff').child(auth.uid).child('rol').val() === 'directorComercial'"
+      },
+      "cuposPublicos": {
+        ".read": true,
+        ".write": false
+      },
+      "solicitudes": {
+        "$solicitudId": {
+          ".read": true,
+          ".write": "!data.exists() && newData.hasChildren(['claveSlot', 'nombre', 'correo', 'tema']) && newData.child('nombre').isString() && newData.child('nombre').val().length <= 120 && newData.child('correo').isString() && newData.child('correo').val().length <= 200 && newData.child('tema').isString() && newData.child('tema').val().length <= 1500"
+        }
+      },
+      "reservas": {
+        ".read": "auth != null && root.child('agendamiento/staff').child(auth.uid).child('rol').val() === 'directorComercial'",
+        ".write": false
+      }
+    },
+
     "agendamiento": {
       "config": {
         "general": {
