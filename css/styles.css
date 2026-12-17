@@ -128,15 +128,6 @@ a { color: inherit; }
   cursor: pointer;
   transition: background 0.15s ease;
 }
-.nav-item.tiene-notificacion::after {
-  content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #E74C3C;
-  margin-left: auto;
-  flex-shrink: 0;
-}
 .nav-item:hover { background: rgba(255,255,255,0.06); color: #fff; }
 .nav-item.is-active { background: var(--color-accent); color: #fff; font-weight: 600; }
 
@@ -1912,7 +1903,6 @@ body.tema-alumno-oscuro #sidebar-foto-alumno:hover { transform: scale(1.04); box
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 5C9.6 9.7 12.3 12.4 17 13C12.3 13.6 9.6 16.3 9 21C8.4 16.3 5.7 13.6 1 13C5.7 12.4 8.4 9.7 9 5Z'/%3E%3Cpath d='M19 2C19.3 4.2 20.8 5.7 23 6C20.8 6.3 19.3 7.8 19 10C18.7 7.8 17.2 6.3 15 6C17.2 5.7 18.7 4.2 19 2Z'/%3E%3C/svg%3E") center / contain no-repeat;
   animation: nav-ia-brillo 3.4s ease-in-out infinite;
 }
-.nav-item:is([data-nav="box-consultas"], [data-nav="laboratorio-ia"], [data-nav="laboratorio-uneq"]).tiene-notificacion::after { order: 2; }
 @keyframes nav-ia-brillo {
   0%, 100% { opacity: 0.8; transform: scale(1); }
   50% { opacity: 1; transform: scale(1.2) rotate(8deg); }

@@ -28,7 +28,7 @@ import { cargarBitacoraParaCiclo } from './bitacora.js';
 import { generarPdfAcuerdo } from './pdf-acuerdo.js';
 import './respaldo.js';
 import { cargarMiEvaluacionCoach } from './coaches.js';
-import { cargarDashboardMentor, cargarAlumnosMentor, cargarPerfilMentor, cargarMentoriasView, cargarBoxMentor, actualizarNotificacionesMentor } from './mentores.js';
+import { cargarDashboardMentor, cargarAlumnosMentor, cargarPerfilMentor, cargarMentoriasView, cargarBoxMentor } from './mentores.js';
 import { cargarSesionesBeginCoach } from './dashboard-coach.js';
 import { actualizarCampanaEquipo } from './notificaciones-equipo.js';
 
@@ -1858,7 +1858,6 @@ export async function initAlumnosModule() {
     await cargarPerfilMentor();
     await cargarMentoriasView();
     await cargarBoxMentor();
-    await actualizarNotificacionesMentor();
   }
 }
 
