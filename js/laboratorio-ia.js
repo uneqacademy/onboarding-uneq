@@ -740,7 +740,7 @@ function htmlAngulo(a, editando) {
   }
   return `
     <div class="lab-angulo ${a.aprobado ? 'lab-angulo--ok' : ''}" data-id="${esc(a.id)}">
-      <div class="lab-angulo__cab"><span class="lab-angulo__num">Ángulo ${esc(a.numero)}</span>${a.aprobado ? '<span class="lab-angulo__ok">Aprobado ✓</span>' : '<span class="lab-angulo__pend">Por aprobar</span>'}</div>
+      <div class="lab-angulo__cab" ${esAC() ? `data-ang-abrir="${esc(a.id)}" title="Tocar para cerrar"` : ''}><span class="lab-angulo__num">Ángulo ${esc(a.numero)}</span>${a.aprobado ? '<span class="lab-angulo__ok">Aprobado ✓</span>' : '<span class="lab-angulo__pend">Por aprobar</span>'}</div>
       <div class="lab-angulo__titulo">${esc(a.titulo)}</div>
       ${a.descripcion ? `<p class="lab-angulo__desc">${esc(a.descripcion)}</p>` : ''}
       <div class="lab-acciones-pieza">
@@ -751,20 +751,75 @@ function htmlAngulo(a, editando) {
     </div>`;
 }
 
+const ANGULOS_POR_PAGINA = 10;
+let pagAng = 1;          // página de la lista (Atracción y Conexión)
+let abiertoAng = null;   // el único ángulo con su caja abierta
+
+// Lista apilada: una línea por ángulo (los más nuevos primero), de 10 en 10. Al tocar una línea se abre su caja y se cierra la anterior.
+function htmlListaAC(editandoId) {
+  const orden = [...angulos].sort((a, b) => b.numero - a.numero);
+  if (editandoId) abiertoAng = editandoId;
+  const paginas = Math.max(1, Math.ceil(orden.length / ANGULOS_POR_PAGINA));
+  const ya = orden.findIndex(a => a.id === abiertoAng);
+  if (editandoId && ya >= 0) pagAng = Math.floor(ya / ANGULOS_POR_PAGINA) + 1;
+  pagAng = Math.min(Math.max(1, pagAng), paginas);
+  const filas = orden.slice((pagAng - 1) * ANGULOS_POR_PAGINA, pagAng * ANGULOS_POR_PAGINA).map(a => (a.id === abiertoAng
+    ? htmlAngulo(a, a.id === editandoId)
+    : `<button type="button" class="lab-angrow ${a.aprobado ? 'lab-angrow--ok' : ''}" data-ang-abrir="${esc(a.id)}">
+        <span class="lab-angulo__num">Ángulo ${esc(a.numero)}</span>
+        <span class="lab-angrow__t">${esc(a.titulo)}</span>
+        ${a.aprobado ? '<span class="lab-angulo__ok">Aprobado ✓</span>' : '<span class="lab-angulo__pend">Por aprobar</span>'}
+        <span class="lab-angrow__f" aria-hidden="true">▾</span>
+      </button>`)).join('');
+  const paginador = paginas > 1 ? `
+    <div class="lab-pager">
+      <button type="button" class="btn btn--ghost" data-ang-pag="-1" ${pagAng <= 1 ? 'disabled' : ''}>‹ Más nuevos</button>
+      <span>Página ${pagAng} de ${paginas}</span>
+      <button type="button" class="btn btn--ghost" data-ang-pag="1" ${pagAng >= paginas ? 'disabled' : ''}>Más antiguos ›</button>
+    </div>` : '';
+  return `<p class="text-soft lab-angulos__total">Tienes ${orden.length} ángulo${orden.length === 1 ? '' : 's'}. Toca uno para ver el detalle.</p><div class="lab-angrows">${filas}</div>${paginador}`;
+}
+
 function pintarAngulos(editandoId) {
   const lista = document.getElementById('lab-angulos-lista');
   if (!lista) return;
-  lista.innerHTML = angulos.length
-    ? angulos.map(a => htmlAngulo(a, a.id === editandoId)).join('')
-    : '<p class="text-soft">Aún no tienes ángulos. Crea los primeros 3 y revísalos: puedes editarlos, borrarlos y aprobarlos antes de generar contenidos.</p>';
+  lista.innerHTML = !angulos.length
+    ? '<p class="text-soft">Aún no tienes ángulos. Crea los primeros 3 y revísalos: puedes editarlos, borrarlos y aprobarlos antes de generar contenidos.</p>'
+    : esAC() ? htmlListaAC(editandoId)
+    : angulos.map(a => htmlAngulo(a, a.id === editandoId)).join('');
   if (esAC()) pintarOpcionesAC(); else pintarOpcionesPagado();
 }
 
 /* --- Atracción y Conexión: cada clic crea 3 contenidos; cada uno con su ángulo aprobado y su formato --- */
 
 const esAC = () => etapaPanel === 'atraccion' || etapaPanel === 'conexion';
-let selAC = null;   // { modo: 'aleatorio' | 'unico', unico: id, mezcla: Set | null (null = los últimos 3), formatos: [f, f, f] }
-function reiniciarSeleccionAC() { selAC = { modo: 'aleatorio', unico: '', mezcla: null, formatos: ['reel', 'reel', 'reel'] }; }
+let selAC = null;   // { sel: [ids elegidos, máx. 3], formatos: [f, f, f], abierto: bool, buscar: texto, aviso: texto }
+function reiniciarSeleccionAC() { selAC = { sel: [], formatos: ['reel', 'reel', 'reel'], abierto: false, buscar: '', aviso: '' }; }
+
+const normalizarBusqueda = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function fechaAngulo(a) {
+  if (!a || !a.creadoEn) return '';
+  const d = new Date(a.creadoEn);
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+}
+// Ángulos aprobados que cumplen la búsqueda (por tema, número o fecha), los más nuevos primero.
+function angulosFiltradosAC(aprobados, texto) {
+  const q = normalizarBusqueda(texto).trim();
+  const nuevos = [...aprobados].sort((x, y) => y.numero - x.numero);
+  if (!q) return nuevos;
+  return nuevos.filter(a => normalizarBusqueda(`${a.numero} ángulo ${a.numero} ${a.titulo} ${a.descripcion} ${fechaAngulo(a)}`).includes(q));
+}
+function htmlOpcionesAC(aprobados) {
+  const lista = angulosFiltradosAC(aprobados, selAC.buscar);
+  if (!lista.length) return '<p class="text-soft">No encontré ángulos con esa búsqueda.</p>';
+  return lista.map(a => {
+    const puesto = selAC.sel.includes(a.id);
+    return `<button type="button" class="lab-ac__op ${puesto ? 'lab-ac__op--sel' : ''}" data-ac-elegir="${esc(a.id)}" aria-pressed="${puesto}">
+      <span class="lab-ac__op-t"><strong>Ángulo ${esc(a.numero)}:</strong> ${esc(a.titulo)}</span>
+      <span class="lab-ac__op-f">${puesto ? '✓ ' : ''}${esc(fechaAngulo(a))}</span>
+    </button>`;
+  }).join('');
+}
 
 function pintarOpcionesAC() {
   const cont = document.getElementById('lab-pagado-opciones');
@@ -773,14 +828,11 @@ function pintarOpcionesAC() {
   const aprobados = angulos.filter(a => a.aprobado);
   const permitidos = (datos.etapas[etapaPanel] || {}).formatos || ['reel'];
   const nombreFormato = f => (datos.formatos[f] || {}).nombre || f;
-  // «Aleatorio»: 1 contenido por ángulo, con los últimos 3 ángulos aprobados (o los que la persona marque si tiene más de 3).
-  if (selAC.mezcla) {
-    selAC.mezcla = new Set([...selAC.mezcla].filter(id => aprobados.some(a => a.id === id)));
-    if (!selAC.mezcla.size) selAC.mezcla = null;
-  }
-  const mezcla = selAC.mezcla ? aprobados.filter(a => selAC.mezcla.has(a.id)) : aprobados.slice(-3);
-  if (selAC.modo === 'unico' && !aprobados.some(a => a.id === selAC.unico)) { selAC.modo = 'aleatorio'; selAC.unico = ''; }
-  const anguloDe = i => (selAC.modo === 'unico' ? aprobados.find(a => a.id === selAC.unico) : mezcla[i % mezcla.length]);
+  selAC.sel = selAC.sel.filter(id => aprobados.some(a => a.id === id)).slice(0, 3);
+  // Ninguno elegido = los últimos 3 aprobados. Uno = 3 contenidos de ese ángulo. Dos o tres = 1 por ángulo.
+  const elegidos = selAC.sel.map(id => aprobados.find(a => a.id === id));
+  const usados = elegidos.length ? elegidos : aprobados.slice(-3);
+  const anguloDe = i => (elegidos.length === 1 ? elegidos[0] : usados[i % usados.length]);
   selAC.formatos = selAC.formatos.map(f => (permitidos.includes(f) ? f : permitidos[0]));
   const puede = aprobados.length > 0;
   const varios = permitidos.length > 1;
@@ -797,16 +849,26 @@ function pintarOpcionesAC() {
     </div>`;
   }).join('');
 
+  const resumen = !elegidos.length
+    ? 'No elegiste ninguno: usaré tus 3 últimos ángulos.'
+    : elegidos.length === 1 ? 'Haré los 3 contenidos con este ángulo.' : 'Haré 1 contenido por cada ángulo elegido.';
+
   cont.innerHTML = `
     <h5>¿Con qué ángulo?</h5>
     ${puede ? `
-      <label class="lab-estrategia__opcion"><input type="radio" name="lab-ac-modo" value="aleatorio" ${selAC.modo === 'aleatorio' ? 'checked' : ''}> <span><strong>Aleatorio</strong> <span class="text-soft">· 1 contenido de cada uno de tus últimos ángulos aprobados</span></span></label>
-      ${selAC.modo === 'aleatorio' && aprobados.length > 3 ? `
-        <div class="lab-ac__mezcla">
-          <p class="text-soft">Tienes más de 3 ángulos. La mezcla usa hasta 3: por defecto los últimos; marca los que prefieras.</p>
-          ${aprobados.map(a => `<label class="lab-estrategia__opcion"><input type="checkbox" data-ac-mezcla value="${esc(a.id)}" ${mezcla.some(m => m.id === a.id) ? 'checked' : ''}> <span><strong>Ángulo ${esc(a.numero)}:</strong> ${esc(a.titulo)}</span></label>`).join('')}
+      <button type="button" class="btn btn--ghost lab-ac__abrir" data-ac-abrir aria-expanded="${selAC.abierto}">${selAC.abierto ? 'Cerrar la lista ▴' : 'Elegir ángulos ▾'}</button>
+      ${selAC.abierto ? `
+        <div class="lab-ac__picker">
+          <input type="search" class="lab-ac__buscar" data-ac-buscar placeholder="Buscar por tema, número o fecha (ej.: 17/12)" value="${esc(selAC.buscar)}" autocomplete="off">
+          <div class="lab-ac__opciones" data-ac-opciones>${htmlOpcionesAC(aprobados)}</div>
         </div>` : ''}
-      ${aprobados.map(a => `<label class="lab-estrategia__opcion"><input type="radio" name="lab-ac-modo" value="${esc(a.id)}" ${selAC.modo === 'unico' && selAC.unico === a.id ? 'checked' : ''}> <span><strong>Ángulo ${esc(a.numero)}:</strong> ${esc(a.titulo)} <span class="text-soft">· 3 contenidos de este ángulo</span></span></label>`).join('')}`
+      ${selAC.aviso ? `<p class="lab-ac__aviso">${esc(selAC.aviso)}</p>` : ''}
+      <div class="lab-ac__elegidos">
+        ${elegidos.length
+          ? elegidos.map(a => `<button type="button" class="lab-ac__chip" data-ac-quitar="${esc(a.id)}" title="Quitar este ángulo">Ángulo ${esc(a.numero)}: ${esc(a.titulo)} <span aria-hidden="true">✕</span></button>`).join('')
+          : ''}
+        <p class="text-soft lab-ac__resumen">${esc(resumen)} <span>(Puedes elegir hasta 3.)</span></p>
+      </div>`
       : '<p class="text-soft">Aprueba al menos un ángulo para poder elegirlo aquí.</p>'}
     <h5>¿Qué formato quieres?</h5>
     ${varios && tieneReel && tieneCarrusel ? `
@@ -820,16 +882,27 @@ function pintarOpcionesAC() {
     ${puede ? '' : '<p class="text-soft lab-pagado__nota">El botón se activa cuando tengas al menos un ángulo aprobado.</p>'}
     <button type="button" class="btn btn--primary lab-ac__generar" id="lab-ac-generar" data-generar-pagado ${puede ? '' : 'disabled'}>Generar contenidos</button>`;
 
-  cont.querySelectorAll('input[name="lab-ac-modo"]').forEach(r => r.addEventListener('change', () => {
-    if (r.value === 'aleatorio') { selAC.modo = 'aleatorio'; selAC.unico = ''; } else { selAC.modo = 'unico'; selAC.unico = r.value; }
+  const abrir = cont.querySelector('[data-ac-abrir]');
+  if (abrir) abrir.addEventListener('click', () => { selAC.abierto = !selAC.abierto; selAC.aviso = ''; pintarOpcionesAC(); });
+  const buscar = cont.querySelector('[data-ac-buscar]');
+  if (buscar) buscar.addEventListener('input', () => {
+    selAC.buscar = buscar.value;
+    cont.querySelector('[data-ac-opciones]').innerHTML = htmlOpcionesAC(aprobados);   // solo la lista: el cursor no se pierde
+  });
+  const opciones = cont.querySelector('[data-ac-opciones]');
+  if (opciones) opciones.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-ac-elegir]');
+    if (!b) return;
+    const id = b.dataset.acElegir;
+    if (selAC.sel.includes(id)) { selAC.sel = selAC.sel.filter(x => x !== id); selAC.aviso = ''; }
+    else if (selAC.sel.length >= 3) { selAC.aviso = 'Puedes elegir hasta 3 ángulos. Quita uno de abajo para elegir otro.'; }
+    else { selAC.sel.push(id); selAC.aviso = ''; }
+    const pos = opciones.scrollTop;
     pintarOpcionesAC();
-  }));
-  cont.querySelectorAll('[data-ac-mezcla]').forEach(c => c.addEventListener('change', () => {
-    const marcados = new Set([...cont.querySelectorAll('[data-ac-mezcla]:checked')].map(x => x.value));
-    if (marcados.size < 1 || marcados.size > 3) { c.checked = !c.checked; return; }   // entre 1 y 3 ángulos
-    selAC.mezcla = marcados;
-    pintarOpcionesAC();
-  }));
+    const nuevas = document.querySelector('#lab-pagado-opciones [data-ac-opciones]');
+    if (nuevas) nuevas.scrollTop = pos;
+  });
+  cont.querySelectorAll('[data-ac-quitar]').forEach(b => b.addEventListener('click', () => { selAC.sel = selAC.sel.filter(x => x !== b.dataset.acQuitar); selAC.aviso = ''; pintarOpcionesAC(); }));
   cont.querySelectorAll('[data-ac-formato]').forEach(s => s.addEventListener('change', () => { selAC.formatos[Number(s.dataset.acFormato)] = s.value; }));
   cont.querySelectorAll('[data-ac-preset]').forEach(b => b.addEventListener('click', () => { selAC.formatos = b.dataset.acPreset.split(','); pintarOpcionesAC(); }));
   const btn = cont.querySelector('#lab-ac-generar');
@@ -936,6 +1009,8 @@ async function abrirPagado(etapa) {
   angulosElegidos.clear();
   angulos = [];
   if (esAC()) reiniciarSeleccionAC();
+  pagAng = 1;
+  abiertoAng = null;
   const cont = document.getElementById('lab-pagado');
   if (!cont) return;
   if (!alternarPanel('pagado-' + etapaPanel)) return;
@@ -967,12 +1042,16 @@ async function abrirPagado(etapa) {
     btn.disabled = true;
     const original = btn.textContent;
     btn.textContent = 'Creando ángulos…';
-    try { await llamarAngulos('angulosGenerar'); pintarAngulos(); } catch (ex) { mostrarError(ex, 'No se pudieron crear los ángulos. Intenta de nuevo.'); }
+    try { await llamarAngulos('angulosGenerar'); pagAng = 1; abiertoAng = null; pintarAngulos(); } catch (ex) { mostrarError(ex, 'No se pudieron crear los ángulos. Intenta de nuevo.'); }
     btn.disabled = false;
     btn.textContent = original;
   });
 
   document.getElementById('lab-angulos-lista').addEventListener('click', async (ev) => {
+    const abrir = ev.target.closest('[data-ang-abrir]');
+    if (abrir) { abiertoAng = abiertoAng === abrir.dataset.angAbrir ? null : abrir.dataset.angAbrir; pintarAngulos(); return; }
+    const pag = ev.target.closest('[data-ang-pag]');
+    if (pag) { pagAng += Number(pag.dataset.angPag); abiertoAng = null; pintarAngulos(); return; }
     const b = ev.target.closest('[data-ang-act]');
     if (!b) return;
     const card = b.closest('.lab-angulo');
@@ -980,7 +1059,7 @@ async function abrirPagado(etapa) {
     const act = b.dataset.angAct;
     limpiarError();
     try {
-      if (act === 'editar') { pintarAngulos(id); return; }
+      if (act === 'editar') { abiertoAng = id; pintarAngulos(id); return; }
       if (act === 'cancelar') { pintarAngulos(); return; }
       b.disabled = true;
       if (act === 'aprobar') {
@@ -991,6 +1070,7 @@ async function abrirPagado(etapa) {
       } else if (act === 'borrar') {
         if (!confirm('¿Borrar este ángulo? Los demás conservan su número.')) { b.disabled = false; return; }
         await llamarAngulos('anguloBorrar', { id });
+        if (abiertoAng === id) abiertoAng = null;
       } else if (act === 'guardar') {
         const titulo = card.querySelector('[data-ang="titulo"]').value.trim();
         const descripcion = card.querySelector('[data-ang="descripcion"]').value.trim();
