@@ -20,6 +20,8 @@
     "rewrites": [
       { "source": "/agenda", "destination": "/agendamiento/agendamiento.html" },
       { "source": "/agenda/", "destination": "/agendamiento/agendamiento.html" },
+      { "source": "/mentoria", "destination": "/agendamiento/mentoria.html" },
+      { "source": "/mentoria/", "destination": "/agendamiento/mentoria.html" },
       { "source": "/test", "destination": "/test.html" },
       { "source": "/test/", "destination": "/test.html" }
     ],

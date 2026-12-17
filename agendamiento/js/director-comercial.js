@@ -793,6 +793,7 @@ async function cargarCalendariosGoogle() {
     calendariosGoogle = null;
   }
   renderCalendariosGoogle();
+  renderMentorias();
 }
 
 function renderCalendariosGoogle() {
@@ -872,6 +873,213 @@ async function pedirListaCalendarios() {
 document.getElementById('cal-actualizar').addEventListener('click', pedirListaCalendarios);
 /* --- fin calendarios de Google --- */
 
+/* --- MENTORÍAS CON ALUMNOS: agenda pública /mentoria para mentorías personalizadas con Maca y Felipe ---
+   Config en mentoriasPersonalizadas/config (la lee el servidor para armar los horarios y crear el evento en
+   el calendario de destino). Lo que se edita acá vive en este objeto hasta que se pulsa Guardar. */
+const URL_MENTORIAS = 'https://app.somosuneq.com/mentoria';
+const DIAS_MP = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'];
+const DIAS_MP_LABEL = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+const HORAS_MP = Array.from({ length: 21 }, (_, i) => `${String(9 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
+let mentoriasConfig = null, mentoriasReservas = [], mentoriasCupos = null, arrastreMP = false, valorArrastreMP = false;
+
+function configMentoriasPorDefecto() {
+  const items = (calendariosGoogle && calendariosGoogle.items) || [];
+  const agencia = items.find(i => /agencia uneq/i.test(i.nombre));
+  return {
+    activo: false, titulo: 'Mentoría personalizada con Maca y Felipe', descripcion: 'Elige el día y horario que más te acomode.',
+    duracionMinutos: 60, colchonMinutos: 10, anticipacionMinimaHoras: 24, diasMaximoFuturo: 21, soloAlumnos: true,
+    calendarioDestino: agencia ? { id: agencia.id, nombre: agencia.nombre } : null, calendariosOcupado: [],
+    disponibilidad: Object.fromEntries(DIAS_MP.map((d, i) => [d, HORAS_MP.map((h, k) => i < 5 && k >= 2 && k < 18)]))
+  };
+}
+
+async function cargarMentorias() {
+  try {
+    const [cfgSnap, resSnap, cuposSnap] = await Promise.all([
+      get(ref(db, 'mentoriasPersonalizadas/config')), get(ref(db, 'mentoriasPersonalizadas/reservas')), get(ref(db, 'mentoriasPersonalizadas/cuposPublicos'))
+    ]);
+    mentoriasConfig = { ...configMentoriasPorDefecto(), ...(cfgSnap.exists() ? cfgSnap.val() : {}) };
+    mentoriasConfig.calendariosOcupado = Object.values(mentoriasConfig.calendariosOcupado || {});
+    DIAS_MP.forEach(d => { if (!Array.isArray(mentoriasConfig.disponibilidad[d])) mentoriasConfig.disponibilidad[d] = HORAS_MP.map(() => false); });
+    mentoriasReservas = resSnap.exists() ? Object.entries(resSnap.val()).map(([id, r]) => ({ id, ...r })) : [];
+    mentoriasCupos = cuposSnap.exists() ? cuposSnap.val() : null;
+  } catch (err) {
+    console.error('No se pudo cargar la configuración de mentorías:', err);
+    mostrarToast('⚠️ No se pudo cargar la sección de mentorías');
+    return;
+  }
+  renderMentorias();
+}
+
+function renderMentorias() {
+  const cfg = mentoriasConfig;
+  if (!cfg) return;
+  const cont = document.getElementById('mp-contenido');
+  const items = (calendariosGoogle && Array.isArray(calendariosGoogle.items)) ? calendariosGoogle.items : [];
+  const idsLista = new Set(items.map(i => i.id));
+  const destinoId = cfg.calendarioDestino && cfg.calendarioDestino.id;
+  const extras = cfg.calendariosOcupado.filter(id => !idsLista.has(id)).map(id => ({ id, nombre: id }));
+  const todos = [...items, ...extras];
+  const opcionesDestino = (destinoId && !idsLista.has(destinoId) ? [{ id: destinoId, nombre: cfg.calendarioDestino.nombre || destinoId }] : []).concat(items)
+    .map(i => `<option value="${esc(i.id)}" ${i.id === destinoId ? 'selected' : ''}>${esc(i.nombre)}</option>`).join('');
+
+  const estadoHorarios = !cfg.activo ? 'Cerrado: los alumnos ven "no hay horarios por ahora".'
+    : mentoriasCupos && mentoriasCupos.actualizadoEn
+      ? `Se ofrecen ${Object.values(mentoriasCupos.dias || {}).reduce((n, l) => n + (l || []).length, 0)} horarios en los próximos ${cfg.diasMaximoFuturo} días (actualizado ${new Date(mentoriasCupos.actualizadoEn).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' })}${mentoriasCupos.error ? ' — con un error al leer Google Calendar' : ''}).`
+      : 'Guarda los cambios para que se calculen los horarios.';
+
+  cont.innerHTML = `
+    <div class="ag-panel" style="margin-bottom:16px;">
+      <label style="display:flex; gap:10px; align-items:center; font-weight:600; cursor:pointer;"><input type="checkbox" id="mp-activo" ${cfg.activo ? 'checked' : ''}> Mentorías abiertas a reservas</label>
+      <p class="ag-sub" style="margin:8px 0 12px;">${esc(estadoHorarios)}</p>
+      <label style="font-size:13px; color:var(--color-ink-soft);">Link para compartir con los alumnos</label>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:4px;">
+        <input type="text" readonly id="mp-link" value="${URL_MENTORIAS}" style="flex:1; min-width:220px; padding:10px 12px; border:1px solid var(--color-border); border-radius:8px; background:var(--color-surface-alt);">
+        <button type="button" class="ag-btn ag-btn--ghost" style="width:auto;" id="mp-copiar">Copiar link</button>
+        <a class="ag-btn ag-btn--ghost" style="width:auto; text-decoration:none;" href="${URL_MENTORIAS}" target="_blank" rel="noopener">Ver página</a>
+      </div>
+    </div>
+
+    <div class="ag-panel" style="margin-bottom:16px;">
+      <h2 style="font-size:15px;">Datos de la mentoría</h2>
+      <div class="ag-field"><label>Título (lo ven los alumnos)</label><input type="text" data-mp="titulo" maxlength="120" value="${esc(cfg.titulo)}"></div>
+      <div class="ag-field"><label>Texto debajo del título</label><input type="text" data-mp="descripcion" maxlength="300" value="${esc(cfg.descripcion || '')}"></div>
+      <div class="adm-fila">
+        <div class="ag-field"><label>Duración (minutos)</label><input type="number" min="15" step="15" data-mp="duracionMinutos" value="${esc(cfg.duracionMinutos)}"></div>
+        <div class="ag-field"><label>Colchón antes y después (minutos)</label><input type="number" min="0" step="5" data-mp="colchonMinutos" value="${esc(cfg.colchonMinutos)}"></div>
+      </div>
+      <div class="adm-fila">
+        <div class="ag-field"><label>Anticipación mínima (horas)</label><input type="number" min="0" data-mp="anticipacionMinimaHoras" value="${esc(cfg.anticipacionMinimaHoras)}"></div>
+        <div class="ag-field"><label>Cuántos días hacia adelante se puede reservar</label><input type="number" min="1" max="90" data-mp="diasMaximoFuturo" value="${esc(cfg.diasMaximoFuturo)}"></div>
+      </div>
+      <label style="display:flex; gap:10px; align-items:flex-start; cursor:pointer; font-size:14px;"><input type="checkbox" data-mp-check="soloAlumnos" ${cfg.soloAlumnos ? 'checked' : ''} style="margin-top:3px;"> <span>Solo alumnos: el correo que escriban debe ser el de su ficha en la app. Si lo desmarcas, cualquiera con el link puede reservar.</span></label>
+    </div>
+
+    <div class="ag-panel" style="margin-bottom:16px;">
+      <h2 style="font-size:15px;">Calendarios</h2>
+      <p class="ag-sub" style="margin-bottom:10px;">Cada mentoría se crea con su Meet en el calendario de destino e invita al alumno. Ese calendario cuenta siempre como ocupado, y puedes sumar otros para que nunca se solape con nada.</p>
+      ${items.length ? `
+      <div class="ag-field"><label>Calendario de destino</label><select id="mp-destino">${opcionesDestino}</select></div>
+      <label style="font-size:13px; color:var(--color-ink-soft);">Además, no ofrecer horarios en que esté ocupado:</label>
+      <div id="mp-cruzar" style="margin-top:6px;">${todos.map(i => `
+        <label style="display:flex; align-items:center; gap:10px; padding:5px 0; font-size:14px; cursor:pointer;">
+          <input type="checkbox" data-mp-cal="${esc(i.id)}" ${i.id === destinoId || cfg.calendariosOcupado.includes(i.id) ? 'checked' : ''} ${i.id === destinoId ? 'disabled' : ''}>
+          <span>${esc(i.nombre)}${i.id === destinoId ? ' <em style="color:var(--color-ink-soft);">(destino, siempre cuenta)</em>' : ''}</span>
+        </label>`).join('')}</div>`
+      : '<p style="color:var(--color-ink-soft);">Primero carga tus calendarios: ve a "Calendarios de Google" y pulsa "Actualizar lista de calendarios".</p>'}
+    </div>
+
+    <div class="ag-panel" style="margin-bottom:16px;">
+      <h2 style="font-size:15px;">Horarios en que ofrecen mentorías</h2>
+      <p class="ag-sub" style="margin-bottom:10px;">Marca (o arrastra) las franjas de la semana, en hora de Chile. Se repiten cada semana y se descuenta todo lo que esté ocupado en los calendarios de arriba.</p>
+      <div class="adm-disp-grid" id="mp-disp-grid"></div>
+    </div>
+
+    <button type="button" class="ag-btn ag-btn--primario" style="width:auto;" id="mp-guardar">Guardar cambios</button>
+
+    <h2 style="font-size:16px; margin:28px 0 10px;">Mentorías agendadas</h2>
+    <table class="adm-tabla" id="tabla-mentorias">
+      <thead><tr><th>Fecha</th><th>Alumno</th><th>Contacto</th><th>Qué quiere trabajar</th><th>Ficha</th></tr></thead>
+      <tbody></tbody>
+    </table>`;
+
+  // Campos de texto y números
+  cont.querySelectorAll('[data-mp]').forEach(input => {
+    input.addEventListener('input', () => { cfg[input.dataset.mp] = input.type === 'number' ? Number(input.value) : input.value; });
+  });
+  cont.querySelector('[data-mp-check="soloAlumnos"]').addEventListener('change', (e) => { cfg.soloAlumnos = e.target.checked; });
+  document.getElementById('mp-activo').addEventListener('change', (e) => { cfg.activo = e.target.checked; });
+  document.getElementById('mp-copiar').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(URL_MENTORIAS); mostrarToast('✅ Link copiado'); }
+    catch (err) { document.getElementById('mp-link').select(); mostrarToast('Selecciona el link y cópialo con Ctrl+C'); }
+  });
+  const destino = document.getElementById('mp-destino');
+  if (destino) {
+    destino.addEventListener('change', () => {
+      const it = todos.find(i => i.id === destino.value);
+      cfg.calendarioDestino = it ? { id: it.id, nombre: it.nombre } : null;
+      renderMentorias();
+    });
+    cont.querySelectorAll('[data-mp-cal]').forEach(chk => {
+      chk.addEventListener('change', () => {
+        const id = chk.dataset.mpCal;
+        cfg.calendariosOcupado = chk.checked ? [...new Set([...cfg.calendariosOcupado, id])] : cfg.calendariosOcupado.filter(x => x !== id);
+      });
+    });
+  }
+
+  // Cuadrícula semanal (clic o arrastrar)
+  const grid = document.getElementById('mp-disp-grid');
+  let html = '<div></div>' + DIAS_MP_LABEL.map(d => `<div class="cabecera">${d}</div>`).join('');
+  HORAS_MP.forEach((hora, h) => {
+    html += `<div class="hora-label">${hora}</div>`;
+    DIAS_MP.forEach(dia => { html += `<div class="adm-disp-celda ${cfg.disponibilidad[dia][h] ? 'is-activa' : ''}" data-dia="${dia}" data-h="${h}"></div>`; });
+  });
+  grid.innerHTML = html;
+  const aplicar = (celda, valor) => { cfg.disponibilidad[celda.dataset.dia][Number(celda.dataset.h)] = valor; celda.classList.toggle('is-activa', valor); };
+  grid.querySelectorAll('.adm-disp-celda').forEach(celda => {
+    const empezar = (e) => { e.preventDefault(); arrastreMP = true; valorArrastreMP = !cfg.disponibilidad[celda.dataset.dia][Number(celda.dataset.h)]; aplicar(celda, valorArrastreMP); };
+    celda.addEventListener('mousedown', empezar);
+    celda.addEventListener('touchstart', empezar, { passive: false });
+    celda.addEventListener('mouseenter', () => { if (arrastreMP) aplicar(celda, valorArrastreMP); });
+  });
+  grid.addEventListener('touchmove', (e) => {
+    if (!arrastreMP) return;
+    e.preventDefault();
+    const t = e.touches[0];
+    const el = document.elementFromPoint(t.clientX, t.clientY);
+    if (el && el.classList.contains('adm-disp-celda')) aplicar(el, valorArrastreMP);
+  }, { passive: false });
+
+  document.getElementById('mp-guardar').addEventListener('click', guardarMentorias);
+  renderReservasMentorias();
+}
+document.addEventListener('mouseup', () => { arrastreMP = false; });
+document.addEventListener('touchend', () => { arrastreMP = false; });
+
+async function guardarMentorias() {
+  const cfg = mentoriasConfig;
+  if (!cfg.calendarioDestino || !cfg.calendarioDestino.id) { mostrarToast('⚠️ Elige el calendario de destino'); return; }
+  if (!(cfg.duracionMinutos >= 15)) { mostrarToast('⚠️ La duración debe ser de al menos 15 minutos'); return; }
+  const boton = document.getElementById('mp-guardar');
+  boton.disabled = true;
+  try {
+    await set(ref(db, 'mentoriasPersonalizadas/config'), {
+      activo: !!cfg.activo, titulo: String(cfg.titulo || '').trim() || 'Mentoría personalizada', descripcion: String(cfg.descripcion || '').trim(),
+      duracionMinutos: cfg.duracionMinutos, colchonMinutos: Math.max(0, cfg.colchonMinutos || 0),
+      anticipacionMinimaHoras: Math.max(0, cfg.anticipacionMinimaHoras || 0), diasMaximoFuturo: Math.min(90, Math.max(1, cfg.diasMaximoFuturo || 21)),
+      soloAlumnos: !!cfg.soloAlumnos, calendarioDestino: cfg.calendarioDestino,
+      calendariosOcupado: cfg.calendariosOcupado.filter(id => id !== cfg.calendarioDestino.id), disponibilidad: cfg.disponibilidad
+    });
+    mostrarToast(cfg.activo ? '✅ Guardado. En un momento se actualizan los horarios que ven los alumnos.' : '✅ Guardado. Las reservas siguen cerradas hasta que marques "abiertas".');
+    setTimeout(async () => { try { const s = await get(ref(db, 'mentoriasPersonalizadas/cuposPublicos')); mentoriasCupos = s.exists() ? s.val() : null; renderMentorias(); } catch (e) { /* no es crítico */ } }, 6000);
+  } catch (err) {
+    console.error('No se pudo guardar la configuración de mentorías:', err);
+    mostrarToast('⚠️ No se pudo guardar: ' + err.message);
+  } finally { boton.disabled = false; }
+}
+
+function renderReservasMentorias() {
+  const desde = Date.now() - 86400000;
+  const lista = mentoriasReservas.filter(r => r.inicioMs >= desde).sort((a, b) => a.inicioMs - b.inicioMs);
+  document.querySelector('#tabla-mentorias tbody').innerHTML = lista.map(r => `
+    <tr>
+      <td data-th="Fecha">${esc(new Date(r.inicioMs).toLocaleString('es-CL', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }))}</td>
+      <td data-th="Alumno">${esc(r.nombre)}</td>
+      <td data-th="Contacto" style="overflow-wrap:anywhere;">${esc(r.telefono || '—')}<br><span style="color:var(--color-ink-soft);">${esc(r.correo || '')}</span></td>
+      <td data-th="Qué quiere trabajar" style="max-width:280px; overflow-wrap:anywhere;">${esc(String(r.tema || '').slice(0, 140))}${String(r.tema || '').length > 140 ? '…' : ''}</td>
+      <td data-th="Ficha"><button type="button" class="adm-btn-chico adm-btn-chico--accent" style="white-space:nowrap;" data-mp-ficha="${esc(r.id)}">👤 Ver ficha</button></td>
+    </tr>`).join('') || '<tr><td colspan="5" style="color:var(--color-ink-soft);">Todavía no hay mentorías agendadas.</td></tr>';
+  document.querySelectorAll('[data-mp-ficha]').forEach(b => b.addEventListener('click', () => {
+    const r = mentoriasReservas.find(x => x.id === b.dataset.mpFicha);
+    if (!r) return;
+    abrirFichaLead({
+      nombre: r.nombre, correo: r.correo, telefono: r.telefono, respuestas: { '¿Qué quiere trabajar en la mentoría?': r.tema || '' },
+      inicioMs: r.inicioMs, meetLink: r.meetLink, estadoTxt: 'Mentoría agendada', origenTxt: 'Reservó en /mentoria'
+    });
+  }));
+}
+
 /* --- Arranque --- */
 iniciarSesionStaff('directorComercial', async (uid) => {
   miUid = uid;
@@ -899,7 +1107,7 @@ iniciarSesionStaff('directorComercial', async (uid) => {
   renderAgendaGeneral();
   renderCierres();
   renderLeadsDirector();
-  cargarCalendariosGoogle();
+  cargarCalendariosGoogle().then(cargarMentorias);
   renderMisDatos();
   if (misDatos.nombre) document.getElementById('adm-sesion-nombre').textContent = misDatos.nombre;
 });
