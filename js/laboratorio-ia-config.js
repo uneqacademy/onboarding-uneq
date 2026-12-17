@@ -166,6 +166,7 @@ function htmlSkill(etapaId, fid, fc) {
         <div class="field" style="margin:0; flex:1;"><label>Nunca (una regla por línea)</label><textarea data-sk="nunca" rows="4" maxlength="1000">${esc(s.nunca)}</textarea></div>
       </div>
       <div class="field" style="margin-top:10px;"><label>Ejemplo (opcional): un modelo que tú apruebes</label><textarea data-sk="ejemplo" rows="3" maxlength="2500" placeholder="La IA lo usa solo para entender la estructura y el tono; no lo copia.">${esc(s.ejemplo)}</textarea></div>
+      <div class="field" style="margin-top:10px;"><label>Instrucción adicional (opcional, libre)</label><textarea data-sk="libre" rows="3" maxlength="2000" placeholder="Cualquier otra indicación que quieras sumar a esta skill">${esc(s.libre)}</textarea></div>
       <div class="labcfg-fila" style="margin-top:6px;">
         <button type="button" class="btn btn--ghost labcfg-mini" data-act="sk-ver">Ver lo que recibirá la IA</button>
         <button type="button" class="btn btn--ghost labcfg-mini" data-act="sk-restaurar">Restaurar la skill original</button>
@@ -191,7 +192,8 @@ function leerSkill(caja) {
     cta: q('cta').value.trim(),
     siempre: q('siempre').value.trim(),
     nunca: q('nunca').value.trim(),
-    ejemplo: q('ejemplo').value.trim()
+    ejemplo: q('ejemplo').value.trim(),
+    libre: q('libre').value.trim()
   };
 }
 
