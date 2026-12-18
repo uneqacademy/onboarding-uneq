@@ -959,4 +959,24 @@
 .lab-ac__elegidos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
 .lab-ac__chip { padding: 6px 10px; border: 1px solid #4b3fb8; border-radius: 999px; background: #e8e6fb; color: #2c2480; font: inherit; font-size: 13px; cursor: pointer; }
 .lab-ac__resumen { flex-basis: 100%; margin: 2px 0 0; font-size: 13px; }
+/* Tema oscuro del Laboratorio: líneas de ángulos y selector con buen contraste */
+#view-laboratorio-ia .lab-angrow { background: var(--lab-panel-2); border: 1px solid rgba(140, 175, 255, 0.45); color: #fff; }
+#view-laboratorio-ia .lab-angrow:hover { border-color: var(--lab-cian); box-shadow: var(--lab-glow); }
+#view-laboratorio-ia .lab-angrow--ok { border-color: var(--lab-cian); }
+#view-laboratorio-ia .lab-angrow__t { color: #fff; font-weight: 700; }
+#view-laboratorio-ia .lab-angrow__f { color: #cfe0ff; font-size: 14px; }
+#view-laboratorio-ia .lab-angrow .lab-angulo__num { color: #e08bf2; font-size: 12px; }
+#view-laboratorio-ia .lab-angrow .lab-angulo__ok, #view-laboratorio-ia .lab-angulo .lab-angulo__ok { background: #0e6f68; color: #ffffff; }
+#view-laboratorio-ia .lab-angrow .lab-angulo__pend, #view-laboratorio-ia .lab-angulo .lab-angulo__pend { background: #3a4572; color: #ffffff; }
+#view-laboratorio-ia .lab-angulos__total, #view-laboratorio-ia .lab-pager { color: #cfe0ff; }
+#view-laboratorio-ia .lab-ac__picker { background: var(--lab-panel-2); border-color: rgba(140, 175, 255, 0.45); }
+#view-laboratorio-ia .lab-ac__buscar { background: rgba(5, 10, 28, 0.8); color: #fff; border-color: rgba(140, 175, 255, 0.5); }
+#view-laboratorio-ia .lab-ac__op { background: rgba(5, 10, 28, 0.55); border-color: rgba(140, 175, 255, 0.35); color: #fff; }
+#view-laboratorio-ia .lab-ac__op:hover { border-color: var(--lab-cian); }
+#view-laboratorio-ia .lab-ac__op--sel { background: #1f3f8f; border-color: var(--lab-cian); color: #fff; }
+#view-laboratorio-ia .lab-ac__op-f { color: #cfe0ff; }
+#view-laboratorio-ia .lab-ac__chip { background: #1f3f8f; border-color: var(--lab-cian); color: #fff; }
+#view-laboratorio-ia .lab-ac__aviso { color: #ffcf6b; }
+.lab-etapa__acciones--ac { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lab-etapa__acciones--ac .lab-etapa__estado { flex-basis: 100%; margin: 0; }
 .lab-ac__aviso { margin: 6px 0 0; font-size: 13px; color: #b45309; }
