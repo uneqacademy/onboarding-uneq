@@ -613,7 +613,14 @@ function botonesEtapa(id, e) {
       : '<button type="button" class="btn btn--primary" data-organico-venta>Elegir y generar contenidos</button>'}</div>`;
   }
   if (!modoUneq && (id === 'atraccion' || id === 'conexion')) {   // alumnos: primero los ángulos, luego los 3 contenidos
-    return `<div class="lab-etapa__acciones"><button type="button" class="btn btn--primary" data-angulos-ac="${id}">Definir Ángulos</button></div>`;
+    const c = (datos.angulosAC || {})[id] || { total: 0, aprobados: 0 };
+    if (!c.total) return `<div class="lab-etapa__acciones"><button type="button" class="btn btn--primary" data-angulos-ac="${id}">Definir Ángulos</button></div>`;
+    // Con ángulos: «Gestionar Ángulos» abre todo; «Generar Contenidos» crea 3 de un clic con lo último que se eligió.
+    return `<div class="lab-etapa__acciones lab-etapa__acciones--ac">
+      <button type="button" class="btn btn--ghost" data-angulos-ac="${id}">Gestionar Ángulos</button>
+      <button type="button" class="btn btn--primary" data-generar-rapido="${id}" ${c.aprobados ? '' : 'disabled'}>Generar Contenidos</button>
+      ${c.aprobados ? '' : '<p class="lab-etapa__estado">Aprueba al menos un ángulo para generar.</p>'}
+    </div>`;
   }
   const btnLibre = modoUneq ? `<button type="button" class="btn btn--ghost" data-formatos-libres="${id}">Elegir formatos y cantidad</button>` : '';
   return `${modoUneq ? btnActivos(id) : ''}<div class="lab-etapa__acciones">${btnLibre}<button type="button" class="btn btn--primary" data-generar="${id}">Generar contenidos</button></div>`;
@@ -780,9 +787,50 @@ function htmlListaAC(editandoId) {
   return `<p class="text-soft lab-angulos__total">Tienes ${orden.length} ángulo${orden.length === 1 ? '' : 's'}. Toca uno para ver el detalle.</p><div class="lab-angrows">${filas}</div>${paginador}`;
 }
 
+// Mantiene al día los botones de la tarjeta (Definir / Gestionar Ángulos y Generar Contenidos) mientras se gestionan los ángulos.
+function refrescarTarjetaAC(etapa) {
+  const card = document.querySelector(`.lab-etapa[data-etapa="${etapa}"]`);
+  const acciones = card && card.querySelector('.lab-etapa__acciones');
+  if (!acciones) return;
+  acciones.outerHTML = botonesEtapa(etapa, datos.etapas[etapa]);
+  conectarBotonesAC(card);
+}
+
+function conectarBotonesAC(el) {
+  el.querySelectorAll('[data-angulos-ac]').forEach(b => b.addEventListener('click', () => abrirPagado(b.dataset.angulosAc)));
+  el.querySelectorAll('[data-generar-rapido]').forEach(b => b.addEventListener('click', () => generarRapidoAC(b.dataset.generarRapido, b)));
+}
+
+// «Generar Contenidos» de la tarjeta: un clic, con los últimos ángulos y formatos que se usaron.
+async function generarRapidoAC(etapa, btn) {
+  const resultado = document.getElementById('lab-resultado');
+  btn.disabled = true;
+  try {
+    const r = await estrategiaServidor(conFase({ accion: 'angulosListar', etapa }));
+    const aprobados = ((r.data && r.data.angulos) || []).filter(a => a.aprobado);
+    const permitidos = (datos.etapas[etapa] || {}).formatos || ['reel'];
+    const g = leerSeleccionGuardadaAC(etapa);
+    const piezasAC = planPiezasAC(aprobados, g ? g.sel : [], g ? g.formatos : [], permitidos);
+    if (!piezasAC.length) {
+      datos.angulosAC = { ...(datos.angulosAC || {}), [etapa]: { total: (r.data.angulos || []).length, aprobados: 0 } };
+      refrescarTarjetaAC(etapa);
+      return;
+    }
+    await generarEtapa(etapa, btn, { piezasAC });
+  } catch (err) {
+    if (resultado) resultado.innerHTML = `<p class="lab-error">${esc(mensajeError(err, 'No se pudieron generar los contenidos. Intenta de nuevo.'))}</p>`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 function pintarAngulos(editandoId) {
   const lista = document.getElementById('lab-angulos-lista');
   if (!lista) return;
+  if (esAC()) {
+    datos.angulosAC = { ...(datos.angulosAC || {}), [etapaPanel]: { total: angulos.length, aprobados: angulos.filter(a => a.aprobado).length } };
+    refrescarTarjetaAC(etapaPanel);
+  }
   lista.innerHTML = !angulos.length
     ? '<p class="text-soft">Aún no tienes ángulos. Crea los primeros 3 y revísalos: puedes editarlos, borrarlos y aprobarlos antes de generar contenidos.</p>'
     : esAC() ? htmlListaAC(editandoId)
@@ -793,8 +841,31 @@ function pintarAngulos(editandoId) {
 /* --- Atracción y Conexión: cada clic crea 3 contenidos; cada uno con su ángulo aprobado y su formato --- */
 
 const esAC = () => etapaPanel === 'atraccion' || etapaPanel === 'conexion';
+const claveSeleccionAC = etapa => `uneq-lab-ac-${alumnoIdActual || 'yo'}-${etapa}`;
+function leerSeleccionGuardadaAC(etapa) {
+  try {
+    const g = JSON.parse(localStorage.getItem(claveSeleccionAC(etapa)) || 'null');
+    if (g && Array.isArray(g.sel) && Array.isArray(g.formatos)) return { sel: g.sel.filter(x => typeof x === 'string').slice(0, 3), formatos: g.formatos.slice(0, 3).map(String) };
+  } catch (e) { /* sin almacenamiento: se usa lo de siempre */ }
+  return null;
+}
+function guardarSeleccionAC(etapa) {
+  try { localStorage.setItem(claveSeleccionAC(etapa), JSON.stringify({ sel: selAC.sel, formatos: selAC.formatos })); } catch (e) { /* no pasa nada */ }
+}
+// Los 3 contenidos (formato + ángulo) según lo elegido: ninguno = últimos 3 aprobados; uno = 3 de ese; 2 o 3 = 1 por ángulo.
+function planPiezasAC(aprobados, sel, formatos, permitidos) {
+  if (!aprobados.length) return [];
+  const elegidos = (sel || []).map(id => aprobados.find(a => a.id === id)).filter(Boolean).slice(0, 3);
+  const usados = elegidos.length ? elegidos : aprobados.slice(-3);
+  const fs3 = [0, 1, 2].map(i => (permitidos.includes((formatos || [])[i]) ? formatos[i] : permitidos[0]));
+  return [0, 1, 2].map(i => ({ formato: fs3[i], angulo: (elegidos.length === 1 ? elegidos[0] : usados[i % usados.length]).id }));
+}
+
 let selAC = null;   // { sel: [ids elegidos, máx. 3], formatos: [f, f, f], abierto: bool, buscar: texto, aviso: texto }
-function reiniciarSeleccionAC() { selAC = { sel: [], formatos: ['reel', 'reel', 'reel'], abierto: false, buscar: '', aviso: '' }; }
+function reiniciarSeleccionAC() {
+  const g = leerSeleccionGuardadaAC(etapaPanel);
+  selAC = { sel: g ? g.sel : [], formatos: g && g.formatos.length === 3 ? g.formatos : ['reel', 'reel', 'reel'], abierto: false, buscar: '', aviso: '' };
+}
 
 const normalizarBusqueda = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 function fechaAngulo(a) {
@@ -834,6 +905,7 @@ function pintarOpcionesAC() {
   const usados = elegidos.length ? elegidos : aprobados.slice(-3);
   const anguloDe = i => (elegidos.length === 1 ? elegidos[0] : usados[i % usados.length]);
   selAC.formatos = selAC.formatos.map(f => (permitidos.includes(f) ? f : permitidos[0]));
+  guardarSeleccionAC(etapaPanel);
   const puede = aprobados.length > 0;
   const varios = permitidos.length > 1;
   const tieneReel = permitidos.includes('reel'), tieneCarrusel = permitidos.includes('carrusel');
@@ -1611,7 +1683,7 @@ function conectarAlumno(el) {
   el.querySelectorAll('[data-activa-uneq]').forEach(s => s.addEventListener('change', () => { elegirActiva(s.value, s.dataset.activaUneq); pintarAlumno(); }));
   el.querySelectorAll('[data-ir-asistente]').forEach(b => b.addEventListener('click', () => document.querySelector('#sidebar .nav-item[data-nav="sub-dashboard"]')?.click()));
   el.querySelectorAll('[data-pagado]').forEach(b => b.addEventListener('click', () => abrirPagado()));
-  el.querySelectorAll('[data-angulos-ac]').forEach(b => b.addEventListener('click', () => abrirPagado(b.dataset.angulosAc)));
+  conectarBotonesAC(el);
   el.querySelectorAll('[data-organico]').forEach(b => b.addEventListener('click', () => abrirOrganico('encuentro')));
   el.querySelectorAll('[data-flujo]').forEach(b => b.addEventListener('click', () => iniciarFlujo(b.dataset.flujo, b)));
   el.querySelectorAll('[data-estrategia-open]').forEach(b => b.addEventListener('click', () => abrirEstrategiaOpen()));
