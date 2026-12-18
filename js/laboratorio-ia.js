@@ -1318,8 +1318,13 @@ function abrirOrganico(etapa) {
 
 /* --- Ideas para tu grupo (OPEN): se elige el tipo de idea y, salvo en encuestas, el formato --- */
 
-let ideaTipoElegida = 'mezclado';
+let ideaTiposElegidos = [];   // el tipo de cada uno de los 3 mensajes (por defecto, mezclados al azar)
 let ideaMedioElegido = 'variado';
+
+const mezclarTiposIdeas = (tipos) => {
+  const ids = tipos.map(t => t.id).sort(() => Math.random() - 0.5);
+  return [0, 1, 2].map(i => ids[i % ids.length]);
+};
 
 function abrirIdeas() {
   const cont = document.getElementById('lab-pagado');
@@ -1327,33 +1332,41 @@ function abrirIdeas() {
   if (!alternarPanel('ideas-open')) return;
   const tipos = datos.ideas || [];
   const medios = datos.mediosIdeas || { texto: 'Textos', video: 'Videos', audio: 'Audios', variado: 'Formatos variados' };
-  if (ideaTipoElegida !== 'mezclado' && !tipos.some(t => t.id === ideaTipoElegida)) ideaTipoElegida = 'mezclado';
-  cont.innerHTML = `
+  if (ideaTiposElegidos.length !== 3 || ideaTiposElegidos.some(id => !tipos.some(t => t.id === id))) ideaTiposElegidos = mezclarTiposIdeas(tipos);
+  const pintar = () => {
+    cont.innerHTML = `
     <div class="lab-estrategia lab-pagado">
       <h4>Mensajes para la comunidad</h4>
-      <p class="text-soft">Ideas para compartir en tu comunidad de WhatsApp y mantener la conexión y la interacción. Elige qué quieres crear.</p>
-      <h5>¿Qué ideas quieres?</h5>
-      <label class="lab-estrategia__opcion"><input type="radio" name="lab-idea-tipo" value="mezclado" ${ideaTipoElegida === 'mezclado' ? 'checked' : ''}> <span><strong>Mezclado</strong> <span class="text-soft">· 1 de cada tipo (${esc(tipos.length)} ideas)</span></span></label>
-      ${tipos.map(t => `<label class="lab-estrategia__opcion"><input type="radio" name="lab-idea-tipo" value="${esc(t.id)}" ${ideaTipoElegida === t.id ? 'checked' : ''}> <span><strong>${esc(t.nombre)}</strong> <span class="text-soft">· ${esc(t.cantidad)} ${t.cantidad === 1 ? 'idea' : 'ideas'}</span></span></label>`).join('')}
-      <div id="lab-idea-medio-caja">
+      <p class="text-soft">Cada clic crea 3 mensajes para compartir en tu comunidad de WhatsApp y mantener la conexión y la interacción. Salen mezclados, o eliges de qué tipo quieres cada uno.</p>
+      <h5>¿Qué mensajes quieres?</h5>
+      <div class="lab-acciones-pieza lab-ac__presets">
+        <button type="button" class="btn btn--ghost" data-idea-preset="mezclar">Mezclar al azar</button>
+        <button type="button" class="btn btn--ghost" data-idea-preset="todos">El mismo tipo para los 3</button>
+      </div>
+      <div class="lab-ac__slots">${[0, 1, 2].map(i => `<div class="lab-ac__slot">
+        <span class="lab-ac__num">Mensaje ${i + 1}</span>
+        <select data-idea-tipo="${i}">${tipos.map(t => `<option value="${esc(t.id)}" ${ideaTiposElegidos[i] === t.id ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('')}</select>
+      </div>`).join('')}</div>
+      <div id="lab-idea-medio-caja" class="${ideaTiposElegidos.every(id => id === 'encuesta') ? 'hidden' : ''}">
         <h5>¿En qué formato?</h5>
         ${Object.entries(medios).map(([k, n]) => `<label class="lab-estrategia__opcion"><input type="radio" name="lab-idea-medio" value="${esc(k)}" ${ideaMedioElegido === k ? 'checked' : ''}> ${esc(n)}</label>`).join('')}
         <p class="text-soft lab-pagado__nota">Los videos y los audios traen el guion y un texto corto que los acompaña. Las encuestas siempre son encuestas.</p>
       </div>
-      <div class="lab-acciones-pieza"><button type="button" class="btn btn--primary" id="lab-ideas-generar" data-generar-pagado>Generar ideas</button>${BOTON_CERRAR_PANEL}</div>
+      <div class="lab-acciones-pieza"><button type="button" class="btn btn--primary" id="lab-ideas-generar" data-generar-pagado>Generar mensajes</button>${BOTON_CERRAR_PANEL}</div>
     </div>`;
-  cont.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  conectarCerrarPanel(cont);
-  const actualizar = () => {
-    ideaTipoElegida = (cont.querySelector('input[name="lab-idea-tipo"]:checked') || {}).value || 'mezclado';
-    cont.querySelector('#lab-idea-medio-caja').classList.toggle('hidden', ideaTipoElegida === 'encuesta');
+    conectarCerrarPanel(cont);
+    cont.querySelectorAll('[data-idea-preset]').forEach(b => b.addEventListener('click', () => {
+      ideaTiposElegidos = b.dataset.ideaPreset === 'mezclar' ? mezclarTiposIdeas(tipos) : [ideaTiposElegidos[0], ideaTiposElegidos[0], ideaTiposElegidos[0]];
+      pintar();
+    }));
+    cont.querySelectorAll('[data-idea-tipo]').forEach(s => s.addEventListener('change', () => { ideaTiposElegidos[Number(s.dataset.ideaTipo)] = s.value; pintar(); }));
+    cont.querySelectorAll('input[name="lab-idea-medio"]').forEach(x => x.addEventListener('change', () => { ideaMedioElegido = x.value; }));
+    cont.querySelector('#lab-ideas-generar').addEventListener('click', (ev) => {
+      generarEtapa('encuentro', ev.currentTarget, { ideas: true, tiposIdea: [...ideaTiposElegidos], medio: ideaMedioElegido });
+    });
   };
-  cont.querySelectorAll('input[name="lab-idea-tipo"]').forEach(x => x.addEventListener('change', actualizar));
-  cont.querySelectorAll('input[name="lab-idea-medio"]').forEach(x => x.addEventListener('change', () => { ideaMedioElegido = x.value; }));
-  actualizar();
-  cont.querySelector('#lab-ideas-generar').addEventListener('click', (ev) => {
-    generarEtapa('encuentro', ev.currentTarget, { ideas: true, tipoIdea: ideaTipoElegida, medio: ideaMedioElegido });
-  });
+  pintar();
+  cont.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 /* --- Nivel de emojis (barra deslizable: se arrastra con el dedo o con el mouse) --- */
