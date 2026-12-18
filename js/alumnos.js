@@ -1986,11 +1986,11 @@ function mostrarBannerModoDemo(programa) {
   banner.innerHTML = `👁️ Viendo como Alumno Demo (${ETIQUETAS_DEMO[programa]}) — esto no es un alumno real, nada de lo que hagas acá cuenta en el sistema ni lo ven los alumnos.
     <label style="display:flex; align-items:center; gap:6px;">Programa: <select id="select-programa-demo" style="font-size:12px; padding:2px 6px;">${Object.entries(ETIQUETAS_DEMO).map(([p, et]) => `<option value="${p}"${p === programa ? ' selected' : ''}>${et}</option>`).join('')}</select></label>
     <label style="display:flex; align-items:center; gap:6px;">Fase que simula: <select id="select-fase-demo" style="font-size:12px; padding:2px 6px;">${['Inicio (sin fase)', 'Fase 1', 'Fase 2', 'Fase 3', 'Fase 4', 'Final (egresado)'].map((x, i) => `<option value="${i}"${i === getFaseDemo() ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
-    <label style="display:flex; align-items:center; gap:6px;" title="Simula que el Alumno Demo publicó su hito H2F4: abre Encuentro y su ficha en el Laboratorio IA (en OPEN simula el H1F4 y abre «Mi comunidad de WhatsApp»)."><input type="checkbox" id="chk-h2f4-demo"${getH2F4Demo().activo ? ' checked' : ''}> Simular H2F4 publicado</label>
-    <button type="button" id="btn-h2f4-texto" class="btn btn--ghost" style="font-size:11px; padding:3px 12px; background:#fff;">✏️ Texto del H2F4</button>
+    <label style="display:flex; align-items:center; gap:6px;" title="${programa === 'open' ? 'Simula que el Alumno Demo terminó su hito H1F4: abre la ficha «Mi comunidad de WhatsApp» y, al aprobarla, Encuentro.' : 'Simula que el Alumno Demo publicó su hito H2F4: abre Encuentro y la ficha de su SDV en el Laboratorio IA.'}"><input type="checkbox" id="chk-h2f4-demo"${getH2F4Demo(programa).activo ? ' checked' : ''}> Simular ${programa === 'open' ? 'H1F4' : 'H2F4'} publicado</label>
+    <button type="button" id="btn-h2f4-texto" class="btn btn--ghost" style="font-size:11px; padding:3px 12px; background:#fff;">✏️ Texto del ${programa === 'open' ? 'H1F4' : 'H2F4'}</button>
     <div id="panel-h2f4-demo" style="display:none; flex-basis:100%; text-align:left; background:#fff7e6; border-radius:8px; padding:10px 12px; font-weight:400;">
-      <div style="font-size:12px; margin-bottom:6px;">Este es el texto del hito H2F4 de prueba. De aquí la IA lee el nombre, la promesa, el contenido y la fecha de la SDV.</div>
-      <textarea id="txt-h2f4-demo" rows="3" maxlength="1500" style="width:100%; box-sizing:border-box; font-size:12.5px;">${escaparHtml(getH2F4Demo().texto)}</textarea>
+      <div style="font-size:12px; margin-bottom:6px;">${programa === 'open' ? 'Este es el texto del hito H1F4 de prueba. De aquí la IA lee el nombre y la promesa de la comunidad.' : 'Este es el texto del hito H2F4 de prueba. De aquí la IA lee el nombre, la promesa, el contenido y la fecha de la SDV.'}</div>
+      <textarea id="txt-h2f4-demo" rows="3" maxlength="1500" style="width:100%; box-sizing:border-box; font-size:12.5px;">${escaparHtml(getH2F4Demo(programa).texto)}</textarea>
       <div style="margin-top:6px; display:flex; gap:8px;"><button type="button" id="btn-h2f4-aplicar" class="btn btn--primary" style="font-size:11px; padding:3px 12px;">Aplicar</button><button type="button" id="btn-h2f4-cerrar" class="btn btn--ghost" style="font-size:11px; padding:3px 12px; background:#fff;">Cerrar</button></div>
     </div>
     ${puedeReiniciarDemo ? '<button type="button" id="btn-reiniciar-demo" class="btn btn--ghost" title="Borra todo lo que el Alumno Demo hizo, en todas las secciones" style="font-size:11px; padding:3px 12px; background:#fff;">🗑️ Reiniciar demo</button>' : ''}
@@ -2006,13 +2006,13 @@ function mostrarBannerModoDemo(programa) {
   };
   const panelH2F4 = document.getElementById('panel-h2f4-demo');
   document.getElementById('chk-h2f4-demo').addEventListener('change', ev => {
-    setH2F4Demo({ activo: ev.target.checked, texto: document.getElementById('txt-h2f4-demo').value });
+    setH2F4Demo({ activo: ev.target.checked, texto: document.getElementById('txt-h2f4-demo').value }, programa);
     recargarSeccionDemo();
   });
   document.getElementById('btn-h2f4-texto').addEventListener('click', () => { panelH2F4.style.display = panelH2F4.style.display === 'none' ? 'block' : 'none'; });
   document.getElementById('btn-h2f4-cerrar').addEventListener('click', () => { panelH2F4.style.display = 'none'; });
   document.getElementById('btn-h2f4-aplicar').addEventListener('click', () => {
-    setH2F4Demo({ activo: document.getElementById('chk-h2f4-demo').checked, texto: document.getElementById('txt-h2f4-demo').value });
+    setH2F4Demo({ activo: document.getElementById('chk-h2f4-demo').checked, texto: document.getElementById('txt-h2f4-demo').value }, programa);
     panelH2F4.style.display = 'none';
     recargarSeccionDemo();
   });

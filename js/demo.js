@@ -58,15 +58,25 @@ try { const g = parseInt(sessionStorage.getItem(CLAVE_FASE_DEMO), 10); if (g >= 
    Laboratorio IA). El control está en la barra del Demo, junto a la fase; el Laboratorio solo lee el valor. */
 const CLAVE_H2F4_DEMO = 'uneq_lab_h2f4_demo';
 export const TEXTO_H2F4_DEMO = 'Mi SDV está lista. Se llama «Agenda Ordenada» y será el sábado 5 de diciembre a las 20:00 hrs (hora de Chile). Mi promesa: que las terapeutas ordenen sus precios y su tiempo en 8 semanas. Contenido: cómo ordenar tus precios, cómo ordenar tu agenda y cómo dejar de agotarte. Después de la sesión presento mi programa.';
-export function getH2F4Demo() {
+// En OPEN el mismo interruptor simula el hito H1F4 (la comunidad de WhatsApp), con su propio texto de prueba.
+export const TEXTO_H1F4_DEMO = 'Mi comunidad está lista. Se llama «Mamás Tranquilas» y es un grupo gratuito de WhatsApp para madres que quieren criar con calma. Mi promesa: recibir cada semana ideas simples y apoyo de otras mamás para vivir el día a día con menos estrés.';
+export function getH2F4Demo(programa) {
+  const open = programa === 'open';
   try {
     const v = JSON.parse(localStorage.getItem(CLAVE_H2F4_DEMO) || 'null');
-    if (v && typeof v === 'object') return { activo: v.activo === true, texto: typeof v.texto === 'string' && v.texto.trim() ? v.texto : TEXTO_H2F4_DEMO };
+    if (v && typeof v === 'object') {
+      const propio = open ? v.textoOpen : v.texto;
+      return { activo: v.activo === true, texto: typeof propio === 'string' && propio.trim() ? propio : (open ? TEXTO_H1F4_DEMO : TEXTO_H2F4_DEMO) };
+    }
   } catch (e) { /* sin almacenamiento: queda apagado */ }
-  return { activo: false, texto: TEXTO_H2F4_DEMO };
+  return { activo: false, texto: open ? TEXTO_H1F4_DEMO : TEXTO_H2F4_DEMO };
 }
-export function setH2F4Demo(v) {
-  try { localStorage.setItem(CLAVE_H2F4_DEMO, JSON.stringify({ activo: v.activo === true, texto: String(v.texto || '') })); } catch (e) { /* opcional */ }
+export function setH2F4Demo(v, programa) {
+  try {
+    const previo = JSON.parse(localStorage.getItem(CLAVE_H2F4_DEMO) || 'null') || {};
+    const texto = String(v.texto || '');
+    localStorage.setItem(CLAVE_H2F4_DEMO, JSON.stringify({ ...previo, activo: v.activo === true, ...(programa === 'open' ? { textoOpen: texto } : { texto }) }));
+  } catch (e) { /* opcional */ }
 }
 
 export const getFaseDemo = () => faseDemoSel;

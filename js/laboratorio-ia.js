@@ -42,7 +42,7 @@ let modoUneq = false;
 const conFase = (datos) => {
   if (modoUneq) return { ...datos, uneq: true };
   if (!esModoDemo()) return datos;
-  const h = getH2F4Demo();
+  const h = getH2F4Demo(datos && datos.programa);
   return { ...datos, faseDemo: getFaseDemo(), ...(h.activo ? { h2f4Demo: h.texto } : {}) };
 };
 
