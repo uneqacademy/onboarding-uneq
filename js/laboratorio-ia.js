@@ -184,7 +184,7 @@ function textoEstadoEtapa(id) {
   if (e.abierta) return '';
   if (e.motivo === 'desactivada') return 'Disponible pronto.';
   if (e.motivo === 'fase') return `Se activa en la Fase ${info.desdeFase}.`;
-  if (e.motivo === 'hito') return `Se activa cuando compartas tu hito ${info.hitoActivador || ''}.`.replace(' .', '.');
+  if (e.motivo === 'hito') return `Se activa cuando compartas tu hito ${info.hitoActivador || info.hitoFicha || ''}.`.replace(' .', '.');
   return modoUneq ? 'La Directora Académica debe aprobar primero las fichas de UNEQ.' : 'Primero aprueba tu ficha.';
 }
 
@@ -592,13 +592,15 @@ function botonesEtapa(id, e) {
     if (!u) return `<div class="lab-etapa__acciones"><p class="lab-etapa__estado">${activasUneq().length ? 'Tus estrategias activas son solo para Encuentro. Para Venta diseña una que también se use en Venta.' : 'Primero diseña una estrategia con el Asistente Estratégico.'}</p><button type="button" class="btn btn--primary" data-ir-asistente>Ir al Dashboard</button></div>`;
     return `${resumenActiva(u, id)}${btnActivos(id)}<div class="lab-etapa__acciones"><button type="button" class="btn btn--ghost" data-respuestas-uneq="${id}">Ver / editar respuestas</button>${btnFlujo}<button type="button" class="btn btn--ghost" data-formatos-libres="${id}">Elegir formatos y cantidad</button><button type="button" class="btn btn--primary" data-generar="${id}">Generar contenidos</button></div>`;
   }
-  if (datos.programa === 'open' && id === 'encuentro') {   // Encuentro en OPEN: la comunidad gratuita de WhatsApp
-    const o = datos.estrategiaOpen;
-    if (!o) return `<div class="lab-etapa__acciones"><p class="lab-etapa__estado">Primero define tu estrategia.</p><button type="button" class="btn btn--primary" data-estrategia-open>Definir mi estrategia</button></div>`;
-    const btnIdeas = (datos.ideas || []).length ? '<button type="button" class="btn btn--ghost" data-ideas-open>Ideas para tu grupo</button>' : '';
-    return `${resumenEstrategiaOpen(o)}<div class="lab-etapa__acciones"><button type="button" class="btn btn--ghost" data-estrategia-open>Editar estrategia</button>${btnIdeas}${o.tipo === 'pagado'
-      ? '<button type="button" class="btn btn--primary" data-pagado>Mis ángulos y contenidos</button>'
-      : '<button type="button" class="btn btn--primary" data-organico>Elegir y generar contenidos</button>'}</div>`;
+  if (datos.programa === 'open' && id === 'encuentro') {   // Encuentro en OPEN: invitar a la comunidad de WhatsApp; primero los ángulos, luego los 3 contenidos
+    const c = (datos.angulosAC || {}).encuentro || { total: 0, aprobados: 0 };
+    if (!c.total) return `<div class="lab-etapa__acciones"><button type="button" class="btn btn--primary" data-angulos-ac="encuentro">Definir Ángulos</button></div>`;
+    const btnIdeas = (datos.ideas || []).length ? '<div class="lab-etapa__acciones lab-etapa__acciones--ideas"><button type="button" class="btn btn--ghost" data-ideas-open>Mensajes para la comunidad</button></div>' : '';
+    return `<div class="lab-etapa__acciones lab-etapa__acciones--ac">
+      <button type="button" class="btn btn--ghost" data-angulos-ac="encuentro">Gestionar Ángulos</button>
+      <button type="button" class="btn btn--primary" data-generar-rapido="encuentro" ${c.aprobados ? '' : 'disabled'}>Generar Contenidos</button>
+      ${c.aprobados ? '' : '<p class="lab-etapa__estado">Aprueba al menos un ángulo para generar.</p>'}
+    </div>${btnIdeas}`;
   }
   if (e.hitoActivador) {   // Encuentro
     if (!datos.estrategia) return `<div class="lab-etapa__acciones"><p class="lab-etapa__estado">Primero define tu estrategia.</p>${btnFlujo}<button type="button" class="btn btn--primary" data-estrategia>Definir mi estrategia</button></div>`;
@@ -800,6 +802,7 @@ function refrescarTarjetaAC(etapa) {
 function conectarBotonesAC(el) {
   el.querySelectorAll('[data-angulos-ac]').forEach(b => b.addEventListener('click', () => abrirPagado(b.dataset.angulosAc)));
   el.querySelectorAll('[data-generar-rapido]').forEach(b => b.addEventListener('click', () => generarRapidoAC(b.dataset.generarRapido, b)));
+  el.querySelectorAll('[data-ideas-open]').forEach(b => b.addEventListener('click', () => abrirIdeas()));
 }
 
 // «Generar Contenidos» de la tarjeta: un clic, con los últimos ángulos y formatos que se usaron.
@@ -810,8 +813,28 @@ async function generarRapidoAC(etapa, btn) {
   try {
     const r = await estrategiaServidor(conFase({ accion: 'angulosListar', etapa }));
     const aprobados = ((r.data && r.data.angulos) || []).filter(a => a.aprobado);
-    const permitidos = (datos.etapas[etapa] || {}).formatos || ['reel'];
     const g = leerSeleccionGuardadaAC(etapa);
+    if (etapa === 'encuentro' && datos.programa === 'open') {
+      // OPEN: el tipo (orgánico o pagado) y el mix son los últimos que se usaron; la primera vez, orgánico con un mix aleatorio.
+      const tipoOpen = g && g.tipo ? g.tipo : 'organico';
+      const permitidosOpen = formatosOpen(tipoOpen);
+      const formatosOpenElegidos = g && g.formatos.length === 3 ? g.formatos : formatosAleatorios(permitidosOpen);
+      const piezasOpen = planPiezasAC(aprobados, g ? g.sel : [], formatosOpenElegidos, permitidosOpen);
+      if (!piezasOpen.length) {
+        datos.angulosAC = { ...(datos.angulosAC || {}), [etapa]: { total: (r.data.angulos || []).length, aprobados: 0 } };
+        refrescarTarjetaAC(etapa);
+        return;
+      }
+      const usaPalabra = tipoOpen === 'organico' && piezasOpen.some(p => ['reel', 'carrusel', 'imagen', 'historia'].includes(p.formato));
+      if (usaPalabra && !((datos.estrategiaOpen || {}).palabra)) {   // falta la palabra clave: se abre el panel, que la propone
+        btn.disabled = false;
+        abrirPagado('encuentro');
+        return;
+      }
+      await generarEtapa(etapa, btn, { tipoOpen, piezasOpen });
+      return;
+    }
+    const permitidos = (datos.etapas[etapa] || {}).formatos || ['reel'];
     const piezasAC = planPiezasAC(aprobados, g ? g.sel : [], g ? g.formatos : [], permitidos);
     if (!piezasAC.length) {
       datos.angulosAC = { ...(datos.angulosAC || {}), [etapa]: { total: (r.data.angulos || []).length, aprobados: 0 } };
@@ -842,18 +865,22 @@ function pintarAngulos(editandoId) {
 
 /* --- Atracción y Conexión: cada clic crea 3 contenidos; cada uno con su ángulo aprobado y su formato --- */
 
-const esAC = () => etapaPanel === 'atraccion' || etapaPanel === 'conexion';
+const esEncuentroOpen = () => etapaPanel === 'encuentro' && datos.programa === 'open';
+const esAC = () => etapaPanel === 'atraccion' || etapaPanel === 'conexion' || esEncuentroOpen();
 const claveSeleccionAC = etapa => `uneq-lab-ac-${alumnoIdActual || 'yo'}-${etapa}`;
 function leerSeleccionGuardadaAC(etapa) {
   try {
     const g = JSON.parse(localStorage.getItem(claveSeleccionAC(etapa)) || 'null');
-    if (g && Array.isArray(g.sel) && Array.isArray(g.formatos)) return { sel: g.sel.filter(x => typeof x === 'string').slice(0, 3), formatos: g.formatos.slice(0, 3).map(String) };
+    if (g && Array.isArray(g.sel) && Array.isArray(g.formatos)) return { sel: g.sel.filter(x => typeof x === 'string').slice(0, 3), formatos: g.formatos.slice(0, 3).map(String), tipo: g.tipo === 'pagado' ? 'pagado' : 'organico' };
   } catch (e) { /* sin almacenamiento: se usa lo de siempre */ }
   return null;
 }
 function guardarSeleccionAC(etapa) {
-  try { localStorage.setItem(claveSeleccionAC(etapa), JSON.stringify({ sel: selAC.sel, formatos: selAC.formatos })); } catch (e) { /* no pasa nada */ }
+  try { localStorage.setItem(claveSeleccionAC(etapa), JSON.stringify({ sel: selAC.sel, formatos: selAC.formatos, tipo: selAC.tipo || 'organico' })); } catch (e) { /* no pasa nada */ }
 }
+const NOMBRES_FORMATO_OPEN = { reel: 'Reel', carrusel: 'Carrusel', imagen: 'Imagen estática', historia: 'Historia', wsp_grupo: 'WhatsApp a grupos antiguos', wsp_privado: 'WhatsApp privado' };
+const formatosOpen = tipo => ((datos.formatosEncuentroOpen || {})[tipo === 'pagado' ? 'pagado' : 'organico']) || ['reel'];
+const formatosAleatorios = permitidos => [0, 1, 2].map(() => permitidos[Math.floor(Math.random() * permitidos.length)]);
 // Los 3 contenidos (formato + ángulo) según lo elegido: ninguno = últimos 3 aprobados; uno = 3 de ese; 2 o 3 = 1 por ángulo.
 function planPiezasAC(aprobados, sel, formatos, permitidos) {
   if (!aprobados.length) return [];
@@ -866,7 +893,9 @@ function planPiezasAC(aprobados, sel, formatos, permitidos) {
 let selAC = null;   // { sel: [ids elegidos, máx. 3], formatos: [f, f, f], abierto: bool, buscar: texto, aviso: texto }
 function reiniciarSeleccionAC() {
   const g = leerSeleccionGuardadaAC(etapaPanel);
-  selAC = { sel: g ? g.sel : [], formatos: g && g.formatos.length === 3 ? g.formatos : ['reel', 'reel', 'reel'], abierto: false, buscar: '', aviso: '' };
+  const tipo = g && g.tipo ? g.tipo : 'organico';
+  const porDefecto = esEncuentroOpen() ? formatosAleatorios(formatosOpen(tipo)) : ['reel', 'reel', 'reel'];   // en OPEN, por defecto el mix es aleatorio
+  selAC = { sel: g ? g.sel : [], formatos: g && g.formatos.length === 3 ? g.formatos : porDefecto, tipo, abierto: false, buscar: '', aviso: '' };
 }
 
 const normalizarBusqueda = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -899,8 +928,9 @@ function pintarOpcionesAC() {
   if (!cont) return;
   if (!selAC) reiniciarSeleccionAC();
   const aprobados = angulos.filter(a => a.aprobado);
-  const permitidos = (datos.etapas[etapaPanel] || {}).formatos || ['reel'];
-  const nombreFormato = f => (datos.formatos[f] || {}).nombre || f;
+  const open = esEncuentroOpen();
+  const permitidos = open ? formatosOpen(selAC.tipo) : ((datos.etapas[etapaPanel] || {}).formatos || ['reel']);
+  const nombreFormato = f => (open ? NOMBRES_FORMATO_OPEN[f] : (datos.formatos[f] || {}).nombre) || f;
   selAC.sel = selAC.sel.filter(id => aprobados.some(a => a.id === id)).slice(0, 3);
   // Ninguno elegido = los últimos 3 aprobados. Uno = 3 contenidos de ese ángulo. Dos o tres = 1 por ángulo.
   const elegidos = selAC.sel.map(id => aprobados.find(a => a.id === id));
@@ -911,6 +941,24 @@ function pintarOpcionesAC() {
   const puede = aprobados.length > 0;
   const varios = permitidos.length > 1;
   const tieneReel = permitidos.includes('reel'), tieneCarrusel = permitidos.includes('carrusel');
+  const palabraOpen = ((datos.estrategiaOpen || {}).palabra) || '';
+  const usaPalabra = open && selAC.tipo === 'organico' && selAC.formatos.some(f => ['reel', 'carrusel', 'imagen', 'historia'].includes(f));
+  const htmlTipoOpen = open ? `
+    <h5>¿Cómo vas a invitar?</h5>
+    <div class="lab-acciones-pieza lab-ac__presets">
+      <button type="button" class="btn ${selAC.tipo === 'organico' ? 'btn--primary' : 'btn--ghost'}" data-ac-tipo="organico" aria-pressed="${selAC.tipo === 'organico'}">Orgánico</button>
+      <button type="button" class="btn ${selAC.tipo === 'pagado' ? 'btn--primary' : 'btn--ghost'}" data-ac-tipo="pagado" aria-pressed="${selAC.tipo === 'pagado'}">Pagado</button>
+    </div>
+    <p class="text-soft lab-pagado__nota">${selAC.tipo === 'pagado' ? 'Para anuncios: Reels o Imagen estática, con un botón para unirse a la comunidad.' : 'Para tus redes y tus chats: la gente comenta una palabra y recibe la invitación, o recibe el link directo en WhatsApp.'}</p>` : '';
+  const htmlPalabraOpen = usaPalabra ? `
+    <h5>Palabra clave</h5>
+    <p class="text-soft lab-pagado__nota">La gente comentará esta palabra para recibir la invitación. Puedes cambiarla.</p>
+    <div class="lab-acciones-pieza">
+      <input type="text" id="lab-ac-palabra" maxlength="30" value="${esc(palabraOpen)}" placeholder="Ej.: COMUNIDAD" style="max-width:220px;">
+      <button type="button" class="btn btn--ghost" data-ac-palabra="proponer">${palabraOpen ? 'Proponer otra con IA' : 'Proponer con IA'}</button>
+      <button type="button" class="btn btn--ghost" data-ac-palabra="guardar">Guardar palabra</button>
+    </div>
+    <p class="lab-error hidden" id="lab-ac-palabra-error"></p>` : '';
 
   const slots = [0, 1, 2].map(i => {
     const a = puede ? anguloDe(i) : null;
@@ -944,14 +992,21 @@ function pintarOpcionesAC() {
         <p class="text-soft lab-ac__resumen">${esc(resumen)} <span>(Puedes elegir hasta 3.)</span></p>
       </div>`
       : '<p class="text-soft">Aprueba al menos un ángulo para poder elegirlo aquí.</p>'}
+    ${htmlTipoOpen}
     <h5>¿Qué formato quieres?</h5>
-    ${varios && tieneReel && tieneCarrusel ? `
+    ${open ? `
+      <div class="lab-acciones-pieza lab-ac__presets">
+        <button type="button" class="btn btn--ghost" data-ac-preset="aleatorio">Mezcla al azar</button>
+        <button type="button" class="btn btn--ghost" data-ac-preset="todos">Uno solo para los 3</button>
+      </div>` : ''}
+    ${!open && varios && tieneReel && tieneCarrusel ? `
       <div class="lab-acciones-pieza lab-ac__presets">
         <button type="button" class="btn btn--ghost" data-ac-preset="reel,reel,reel">3 Reels</button>
         <button type="button" class="btn btn--ghost" data-ac-preset="carrusel,carrusel,carrusel">3 Carruseles</button>
         <button type="button" class="btn btn--ghost" data-ac-preset="reel,carrusel,reel">Mezclado</button>
       </div>` : ''}
     <div class="lab-ac__slots">${slots}</div>
+    ${htmlPalabraOpen}
     <p class="text-soft lab-pagado__nota">Cada clic crea 3 contenidos y gasta 1 generación. ${tieneCarrusel && varios ? 'Los carruseles tienen 10 láminas y la última invita a guardar, comentar o compartir.' : ''}</p>
     ${puede ? '' : '<p class="text-soft lab-pagado__nota">El botón se activa cuando tengas al menos un ángulo aprobado.</p>'}
     <button type="button" class="btn btn--primary lab-ac__generar" id="lab-ac-generar" data-generar-pagado ${puede ? '' : 'disabled'}>Generar contenidos</button>`;
@@ -978,10 +1033,45 @@ function pintarOpcionesAC() {
   });
   cont.querySelectorAll('[data-ac-quitar]').forEach(b => b.addEventListener('click', () => { selAC.sel = selAC.sel.filter(x => x !== b.dataset.acQuitar); selAC.aviso = ''; pintarOpcionesAC(); }));
   cont.querySelectorAll('[data-ac-formato]').forEach(s => s.addEventListener('change', () => { selAC.formatos[Number(s.dataset.acFormato)] = s.value; }));
-  cont.querySelectorAll('[data-ac-preset]').forEach(b => b.addEventListener('click', () => { selAC.formatos = b.dataset.acPreset.split(','); pintarOpcionesAC(); }));
+  cont.querySelectorAll('[data-ac-preset]').forEach(b => b.addEventListener('click', () => {
+    const p = b.dataset.acPreset;
+    if (p === 'aleatorio') selAC.formatos = formatosAleatorios(permitidos);
+    else if (p === 'todos') selAC.formatos = [selAC.formatos[0], selAC.formatos[0], selAC.formatos[0]];
+    else selAC.formatos = p.split(',');
+    pintarOpcionesAC();
+  }));
+  cont.querySelectorAll('[data-ac-tipo]').forEach(b => b.addEventListener('click', () => {
+    if (selAC.tipo === b.dataset.acTipo) return;
+    selAC.tipo = b.dataset.acTipo;
+    selAC.formatos = formatosAleatorios(formatosOpen(selAC.tipo));   // al cambiar de tipo, el mix vuelve a ser aleatorio
+    pintarOpcionesAC();
+  }));
+  const errPalabra = msg => { const e = document.getElementById('lab-ac-palabra-error'); if (e) { e.textContent = msg || ''; e.classList.toggle('hidden', !msg); } };
+  cont.querySelectorAll('[data-ac-palabra]').forEach(b => b.addEventListener('click', async () => {
+    const campo = document.getElementById('lab-ac-palabra');
+    errPalabra('');
+    b.disabled = true;
+    try {
+      if (b.dataset.acPalabra === 'proponer') {
+        const r = await estrategiaServidor(conFase({ accion: 'proponer' }));
+        campo.value = (r.data && r.data.palabra) || campo.value;
+      }
+      const palabra = campo.value.trim();
+      if (!palabra) { errPalabra('Escribe una palabra clave.'); b.disabled = false; return; }
+      const g = await estrategiaServidor(conFase({ accion: 'guardar', palabra }));
+      datos.estrategiaOpen = (g.data && g.data.estrategia) || { ...(datos.estrategiaOpen || {}), palabra: palabra.toUpperCase() };
+      pintarOpcionesAC();
+    } catch (ex) { errPalabra(mensajeError(ex, 'No se pudo guardar la palabra. Intenta de nuevo.')); b.disabled = false; }
+  }));
   const btn = cont.querySelector('#lab-ac-generar');
   btn.addEventListener('click', () => {
     if (!puede) return;
+    if (open) {
+      if (usaPalabra && !palabraOpen) { errPalabra('Primero propón o escribe tu palabra clave y guárdala.'); return; }
+      const piezasOpen = [0, 1, 2].map(i => ({ formato: selAC.formatos[i], angulo: anguloDe(i).id }));
+      generarEtapa(etapaPanel, btn, { tipoOpen: selAC.tipo, piezasOpen });
+      return;
+    }
     const piezasAC = [0, 1, 2].map(i => ({ formato: selAC.formatos[i], angulo: anguloDe(i).id }));
     generarEtapa(etapaPanel, btn, { piezasAC });
   });
@@ -1092,7 +1182,9 @@ async function abrirPagado(etapa) {
   cont.innerHTML = `
     <div class="lab-estrategia lab-pagado">
       <h4>${esAC() ? `${esc((datos.etapas[etapaPanel] || {}).nombre || '')}: tus ángulos` : esVenta ? 'Contenido pagado de Venta: tus ángulos' : 'Contenido pagado: tus ángulos'}</h4>
-      <p class="text-soft">${esAC()
+      <p class="text-soft">${esEncuentroOpen()
+        ? 'Un ángulo es un enfoque para que quieran sumarse a tu comunidad de WhatsApp. La IA los crea de a 3 con lo que compartiste sobre tu Cliente Soñado y con la promesa de tu comunidad. Revísalos, edítalos o bórralos y aprueba los que quieras usar. Se guardan, así que no tienes que repetirlos cada vez.'
+        : esAC()
         ? 'Un ángulo es el enfoque de tus contenidos: una forma distinta de hablarle a tu Cliente Soñado. La IA los crea de a 3 con lo que compartiste sobre ti y sobre él. Revísalos, edítalos o bórralos y aprueba los que quieras usar. Se guardan para siempre: puedes volver a usarlos cuando quieras. Crear ángulos nuevos gasta 1 generación; usar un ángulo que ya tienes no gasta nada.'
         : esVenta
         ? 'Un ángulo es un enfoque para vender tu producto: una forma distinta de mostrar su promesa y su valor a tu Cliente Soñado. La IA los crea de a 3 a partir de tu producto, y se numeran seguidos. Son distintos de los de Encuentro. Revísalos, edítalos o bórralos, y aprueba los que quieras usar.'
@@ -1237,7 +1329,7 @@ function abrirIdeas() {
   if (ideaTipoElegida !== 'mezclado' && !tipos.some(t => t.id === ideaTipoElegida)) ideaTipoElegida = 'mezclado';
   cont.innerHTML = `
     <div class="lab-estrategia lab-pagado">
-      <h4>Ideas para tu grupo</h4>
+      <h4>Mensajes para la comunidad</h4>
       <p class="text-soft">Ideas para compartir en tu comunidad de WhatsApp y mantener la conexión y la interacción. Elige qué quieres crear.</p>
       <h5>¿Qué ideas quieres?</h5>
       <label class="lab-estrategia__opcion"><input type="radio" name="lab-idea-tipo" value="mezclado" ${ideaTipoElegida === 'mezclado' ? 'checked' : ''}> <span><strong>Mezclado</strong> <span class="text-soft">· 1 de cada tipo (${esc(tipos.length)} ideas)</span></span></label>
@@ -1500,7 +1592,9 @@ function htmlEditorFicha(seccion, respuestas, vacias) {
       <div class="field lab-campo ${vacias.includes(i.id) ? 'lab-campo--vacio' : ''}">
         <label for="lab-r-${seccion}-${esc(i.id)}">${esc(i.pregunta)}${i.opcional ? ' <span class="text-soft">(opcional)</span>' : ''}</label>
         ${i.ayuda ? `<div class="lab-campo__ayuda text-soft">${esc(i.ayuda)}</div>` : ''}
-        ${i.tipo === 'fecha' || i.tipo === 'hora'
+        ${i.tipo === 'url'
+          ? `<input type="url" id="lab-r-${seccion}-${esc(i.id)}" data-id="${esc(i.id)}" maxlength="500" placeholder="https://…" value="${esc(respuestas[i.id] || '')}">`
+          : i.tipo === 'fecha' || i.tipo === 'hora'
           ? `<input type="${i.tipo === 'fecha' ? 'date' : 'time'}" id="lab-r-${seccion}-${esc(i.id)}" data-id="${esc(i.id)}" value="${esc(respuestas[i.id] || '')}" style="max-width:220px;">`
           : `<textarea id="lab-r-${seccion}-${esc(i.id)}" data-id="${esc(i.id)}" rows="4" maxlength="2500">${esc(respuestas[i.id] || '')}</textarea>`}
       </div>`).join('')}
@@ -1631,7 +1725,7 @@ async function generarEtapa(etapaId, btn, extra) {
     extra = { ...(extra || {}), tipo };
   }
   const resultado = document.getElementById('lab-resultado');
-  if (extra && extra.piezasAC) cerrarPaneles();   // Atracción y Conexión: al generar se limpia la pantalla (los ángulos se abren de nuevo con «Gestionar Ángulos»)
+  if (extra && (extra.piezasAC || extra.piezasOpen)) cerrarPaneles();   // Atracción y Conexión: al generar se limpia la pantalla (los ángulos se abren de nuevo con «Gestionar Ángulos»)
   document.querySelectorAll('[data-generar], [data-generar-pagado]').forEach(b => { b.disabled = true; });
   const textoOriginal = btn.textContent;
   btn.textContent = 'Creando…';
@@ -1690,7 +1784,6 @@ function conectarAlumno(el) {
   el.querySelectorAll('[data-organico]').forEach(b => b.addEventListener('click', () => abrirOrganico('encuentro')));
   el.querySelectorAll('[data-flujo]').forEach(b => b.addEventListener('click', () => iniciarFlujo(b.dataset.flujo, b)));
   el.querySelectorAll('[data-estrategia-open]').forEach(b => b.addEventListener('click', () => abrirEstrategiaOpen()));
-  el.querySelectorAll('[data-ideas-open]').forEach(b => b.addEventListener('click', () => abrirIdeas()));
   el.querySelectorAll('[data-estrategia-venta]').forEach(b => b.addEventListener('click', () => abrirEstrategiaVenta()));
   el.querySelectorAll('[data-pagado-venta]').forEach(b => b.addEventListener('click', () => abrirPagado('venta')));
   el.querySelectorAll('[data-organico-venta]').forEach(b => b.addEventListener('click', () => abrirOrganico('venta')));
