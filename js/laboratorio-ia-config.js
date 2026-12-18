@@ -128,9 +128,10 @@ function cajaPrompt(k, filas) {
 
 const ETAPAS_CON_SKILL = ['atraccion', 'conexion'];
 
-function htmlSkill(etapaId, fid, fc) {
+function htmlSkill(etapaId, fid, fc, opts) {
   const s = fc.skill;
-  const nombreEtapa = cfg.etapas[etapaId].nombre, nombreFormato = cfg.formatos[fid].nombre;
+  const o = opts || {};
+  const nombreEtapa = o.titulo ? '' : cfg.etapas[etapaId].nombre, nombreFormato = o.titulo ? '' : cfg.formatos[fid].nombre;
   const pasos = (s.pasos || []).map((p, n) => `
     <div class="labcfg-paso" data-sk-paso style="border:1px solid rgba(0,0,0,0.12); border-radius:10px; padding:10px 12px; margin-top:8px; background:#fff;">
       <div class="labcfg-fila">
@@ -144,18 +145,19 @@ function htmlSkill(etapaId, fid, fc) {
       </div>
       <div class="field" style="margin:6px 0 0;"><label>Qué debe hacer este paso</label><textarea data-sk="p-instruccion" rows="2" maxlength="400">${esc(p.instruccion)}</textarea></div>
     </div>`).join('');
-  const medida = fid === 'carrusel'
+  const medida = o.medida === 'ninguna' ? ''
+    : (o.medida ? o.medida === 'laminas' : fid === 'carrusel')
     ? `<div class="field" style="margin:0;"><label>Cantidad exacta de láminas</label><input type="number" min="0" max="20" data-sk="laminas" value="${esc(s.laminas || '')}" placeholder="Ej.: 10"></div>`
     : `<div class="field" style="margin:0;"><label>Máximo de segundos hablados</label><input type="number" min="0" max="300" data-sk="segundosMax" value="${esc(s.segundosMax || '')}" placeholder="Ej.: 40"></div>`;
   return `
     <div data-skill style="background:rgba(47,118,255,0.05); border:1px solid rgba(47,118,255,0.25); border-radius:12px; padding:12px 14px; margin-top:10px;">
-      <div style="font-weight:700; font-size:13.5px;">Skill de ${esc(nombreFormato)} en ${esc(nombreEtapa)}</div>
-      <p class="text-soft" style="font-size:12.5px; margin:2px 0 8px;">Es la regla fija: la IA la sigue al pie de la letra para todos los alumnos y para el Laboratorio UNEQ. Los alumnos no tienen que hacer nada; además, el Laboratorio aprende solo de sus hitos, sus correcciones y lo que aprueban.</p>
+      <div style="font-weight:700; font-size:13.5px;">${o.titulo ? esc(o.titulo) : `Skill de ${esc(nombreFormato)} en ${esc(nombreEtapa)}`}</div>
+      <p class="text-soft" style="font-size:12.5px; margin:2px 0 8px;">${o.ayuda ? esc(o.ayuda) : 'Es la regla fija: la IA la sigue al pie de la letra para todos los alumnos y para el Laboratorio UNEQ. Los alumnos no tienen que hacer nada; además, el Laboratorio aprende solo de sus hitos, sus correcciones y lo que aprueban.'}</p>
       <div class="field"><label>Objetivo de este contenido</label><textarea data-sk="objetivo" rows="2" maxlength="600" placeholder="Qué debe lograr este contenido">${esc(s.objetivo)}</textarea></div>
       <div class="labcfg-fila">
         <div class="field" style="margin:0;"><label>Duración o extensión (texto)</label><input type="text" data-sk="duracion" maxlength="120" value="${esc(s.duracion)}" placeholder="Ej.: 30 a 45 segundos"></div>
         ${medida}
-        <label style="font-size:13px; display:flex; gap:5px; align-items:center; margin-top:22px;" title="Si la IA se pasa, se le vuelve a pedir una vez (cuesta una llamada extra solo cuando ocurre)."><input type="checkbox" data-sk="controlar" ${s.controlar ? 'checked' : ''}> Revisar y repetir si se pasa</label>
+        ${o.titulo ? '<input type="checkbox" data-sk="controlar" style="display:none">' : `<label style="font-size:13px; display:flex; gap:5px; align-items:center; margin-top:22px;" title="Si la IA se pasa, se le vuelve a pedir una vez (cuesta una llamada extra solo cuando ocurre)."><input type="checkbox" data-sk="controlar" ${s.controlar ? 'checked' : ''}> Revisar y repetir si se pasa</label>`}
       </div>
       <div class="labcfg-sub" style="font-size:13px;">Estructura paso a paso</div>
       ${pasos || '<p class="text-soft" style="font-size:12.5px; margin:0;">Aún no hay pasos.</p>'}
@@ -204,7 +206,10 @@ async function verSkill(btn) {
   salida.value = 'Armando la instrucción…';
   salida.classList.remove('hidden');
   try {
-    const r = await pedirConfig({ vistaPrompt: { etapa: btn.closest('[data-et]').dataset.et, formato: tarjeta.dataset.fmt, skill: leerSkill(tarjeta.querySelector('[data-skill]')) } });
+    const cajaOpen = btn.closest('[data-open-sk]');
+    const r = await pedirConfig({ vistaPrompt: cajaOpen
+      ? { programa: 'open', etapa: 'encuentro', formato: tarjeta.dataset.fmt, clave: cajaOpen.dataset.openSk, skill: leerSkill(tarjeta.querySelector('[data-skill]')) }
+      : { etapa: btn.closest('[data-et]').dataset.et, formato: tarjeta.dataset.fmt, skill: leerSkill(tarjeta.querySelector('[data-skill]')) } });
     salida.value = r.data.vistaPrompt.pedido;
   } catch (err) {
     console.error('No se pudo armar la vista de la skill:', err);
@@ -212,6 +217,31 @@ async function verSkill(btn) {
   } finally {
     btn.disabled = false;
   }
+}
+
+/* --- Encuentro en OPEN: una skill (formulario) por contenido y tipo; se guardan en config/skillsOpen --- */
+const CONTENIDOS_OPEN = [
+  ['organico_reel', 'Orgánico · Reel', 'reel', 'segundos'],
+  ['organico_carrusel', 'Orgánico · Carrusel', 'carrusel', 'laminas'],
+  ['organico_imagen', 'Orgánico · Imagen estática', 'imagen', 'ninguna'],
+  ['organico_historia', 'Orgánico · Historia', 'historia', 'ninguna'],
+  ['organico_wsp_grupo', 'Orgánico · WhatsApp a grupos antiguos (se habla a varios)', 'whatsapp', 'ninguna'],
+  ['organico_wsp_privado', 'Orgánico · WhatsApp privado (1 a 1)', 'whatsapp', 'ninguna'],
+  ['organico_dm', 'Orgánico · DM automático (se crean 2)', 'dm', 'ninguna'],
+  ['pagado_reel', 'Pagado · Reel', 'reel', 'segundos'],
+  ['pagado_imagen', 'Pagado · Imagen estática', 'imagen', 'ninguna']
+];
+
+function bloqueSkillsOpen() {
+  if (!cfg.skillsOpen) return '';
+  return `
+    <div class="labcfg-sub">Encuentro en OPEN: instrucciones de cada contenido</div>
+    <p class="text-soft" style="font-size:12.5px; margin:0 0 8px;">Cada contenido que invita a la comunidad de WhatsApp tiene su formulario: qué debe lograr, cómo se estructura, qué llamado a la acción lleva y qué debe hacer siempre o nunca. Valen para todos los alumnos OPEN. En los textos puedes usar {palabra}, {grupo} y {puente}: la app los reemplaza con los datos de cada alumno.</p>
+    ${CONTENIDOS_OPEN.map(([clave, titulo, fid, medida]) => `
+    <details class="labcfg-bloque" data-abierto="open:${clave}" data-open-sk="${clave}" data-fmt="${fid}" ${etapasAbiertas.has('open:' + clave) ? 'open' : ''}>
+      <summary style="cursor:pointer; font-size:14px; font-weight:700;">${esc(titulo)}</summary>
+      ${htmlSkill('open', fid, { skill: cfg.skillsOpen[clave] }, { titulo: 'Instrucciones de: ' + titulo, medida, ayuda: 'La IA sigue esta regla al pie de la letra cada vez que crea este contenido en Encuentro. Los alumnos no tienen que hacer nada.' })}
+    </details>`).join('')}`;
 }
 
 function bloqueFormatoEtapa(etapaId, fid) {
@@ -434,6 +464,8 @@ function pintar() {
 
     ${bloqueEstrategiasUneq()}
 
+    ${bloqueSkillsOpen()}
+
     <div class="labcfg-sub">Instrucciones de la IA (todas editables)</div>
     <p class="text-soft" style="font-size:12.5px; margin:0 0 8px;">Aquí le explicas a la IA cada cosa. Van de lo más general a lo más específico y se suman entre sí. Las de Encuentro admiten {palabra}, {link} y {fecha}: la app los reemplaza con lo que cada alumno definió en su estrategia. Lo único que no se puede cambiar es la forma técnica de la respuesta (para que la pantalla no se rompa).</p>
     ${GRUPOS_PROMPT.map(g => {
@@ -499,6 +531,11 @@ function leer() {
         skill: fb.querySelector('[data-skill]') ? leerSkill(fb.querySelector('[data-skill]')) : (previo.skill || null)
       };
     });
+  });
+  el.querySelectorAll('[data-open-sk]').forEach(bloque => {
+    cfg.skillsOpen = cfg.skillsOpen || {};
+    const caja = bloque.querySelector('[data-skill]');
+    if (caja) cfg.skillsOpen[bloque.dataset.openSk] = leerSkill(caja);
   });
   el.querySelectorAll('[data-fo]').forEach(bloque => {
     const f = cfg.formatos[bloque.dataset.fo];
@@ -611,7 +648,7 @@ function conectar(el) {
   // El clic delegado se registra una sola vez (el contenido se repinta, el contenedor no).
   if (!delegadoListo) {
     delegadoListo = true;
-    el.addEventListener('toggle', (ev) => { const d = ev.target; if (d && d.dataset && d.dataset.et) { if (d.open) etapasAbiertas.add(d.dataset.et); else etapasAbiertas.delete(d.dataset.et); } }, true);
+    el.addEventListener('toggle', (ev) => { const d = ev.target; if (d && d.dataset && (d.dataset.et || d.dataset.abierto)) { const k = d.dataset.et || d.dataset.abierto; if (d.open) etapasAbiertas.add(k); else etapasAbiertas.delete(k); } }, true);
     el.addEventListener('click', alHacerClic);
     // Flujos: «El mismo día» no lleva cantidad de días.
     el.addEventListener('change', (ev) => {
@@ -636,8 +673,9 @@ async function alHacerClic(ev) {
     if (act === 'sk-ver') { await verSkill(b); return; }
     if (act.startsWith('sk-')) {
       leer();
-      const et = b.closest('[data-et]').dataset.et, fid = b.closest('[data-fmt]').dataset.fmt;
-      const fc = cfg.etapas[et].formatosCfg[fid];
+      const cajaOpen = b.closest('[data-open-sk]');
+      const et = cajaOpen ? 'open' : b.closest('[data-et]').dataset.et, fid = b.closest('[data-fmt]').dataset.fmt;
+      const fc = cajaOpen ? { skill: cfg.skillsOpen[cajaOpen.dataset.openSk] } : cfg.etapas[et].formatosCfg[fid];
       const pasos = fc.skill.pasos = fc.skill.pasos || [];
       const n = Number(b.dataset.n);
       if (act === 'sk-add') {
@@ -649,9 +687,9 @@ async function alHacerClic(ev) {
         const k = act === 'sk-up' ? n - 1 : n + 1;
         if (k >= 0 && k < pasos.length) [pasos[n], pasos[k]] = [pasos[k], pasos[n]];
       } else if (act === 'sk-restaurar') {
-        const original = ((porDefecto || {}).skills || {})[`${et}_${fid}`];
+        const original = cajaOpen ? ((porDefecto || {}).skillsOpen || {})[cajaOpen.dataset.openSk] : ((porDefecto || {}).skills || {})[`${et}_${fid}`];
         if (!original || !confirm('Se vuelve a la skill original de este formato. ¿Continuar?')) return;
-        fc.skill = JSON.parse(JSON.stringify(original));
+        if (cajaOpen) cfg.skillsOpen[cajaOpen.dataset.openSk] = JSON.parse(JSON.stringify(original)); else fc.skill = JSON.parse(JSON.stringify(original));
       }
       pintar();
       return;
@@ -734,6 +772,7 @@ function conectarBotones() {
         recetas: cfg.recetas || {},
         flujos: cfg.flujos || {},
         ideas: cfg.ideas || {},
+        skillsOpen: cfg.skillsOpen || {},
         flujosGuardados: true
       };
       const prompts = {};
