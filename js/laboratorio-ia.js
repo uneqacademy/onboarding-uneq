@@ -804,6 +804,7 @@ function conectarBotonesAC(el) {
 // «Generar Contenidos» de la tarjeta: un clic, con los últimos ángulos y formatos que se usaron.
 async function generarRapidoAC(etapa, btn) {
   const resultado = document.getElementById('lab-resultado');
+  cerrarPaneles();
   btn.disabled = true;
   try {
     const r = await estrategiaServidor(conFase({ accion: 'angulosListar', etapa }));
@@ -1629,6 +1630,7 @@ async function generarEtapa(etapaId, btn, extra) {
     extra = { ...(extra || {}), tipo };
   }
   const resultado = document.getElementById('lab-resultado');
+  if (extra && extra.piezasAC) cerrarPaneles();   // Atracción y Conexión: al generar se limpia la pantalla (los ángulos se abren de nuevo con «Gestionar Ángulos»)
   document.querySelectorAll('[data-generar], [data-generar-pagado]').forEach(b => { b.disabled = true; });
   const textoOriginal = btn.textContent;
   btn.textContent = 'Creando…';
