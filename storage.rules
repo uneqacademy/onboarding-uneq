@@ -114,6 +114,13 @@ service firebase.storage {
       allow delete: if esDe(uid);
     }
 
+    // Láminas de un carrusel programado en Instagram: se guardan hasta su hora y el servidor las borra al publicar o al eliminar.
+    match /instagram-programadas/{uid}/{pubId}/{archivo} {
+      allow read: if esDe(uid);
+      allow create, update: if esDe(uid) && request.resource.contentType == 'image/jpeg' && request.resource.size < 6 * 1024 * 1024;
+      allow delete: if esDe(uid);
+    }
+
     // Editor de Video: cada persona del equipo sube a su carpeta el video y la música; el resultado lo escribe
     // el servidor. Se abre un archivo solo conociendo su ruta (no se pueden listar), y la ruta está en la base,
     // que solo leen quienes tienen acceso al editor.
