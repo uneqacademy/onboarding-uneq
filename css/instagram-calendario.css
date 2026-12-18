@@ -104,3 +104,13 @@
   .cal-col { min-height: 0; }
   .cal-titulo { order: -1; flex-basis: 100%; }
 }
+
+/* Caja «¿Cuándo se publica?» dentro del modal de carruseles: estética oscura del Laboratorio */
+.ig-modal__confirmar[data-programacion] { background: linear-gradient(160deg, #0d1634, #1a1245); border: 1px solid rgba(140, 175, 255, 0.45); box-shadow: 0 0 22px rgba(47, 118, 255, 0.22); border-radius: 14px; padding: 16px 18px; color: #e8eeff; }
+.ig-modal__confirmar[data-programacion] .ig-modal__etq { color: #cfe0ff; font-size: 14px; font-weight: 700; gap: 8px; }
+.ig-modal__confirmar[data-programacion] input[type=datetime-local] { color-scheme: dark; background: rgba(5, 10, 28, 0.85); color: #fff; border: 1px solid rgba(140, 175, 255, 0.55); border-radius: 12px; padding: 11px 14px; font: inherit; font-size: 16px; font-weight: 600; max-width: 280px; }
+.ig-modal__confirmar[data-programacion] input[type=datetime-local]:focus { outline: none; border-color: #22d3ee; box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.25); }
+.ig-modal__confirmar[data-programacion] p { color: #cfe0ff; margin: 12px 0 0; line-height: 1.45; }
+.ig-modal__confirmar[data-programacion] .btn--ghost { background: rgba(47, 118, 255, 0.1); color: #cfe0ff; border: 1px solid rgba(140, 175, 255, 0.5); }
+.ig-modal__confirmar[data-programacion] .btn--primary { background: linear-gradient(135deg, #2f76ff, #b52ad0); color: #fff; border: 0; box-shadow: 0 0 18px rgba(47, 118, 255, 0.4); }
+.ig-modal__confirmar[data-programacion] .ig-modal__acciones { margin-top: 14px; }
