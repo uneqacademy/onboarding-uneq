@@ -118,3 +118,7 @@
 /* Detalle: datos fijos hasta pulsar «Editar»; el selector de fecha usa el calendario oscuro del navegador */
 .cal-modal__etq input[type=datetime-local] { color-scheme: dark; cursor: pointer; }
 .cal-modal__etq textarea:disabled, .cal-modal__etq input:disabled { opacity: 1; color: #e8eeff; background: rgba(19, 32, 72, 0.7); border-color: rgba(120, 160, 255, 0.25); cursor: default; -webkit-text-fill-color: #e8eeff; }
+
+/* Botón Eliminar en rojo */
+.cal-modal .btn.cal-peligro { background: #d62f52; color: #fff; border: 1px solid #ff6b87; box-shadow: 0 0 14px rgba(255, 77, 109, 0.35); }
+.cal-modal .btn.cal-peligro:hover { background: #ef3b61; }
