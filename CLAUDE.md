@@ -121,3 +121,6 @@ En Mis Mentorías el mentor sube a mano el video (a Vturb) y el resumen Word (`j
 
 ## Editor de Video (`js/editor-video.js`, `css/editor-video.css`)
 Del Laboratorio UNEQ (no lo ven los alumnos). Acceso: el Director Estratégico y su equipo. La web sube el video y la música a Storage `video-editor/{uid}/{trabajoId}/` y crea `videoEditor/trabajos/{id}`; la edición la hace el trabajo de Cloud Run `editor-video` (repo de funciones, `video-worker/`), que escribe el avance y el resultado.
+
+## Detalles navideños (1 al 25 de diciembre)
+`js/navidad.js` (clásico, en el `<head>`) y `css/navidad.css` se activan solos del 1 al 25 de diciembre de cada año (`?navidad=1` fuerza verlo, `?navidad=0` lo apaga) y marcan `<html class="navidad">`: gorrito sobre el logo (`.brand__mark`), guirnalda bajo el encabezado (`.topbar::after`), nieve suave solo en los Dashboards (`.nv-nieve`, se oculta con «reducir movimiento») y «🎄 Felices fiestas» en el saludo del Dashboard. En esas fechas cambia también el manifiesto (`manifest-navidad.json`) y los íconos (`icons/navidad-*.png`, gorrito sobre el logo) para quien instala o reinstala la app; los íconos ya instalados no cambian solos. Después del 25 todo vuelve a lo normal sin publicar nada.

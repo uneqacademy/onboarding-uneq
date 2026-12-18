@@ -1,0 +1,47 @@
+/* ============================================================
+   navidad.css — detalles navideños (solo con <html class="navidad">, ver js/navidad.js).
+   Sin cambiar colores, textos ni funciones: gorrito en el logo, guirnalda fina bajo el
+   encabezado, nieve suave y un saludo en el Dashboard. Nada captura clics.
+   ============================================================ */
+
+/* Gorrito sobre el logo (menú, entrada y carga) */
+html.navidad .brand__mark { position: relative; overflow: visible; }
+html.navidad .brand__mark::after {
+  content: ''; position: absolute; left: 14%; top: -16%; width: 74%; height: 56%; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 90'%3E%3Cg transform='translate(52 68) rotate(-12)'%3E%3Cpath d='M-34,-4 C-34,-42 -6,-60 28,-52 C44,-47 52,-36 54,-22 L36,-4 Z' fill='%23D7263D'/%3E%3Crect x='-40' y='-14' width='84' height='20' rx='10' fill='%23fff' stroke='%23b9c6dc' stroke-width='1.6'/%3E%3Ccircle cx='55' cy='-24' r='11' fill='%23fff' stroke='%23b9c6dc' stroke-width='1.6'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Guirnalda de lucecitas bajo el encabezado */
+html.navidad .topbar { position: relative; }
+html.navidad .topbar::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -14px; height: 16px; z-index: 5; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='16' viewBox='0 0 120 16'%3E%3Cpath d='M0,2 Q15,9 30,2 T60,2 T90,2 T120,2' fill='none' stroke='%236b7f6b' stroke-width='1'/%3E%3Ccircle cx='15' cy='8' r='3' fill='%23E5383B'/%3E%3Ccircle cx='45' cy='8' r='3' fill='%23F4B400'/%3E%3Ccircle cx='75' cy='8' r='3' fill='%232FA84F'/%3E%3Ccircle cx='105' cy='8' r='3' fill='%233A86FF'/%3E%3C/svg%3E") repeat-x left top;
+  animation: nv-titilar 2.8s ease-in-out infinite;
+}
+@keyframes nv-titilar { 0%, 100% { opacity: 1; } 50% { opacity: .68; } }
+
+/* Nieve suave: solo en los Dashboards */
+.nv-nieve { display: none; position: fixed; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; }
+html.navidad body:has(.view[id^="view-dashboard"]:not(.hidden)) .nv-nieve { display: block; }
+.nv-nieve span {
+  position: absolute; top: -20px; color: #c4dcf7; opacity: .8; text-shadow: 0 0 2px #86aedd;
+  animation: nv-caer linear infinite;
+}
+html.navidad body.tema-alumno-oscuro .nv-nieve span { color: #fff; text-shadow: none; opacity: .7; }
+@keyframes nv-caer {
+  0% { transform: translate(0, -20px); }
+  50% { transform: translate(14px, 50vh); }
+  100% { transform: translate(-6px, 105vh); }
+}
+
+/* Saludo en el Dashboard del equipo */
+html.navidad .dash-hero::before {
+  content: '🎄 Felices fiestas'; display: inline-block; margin-bottom: 10px; padding: 3px 12px;
+  font-size: 12px; font-weight: 600; letter-spacing: .02em; color: #2f7d4a;
+  background: rgba(47, 125, 74, .1); border: 1px solid rgba(47, 125, 74, .25); border-radius: 999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.navidad .topbar::after { animation: none; }
+  .nv-nieve { display: none !important; }
+}
