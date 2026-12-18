@@ -231,10 +231,9 @@ async function abrirDetalle(id) {
   const inicial = items.find(i => i.id === id);
   if (!inicial) return;
   const u = auth.currentUser;
-  const padre = document.getElementById('view-laboratorio-ia') || document.body;
   const fondo = document.createElement('div');
   fondo.className = 'cal-modal';
-  padre.appendChild(fondo);
+  document.body.appendChild(fondo);   // fuera del Laboratorio: así queda por encima de todo (luces, menús) y no se confunde con el fondo
   let ocupado = false;
   let editando = false;     // por defecto los datos están fijos; «Editar» los habilita
   let borrador = null;      // lo escrito, para no perderlo si un guardado falla

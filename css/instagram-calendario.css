@@ -122,3 +122,7 @@
 /* Botón Eliminar en rojo */
 .cal-modal .btn.cal-peligro { background: #d62f52; color: #fff; border: 1px solid #ff6b87; box-shadow: 0 0 14px rgba(255, 77, 109, 0.35); }
 .cal-modal .btn.cal-peligro:hover { background: #ef3b61; }
+
+/* Caja de la publicación: sólida, por encima de todo */
+.cal-modal { z-index: 100000; background: rgba(2, 5, 16, 0.94); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.cal-modal__caja { background: #0b1330; border: 1px solid rgba(160, 190, 255, 0.7); box-shadow: 0 0 0 1px rgba(47, 118, 255, 0.35), 0 24px 70px rgba(0, 0, 0, 0.85), 0 0 40px rgba(47, 118, 255, 0.25); }
