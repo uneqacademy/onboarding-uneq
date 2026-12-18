@@ -24,6 +24,7 @@ import { pintarTareasLaboratorio } from './laboratorio-tareas.js';
 import { cargarPanelInstagram } from './instagram-panel.js';
 import { conectarVideoReels } from './video-reel.js';
 import { usarCuentaInstagram } from './instagram-carrusel.js';
+import { montarPestanasLab, ocultarPestanasLab } from './instagram-calendario.js';
 import { getFaseDemo, getH2F4Demo } from './demo.js';
 import { htmlPiezas, conectarPiezas, fijarContextoVista, fijarWhatsappVenta, fijarImagenesVista, enlazarAcordeon, cerrarOtrasPeticiones, hayEdicionesSinGuardar, descartarEdiciones } from './laboratorio-ia-vista.js';
 
@@ -1845,6 +1846,7 @@ export async function cargarLaboratorioUneq() {
   const titulo = document.getElementById('lab-titulo'); if (titulo) titulo.textContent = 'Laboratorio UNEQ';
   // En el Laboratorio UNEQ la cuenta de Instagram se conecta en la Configuración de la sub app: aquí no se muestra el panel.
   const panelIg = document.getElementById('lab-instagram'); if (panelIg) { panelIg.classList.add('hidden'); panelIg.innerHTML = ''; }
+  ocultarPestanasLab();   // el calendario de programadas es solo del Laboratorio IA de alumnos
   const el = rootEl();
   if (!el) return;
   el.classList.remove('hidden');
@@ -1868,6 +1870,7 @@ export async function cargarLaboratorio() {
   const titulo = document.getElementById('lab-titulo'); if (titulo) titulo.textContent = 'Laboratorio IA';
   const equipo = document.getElementById('luneq-contenido'); if (equipo) { equipo.classList.add('hidden'); equipo.innerHTML = ''; }
   cargarPanelInstagram();
+  montarPestanasLab();   // pestañas «Crear contenidos» y «Calendario» (por ahora solo Alumno Demo)
   const role = getCurrentRole();
   const el = rootEl();
   if (!el) return;

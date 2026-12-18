@@ -12,6 +12,7 @@ import { ref as storageRef, uploadBytes, getDownloadURL, deleteObject } from "ht
 import { escaparHtml as esc } from './util-html.js';
 import { getCurrentRole, esModoDemo } from './main.js';
 import { llamarInstagram } from './instagram-api.js';
+import { aInputLocal, deInputLocal, fechaLarga, partesChile, chileAMs } from './zona-chile.js';
 import { ANCHO, ALTO, PLANTILLAS, FUENTES, MARCA_BASE, normalizarHex, dibujarLamina } from './instagram-lamina.js';
 
 const MAX_LAMINAS = 10;
@@ -27,6 +28,7 @@ export function puedePublicarInstagram() {
 // Laboratorio IA de alumnos lo apaga; en ese modo la conexión y la marca visual son las de la cuenta compartida.
 let cuentaCompartida = '';
 export function usarCuentaInstagram(cuenta) { cuentaCompartida = cuenta === 'uneq' ? 'uneq' : ''; }
+export const enCuentaCompartida = () => !!cuentaCompartida;
 
 // Carrusel de ejemplo para probar la publicación sin generar nada con IA (lo usa el equipo y la revisión de Meta).
 export const CARRUSEL_EJEMPLO = {
@@ -93,7 +95,14 @@ export async function abrirDisenoCarrusel(pieza) {
         <p class="ig-modal__estado" data-estado></p>
         <div class="ig-modal__acciones" data-acciones>
           <button type="button" class="btn btn--ghost" data-descargar>Descargar imágenes</button>
+          ${cuenta ? '' : '<button type="button" class="btn btn--ghost" data-programar>Programar publicación</button>'}
           <button type="button" class="btn btn--primary" data-publicar>Publicar en Instagram</button>
+        </div>
+        <div class="ig-modal__confirmar hidden" data-programacion>
+          <label class="ig-modal__etq">¿Cuándo se publica? (hora de Chile)
+            <input type="datetime-local" data-cuando></label>
+          <p data-programar-texto></p>
+          <div class="ig-modal__acciones"><button type="button" class="btn btn--ghost" data-programar-no>Volver a revisar</button><button type="button" class="btn btn--primary" data-programar-si>Sí, programar</button></div>
         </div>
         <div class="ig-modal__confirmar hidden" data-confirmar>
           <p data-confirmar-texto></p>
@@ -164,6 +173,66 @@ export async function abrirDisenoCarrusel(pieza) {
       mostrar('Listo: se descargaron las imágenes.');
     } catch (err) { mostrar((err && err.message) || 'No se pudieron descargar.', true); }
   });
+
+  // Programar: se elige el día y la hora (hora de Chile); las láminas quedan guardadas y un reloj del servidor las publica.
+  const botonProgramar = $('[data-programar]');
+  if (botonProgramar) {
+    const cuando = $('[data-cuando]');
+    const textoProgramar = () => {
+      const ms = deInputLocal(cuando.value);
+      $('[data-programar-texto]').textContent = Number.isFinite(ms)
+        ? `Se publicarán ${canvases.length} láminas en @${estadoIg ? estadoIg.username : ''} el ${fechaLarga(ms)} (hora de Chile). Podrás cambiarla o eliminarla desde la pestaña Calendario. ¿Programar?`
+        : 'Elige el día y la hora.';
+    };
+    cuando.addEventListener('input', textoProgramar);
+    botonProgramar.addEventListener('click', () => {
+      if (!estadoIg) { mostrar('Primero conecta tu Instagram en el panel de arriba del Laboratorio.', true); return; }
+      if (areas.some(a => !a.value.trim())) { mostrar('Ninguna lámina puede quedar vacía.', true); return; }
+      mostrar('');
+      const manana = partesChile(Date.now() + 24 * 3600 * 1000);
+      cuando.min = aInputLocal(Date.now() + 5 * 60000);
+      if (!cuando.value) cuando.value = aInputLocal(chileAMs(manana.y, manana.m, manana.d, 10, 0));
+      textoProgramar();
+      $('[data-acciones]').classList.add('hidden');
+      $('[data-programacion]').classList.remove('hidden');
+    });
+    $('[data-programar-no]').addEventListener('click', () => { $('[data-programacion]').classList.add('hidden'); $('[data-acciones]').classList.remove('hidden'); });
+    $('[data-programar-si]').addEventListener('click', async () => {
+      if (ocupado) return;
+      const para = deInputLocal(cuando.value);
+      if (!Number.isFinite(para) || para < Date.now() + 5 * 60000) { mostrar('Elige una hora al menos 5 minutos más adelante.', true); return; }
+      ocupado = true;
+      fondo.querySelectorAll('button, textarea, input, select').forEach(el => { el.disabled = true; });
+      const subidos = [];
+      try {
+        const pubId = String(Date.now());
+        for (let n = 0; n < canvases.length; n++) {
+          mostrar(`Guardando lámina ${n + 1} de ${canvases.length}…`);
+          const r = storageRef(storage, `instagram-programadas/${u.uid}/${pubId}/${String(n + 1).padStart(2, '0')}.jpg`);
+          await uploadBytes(r, await canvasABlob(canvases[n]), { contentType: 'image/jpeg' });
+          subidos.push(r);
+        }
+        mostrar('Programando…');
+        await llamarInstagram('programarCarrusel', { id: pubId, laminas: canvases.length, caption: $('[data-caption]').value, titulo: String(pieza.titulo || areas[0].value || ''), para }, 90000);
+        ocupado = false;
+        $('[data-programacion]').classList.add('hidden');
+        estado.className = 'ig-modal__estado';
+        estado.textContent = `¡Programada para el ${fechaLarga(para)}! La verás en la pestaña Calendario.`;
+        const cierre = document.createElement('button');
+        cierre.type = 'button'; cierre.className = 'btn btn--primary'; cierre.textContent = 'Cerrar';
+        cierre.addEventListener('click', cerrar);
+        $('[data-acciones]').replaceChildren(cierre);
+        $('[data-acciones]').classList.remove('hidden');
+        fondo.querySelectorAll('[data-laminas] textarea, [data-caption]').forEach(el => { el.disabled = true; });
+        cierre.disabled = false; $('[data-cerrar]').disabled = false;
+      } catch (err) {
+        subidos.forEach(r => deleteObject(r).catch(() => {}));
+        ocupado = false;
+        fondo.querySelectorAll('button, textarea, input, select').forEach(el => { el.disabled = false; });
+        mostrar((err && err.message) || 'No se pudo programar. Intenta de nuevo.', true);
+      }
+    });
+  }
 
   // Publicar: primero se pide confirmación explícita
   $('[data-publicar]').addEventListener('click', () => {
