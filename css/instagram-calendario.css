@@ -114,3 +114,7 @@
 .ig-modal__confirmar[data-programacion] .btn--ghost { background: rgba(47, 118, 255, 0.1); color: #cfe0ff; border: 1px solid rgba(140, 175, 255, 0.5); }
 .ig-modal__confirmar[data-programacion] .btn--primary { background: linear-gradient(135deg, #2f76ff, #b52ad0); color: #fff; border: 0; box-shadow: 0 0 18px rgba(47, 118, 255, 0.4); }
 .ig-modal__confirmar[data-programacion] .ig-modal__acciones { margin-top: 14px; }
+
+/* Detalle: datos fijos hasta pulsar «Editar»; el selector de fecha usa el calendario oscuro del navegador */
+.cal-modal__etq input[type=datetime-local] { color-scheme: dark; cursor: pointer; }
+.cal-modal__etq textarea:disabled, .cal-modal__etq input:disabled { opacity: 1; color: #e8eeff; background: rgba(19, 32, 72, 0.7); border-color: rgba(120, 160, 255, 0.25); cursor: default; -webkit-text-fill-color: #e8eeff; }
