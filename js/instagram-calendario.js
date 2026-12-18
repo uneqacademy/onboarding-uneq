@@ -236,6 +236,8 @@ async function abrirDetalle(id) {
   fondo.className = 'cal-modal';
   padre.appendChild(fondo);
   let ocupado = false;
+  let editando = false;     // por defecto los datos están fijos; «Editar» los habilita
+  let borrador = null;      // lo escrito, para no perderlo si un guardado falla
   const actual = () => items.find(i => i.id === id) || inicial;
 
   const cerrar = () => { if (ocupado) return; fondo.remove(); };
@@ -244,6 +246,9 @@ async function abrirDetalle(id) {
     const i = actual();
     const e = ESTADOS[i.estado] || ESTADOS.programada;
     const editable = i.estado === 'programada' || i.estado === 'fallida';
+    const modoEditar = editable && editando;
+    const textoCaption = borrador ? borrador.caption : (i.caption || '');
+    const valorCuando = borrador ? borrador.cuando : aInputLocal(i.estado === 'fallida' && modoEditar ? Math.max(i.para, Date.now() + 10 * 60000) : i.para);
     fondo.innerHTML = `
       <div class="cal-modal__caja" role="dialog" aria-modal="true" aria-label="Publicación programada">
         <div class="cal-modal__cab"><strong>${esc(i.titulo || 'Carrusel')}</strong><button type="button" class="cal-modal__x" data-cerrar aria-label="Cerrar">×</button></div>
@@ -254,20 +259,22 @@ async function abrirDetalle(id) {
           ${i.estado === 'publicada' ? `<p>Publicada el ${esc(fechaLarga(i.publicadaEn || i.para))}.${i.permalink ? ` <a href="${esc(i.permalink)}" target="_blank" rel="noopener">Verla en Instagram</a>` : ''}</p>` : ''}
           ${editable ? `<div class="cal-laminas" data-laminas><span class="text-soft">Cargando láminas…</span></div>` : ''}
           <label class="cal-modal__etq">Texto de la publicación
-            <textarea data-caption rows="6" maxlength="2200" ${editable ? '' : 'disabled'}>${esc(i.caption || '')}</textarea></label>
-          ${editable ? `<label class="cal-modal__etq">${i.estado === 'fallida' ? 'Nueva fecha y hora (hora de Chile)' : 'Fecha y hora (hora de Chile)'}
-            <input type="datetime-local" data-cuando value="${esc(aInputLocal(i.estado === 'fallida' ? Math.max(i.para, Date.now() + 10 * 60000) : i.para))}"></label>` : ''}
+            <textarea data-caption rows="6" maxlength="2200" ${modoEditar ? '' : 'disabled'}>${esc(textoCaption)}</textarea></label>
+          ${editable ? `<label class="cal-modal__etq">${i.estado === 'fallida' && modoEditar ? 'Nueva fecha y hora (hora de Chile)' : 'Fecha y hora (hora de Chile)'}
+            <input type="datetime-local" data-cuando value="${esc(valorCuando)}" ${modoEditar ? '' : 'disabled'}></label>` : ''}
           <p class="cal-modal__estado" data-estado></p>
           <div class="cal-modal__acciones" data-acciones>
-            ${editable ? `<button type="button" class="btn btn--primary" data-guardar>${i.estado === 'fallida' ? 'Reprogramar' : 'Guardar cambios'}</button>
+            ${modoEditar ? `<button type="button" class="btn btn--primary" data-guardar>${i.estado === 'fallida' ? 'Reprogramar' : 'Guardar cambios'}</button>
+              <button type="button" class="btn btn--ghost" data-cancelar-edicion>Cancelar</button>` : ''}
+            ${editable && !modoEditar ? `<button type="button" class="btn btn--ghost" data-editar>Editar</button>
               <button type="button" class="btn btn--ghost" data-ahora>${i.estado === 'fallida' ? 'Reintentar ahora' : 'Publicar ahora'}</button>` : ''}
-            ${i.estado !== 'publicando' ? `<button type="button" class="btn btn--ghost cal-peligro" data-eliminar>${i.estado === 'publicada' ? 'Quitar del calendario' : 'Eliminar'}</button>` : ''}
+            ${i.estado !== 'publicando' && !modoEditar ? `<button type="button" class="btn btn--ghost cal-peligro" data-eliminar>${i.estado === 'publicada' ? 'Quitar del calendario' : 'Eliminar'}</button>` : ''}
           </div>
           <div class="cal-modal__confirmar hidden" data-confirmar><p data-confirmar-texto></p>
             <div class="cal-modal__acciones"><button type="button" class="btn btn--ghost" data-no>Volver</button><button type="button" class="btn btn--primary" data-si>Sí, continuar</button></div></div>
         </div>
       </div>`;
-    conectar(i, editable);
+    conectar(i, editable, modoEditar);
     if (editable) cargarLaminas(i);
   }
 
@@ -281,7 +288,7 @@ async function abrirDetalle(id) {
     }
   }
 
-  function conectar(i, editable) {
+  function conectar(i, editable, modoEditar) {
     const $ = (s) => fondo.querySelector(s);
     const mostrar = (texto, error) => { const el = $('[data-estado]'); el.textContent = texto || ''; el.className = 'cal-modal__estado' + (error ? ' cal-modal__estado--error' : ''); };
     $('[data-cerrar]').addEventListener('click', cerrar);
@@ -301,6 +308,7 @@ async function abrirDetalle(id) {
       try {
         await llamarInstagram(accion, { id: i.id, ...datos }, espera);
         ocupado = false;
+        editando = false; borrador = null;
         if (cerrarAlTerminar) { fondo.remove(); return; }
         pintar();
         const m = fondo.querySelector('[data-estado]'); if (m && okTexto) m.textContent = okTexto;
@@ -311,7 +319,20 @@ async function abrirDetalle(id) {
       }
     }
 
-    if (editable) {
+    if (editable && !modoEditar) {
+      $('[data-editar]').addEventListener('click', () => { editando = true; borrador = null; pintar(); });
+      $('[data-ahora]').addEventListener('click', () => {
+        pedirConfirmacion(`Se publicará ahora en @${i.username || 'tu cuenta'} con el texto que ves. ¿Continuar?`, () => {
+          $('[data-confirmar]').classList.add('hidden'); $('[data-acciones]').classList.remove('hidden');
+          ejecutar('programadaPublicar', {}, 'Publicando en Instagram… puede tardar un minuto.', 280000, '¡Publicada!', false);
+        });
+      });
+    }
+    if (modoEditar) {
+      const cuandoEl = $('[data-cuando]');
+      const abrirCalendario = () => { try { if (cuandoEl.showPicker) cuandoEl.showPicker(); } catch (e) { /* si el navegador no deja, se escribe a mano */ } };
+      cuandoEl.addEventListener('click', abrirCalendario);
+      $('[data-cancelar-edicion]').addEventListener('click', () => { editando = false; borrador = null; pintar(); });
       const leerCambios = () => {
         const para = deInputLocal($('[data-cuando]').value);
         const cambios = { caption: $('[data-caption]').value };
@@ -320,16 +341,9 @@ async function abrirDetalle(id) {
       };
       $('[data-guardar]').addEventListener('click', () => {
         const cambios = leerCambios();
+        borrador = { caption: cambios.caption, cuando: $('[data-cuando]').value };
         if (i.estado === 'fallida' && cambios.para === undefined) { mostrar('Elige una nueva fecha y hora para reprogramarla.', true); return; }
         ejecutar('programadaEditar', cambios, 'Guardando…', 60000, i.estado === 'fallida' ? 'Reprogramada.' : 'Cambios guardados.', false);
-      });
-      $('[data-ahora]').addEventListener('click', () => {
-        const cambios = leerCambios();
-        pedirConfirmacion(`Se publicará ahora en @${i.username || 'tu cuenta'} con el texto que ves. ¿Continuar?`, async () => {
-          $('[data-confirmar]').classList.add('hidden'); $('[data-acciones]').classList.remove('hidden');
-          if (cambios.caption !== (i.caption || '') ) { try { await llamarInstagram('programadaEditar', { id: i.id, caption: cambios.caption }, 60000); } catch (err) { mostrar((err && err.message) || 'No se pudo guardar el texto.', true); return; } }
-          ejecutar('programadaPublicar', {}, 'Publicando en Instagram… puede tardar un minuto.', 280000, '¡Publicada!', false);
-        });
       });
     }
     const el = $('[data-eliminar]');
@@ -340,7 +354,7 @@ async function abrirDetalle(id) {
   }
 
   fondo.addEventListener('mousedown', e => { if (e.target === fondo) cerrar(); });
-  detalleAbierto = { fondo, id, pintar, ocupado: () => ocupado, firma: firmaDe(inicial) };
+  detalleAbierto = { fondo, id, pintar, ocupado: () => ocupado || editando, firma: firmaDe(inicial) };
   pintar();
 }
 
