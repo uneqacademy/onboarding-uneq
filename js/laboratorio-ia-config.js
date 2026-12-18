@@ -38,6 +38,15 @@ const NOMBRES_PROMPT = {
   emoji2: ['Nivel de emojis: «Algunos»', 'Instrucción cuando la barra está en el medio (es la posición inicial).'],
   emoji3: ['Nivel de emojis: «Bastantes»', 'Instrucción cuando la barra está en la cuarta posición.'],
   emoji4: ['Nivel de emojis: «Todos los que quieras»', 'Instrucción cuando la barra está en el extremo derecho.'],
+  openfmt_organico_reel: ['OPEN · Encuentro · Orgánico · Reel', 'Cómo debe ser el Reel que invita a la comunidad. Admite {palabra}. Si lo dejas vacío, no se agrega ninguna instrucción.'],
+  openfmt_organico_carrusel: ['OPEN · Encuentro · Orgánico · Carrusel', 'Cómo debe ser el Carrusel que invita a la comunidad. Admite {palabra}. Si lo dejas vacío, no se agrega ninguna instrucción.'],
+  openfmt_organico_imagen: ['OPEN · Encuentro · Orgánico · Imagen estática', 'Cómo debe ser la imagen estática que invita a la comunidad. Admite {palabra}. Si lo dejas vacío, no se agrega ninguna instrucción.'],
+  openfmt_organico_historia: ['OPEN · Encuentro · Orgánico · Historia', 'Cómo deben ser las historias que invitan a la comunidad. Admite {palabra}. Si lo dejas vacío, no se agrega ninguna instrucción.'],
+  openfmt_organico_wsp_grupo: ['OPEN · Encuentro · Orgánico · WhatsApp a grupos antiguos', 'Mensaje para grupos antiguos: se habla a varios, como a una comunidad. Admite {grupo}. Si lo dejas vacío, no se agrega ninguna instrucción.'],
+  openfmt_organico_wsp_privado: ['OPEN · Encuentro · Orgánico · WhatsApp privado', 'Mensaje 1 a 1, de tú a tú. Admite {grupo}. Si lo dejas vacío, no se agrega ninguna instrucción.'],
+  openfmt_organico_dm: ['OPEN · Encuentro · Orgánico · DM automático (2 por tanda)', 'Los 2 DM que se crean solos cuando hay palabra clave. Admite {palabra} y {grupo}. Si lo dejas vacío, no se agrega ninguna instrucción.'],
+  openfmt_pagado_reel: ['OPEN · Encuentro · Pagado · Reel', 'Cómo debe ser el Reel de anuncio. Admite {grupo} y {puente}. Si lo dejas vacío, no se agrega ninguna instrucción.'],
+  openfmt_pagado_imagen: ['OPEN · Encuentro · Pagado · Imagen estática', 'Cómo debe ser la imagen de anuncio. Admite {grupo} y {puente}. Si lo dejas vacío, no se agrega ninguna instrucción.'],
   openGeneral: ['OPEN · Encuentro: reglas para todo contenido', 'Se suma a TODO lo que se genere en Encuentro del programa OPEN, sea orgánico o pagado: la invitación a la comunidad gratuita de WhatsApp. Admite {palabra}, {grupo} y {puente}. Los llamados a la acción (comentar la palabra, link directo, botón del anuncio) los arma la app según lo que eligió el alumno.'],
   angulosAtraccion: ['Atracción: cómo crear los ángulos', 'Cómo debe pensar la IA los ángulos de Atracción para los alumnos: enfoques que detienen el scroll y hacen que el Cliente Soñado se identifique y quiera seguir la cuenta. Cada alumno los revisa y aprueba antes de generar contenidos.'],
   angulosConexion: ['Conexión: cómo crear los ángulos', 'Cómo debe pensar la IA los ángulos de Conexión para los alumnos: enfoques que construyen vínculo y confianza. Cada alumno los revisa y aprueba antes de generar contenidos.'],
@@ -71,6 +80,7 @@ Object.entries(NOMBRES_FORMATO_PROMPT).forEach(([f, n]) => ['organico', 'pagado'
 const GRUPOS_PROMPT = [
   { titulo: 'Instrucciones generales de la IA', ayuda: 'Valen para todas las etapas del funnel.', claves: ['sistema', 'generacion', 'ganchos', 'vozApp', 'formatoTexto', 'bienvenida', 'fichaBorrador', 'emoji0', 'emoji1', 'emoji2', 'emoji3', 'emoji4'] },
   { titulo: 'Flujos de mensajes para el grupo', ayuda: 'Directrices técnicas de los flujos de Encuentro (antes de la SDV) y de Venta (después de la SDV). Los flujos mismos se definen más arriba.', claves: ['flujoEncuentro', 'flujoVenta'] },
+  { titulo: 'Encuentro en OPEN: instrucciones de cada contenido', ayuda: 'Una caja por contenido: escribe aquí, en simple, cómo debe ser cada Reel, Carrusel, Imagen, Historia, WhatsApp o DM que invita a la comunidad. Se suman a las reglas de abajo y valen para todos los alumnos OPEN.', claves: ["openfmt_organico_reel","openfmt_organico_carrusel","openfmt_organico_imagen","openfmt_organico_historia","openfmt_organico_wsp_grupo","openfmt_organico_wsp_privado","openfmt_organico_dm","openfmt_pagado_reel","openfmt_pagado_imagen"] },
   { titulo: 'Programa OPEN: Encuentro (comunidad de WhatsApp)', ayuda: 'Solo para alumnos del programa OPEN: Encuentro lleva a una comunidad gratuita de WhatsApp y no hay Venta ni flujos.', claves: ['openGeneral', 'openAngulos', 'ideasGrupo', 'ideasGrupoCerrado', 'ideasMedioTexto', 'ideasMedioVideo', 'ideasMedioAudio', 'ideasMedioVariado'] },
 ];
 const ETIQUETAS_FICHA = { fase1: 'Ficha 1', fase2: 'Ficha 2', fase3: 'Ficha 3', fase4: 'Ficha 4 (SDV)' };
@@ -446,7 +456,7 @@ function pintar() {
       <div class="labcfg-bloque">
         <label style="font-size:13px; font-weight:700;">${esc(NOMBRES_PROMPT[k][0])}</label>
         <p class="text-soft" style="font-size:12.5px; margin:2px 0 6px;">${esc(NOMBRES_PROMPT[k][1])}</p>
-        <textarea data-prompt="${k}" rows="${k === 'sistema' ? 12 : k.startsWith('fmt_') ? 4 : 6}" maxlength="8000">${esc(cfg.prompts[k])}</textarea>
+        <textarea data-prompt="${k}" rows="${k === 'sistema' ? 12 : k.startsWith('fmt_') || k.startsWith('openfmt_') ? 4 : 6}" maxlength="8000">${esc(cfg.prompts[k])}</textarea>
         <button type="button" class="btn btn--ghost labcfg-mini" data-act="restaurar-prompt" data-k="${k}" style="margin-top:6px;">Restaurar el original</button>
       </div>`).join('')}`;
     }).join('')}
