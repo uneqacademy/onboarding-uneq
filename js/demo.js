@@ -79,6 +79,20 @@ export function setH2F4Demo(v, programa) {
   } catch (e) { /* opcional */ }
 }
 
+/* Simular que el Alumno Demo de OPEN publicó su hito H4F4 (abre Venta en el Laboratorio IA). */
+const CLAVE_H4F4_DEMO = 'uneq_lab_h4f4_demo';
+export const TEXTO_H4F4_DEMO = 'Mi oferta está lista. Es un acompañamiento de 8 semanas para madres que quieren criar con calma: una sesión semanal en vivo y apoyo diario por WhatsApp. Quiero saber quiénes de mi comunidad tienen interés en trabajar conmigo.';
+export function getH4F4Demo() {
+  try {
+    const v = JSON.parse(localStorage.getItem(CLAVE_H4F4_DEMO) || 'null');
+    if (v && typeof v === 'object') return { activo: v.activo === true, texto: typeof v.texto === 'string' && v.texto.trim() ? v.texto : TEXTO_H4F4_DEMO };
+  } catch (e) { /* sin almacenamiento: queda apagado */ }
+  return { activo: false, texto: TEXTO_H4F4_DEMO };
+}
+export function setH4F4Demo(v) {
+  try { localStorage.setItem(CLAVE_H4F4_DEMO, JSON.stringify({ activo: v.activo === true, texto: String(v.texto || '') })); } catch (e) { /* opcional */ }
+}
+
 export const getFaseDemo = () => faseDemoSel;
 export function setFaseDemo(n) {
   faseDemoSel = Math.min(5, Math.max(0, Number(n) || 0));

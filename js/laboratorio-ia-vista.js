@@ -293,7 +293,7 @@ function htmlChat(p, i) {
 // Idea de contenido para el grupo de WhatsApp (programa OPEN): encuesta, pregunta abierta, video, audio o texto.
 // Se guarda en descripcion (el mensaje listo para publicar), apoyo (para qué sirve) y, en video y audio, guion.
 const NOMBRES_IDEA = { encuesta: 'Encuesta', video: 'Video', audio: 'Audio', texto: 'Texto' };
-const CATEGORIAS_IDEA = { encuesta: 'Encuesta', pregunta: 'Pregunta abierta', interaccion: 'Interacción general', abrir: 'Abrir el grupo por un tiempo', contenido: 'Invitación a un contenido en redes sociales', recurso: 'Invitación a descargar un recurso o ver un video' };
+const CATEGORIAS_IDEA = { venta_intencion: 'Mensaje de intención', venta_encuesta: 'Encuesta o pregunta', venta_apertura: 'Apertura de conversación privada', encuesta: 'Encuesta', pregunta: 'Pregunta abierta', interaccion: 'Interacción general', abrir: 'Abrir el grupo por un tiempo', contenido: 'Invitación a un contenido en redes sociales', recurso: 'Invitación a descargar un recurso o ver un video' };
 const ICONOS_IDEA = { encuesta: '📊', pregunta: '💬', video: '🎥', audio: '🎙️', texto: '✍️' };
 
 function htmlIdea(p, i) {
@@ -305,12 +305,13 @@ function htmlIdea(p, i) {
   const cuerpoMensaje = tipo === 'encuesta' && lineas.length > 1
     ? `<div class="lab-burbuja lab-burbuja--encuesta"><div class="lab-encuesta__pregunta">${esc(lineas[0])}</div><div class="lab-encuesta__nota">Selecciona una opción</div>${lineas.slice(1).map(o => `<div class="lab-encuesta__opcion"><span class="lab-encuesta__circulo"></span>${esc(o)}</div>`).join('')}<span class="lab-burbuja__hora">${hora} <span class="lab-burbuja__ticks">✓✓</span></span></div>`
     : `<div class="lab-burbuja">${esc(p.descripcion)}<span class="lab-burbuja__hora">${hora} <span class="lab-burbuja__ticks">✓✓</span></span></div>`;
-  const anuncio = tipo === 'video' ? '🎥 Video para grabar y enviar al grupo' : tipo === 'audio' ? '🎙️ Audio para grabar y enviar al grupo' : '';
+  const destinoMsg = p.ideaTipo === 'venta_apertura' ? 'enviar por privado' : 'enviar al grupo';
+  const anuncio = tipo === 'video' ? `🎥 Video para grabar y ${destinoMsg}` : tipo === 'audio' ? `🎙️ Audio para grabar y ${destinoMsg}` : '';
   return `
     <article class="lab-chat lab-chat--wa lab-idea" data-pieza="${i}">
       <div class="lab-chat__cab">
         <span class="lab-avatar lab-avatar--chico lab-avatar--cliente">${ICONOS_IDEA[tipo]}</span>
-        <div class="lab-chat__quien"><strong>${esc(NOMBRES_IDEA[tipo])} para tu grupo</strong><span>${esc(categoria ? `${categoria}${p.apoyo ? ' · ' + p.apoyo : ''}` : (p.apoyo || 'Idea para mantener la conexión'))}</span></div>
+        <div class="lab-chat__quien"><strong>${esc(NOMBRES_IDEA[tipo])} ${p.ideaTipo === 'venta_apertura' ? 'para enviar en privado' : 'para tu grupo'}</strong><span>${esc(categoria ? `${categoria}${p.apoyo ? ' · ' + p.apoyo : ''}` : (p.apoyo || 'Idea para mantener la conexión'))}</span></div>
       </div>
       <div class="lab-chat__cuerpo">
         ${anuncio ? `<div class="lab-chat__contexto">${anuncio}</div>` : ''}

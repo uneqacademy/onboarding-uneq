@@ -25,7 +25,7 @@ import { cargarPanelInstagram } from './instagram-panel.js';
 import { conectarVideoReels } from './video-reel.js';
 import { usarCuentaInstagram } from './instagram-carrusel.js';
 import { montarPestanasLab, ocultarPestanasLab } from './instagram-calendario.js';
-import { getFaseDemo, getH2F4Demo } from './demo.js';
+import { getFaseDemo, getH2F4Demo, getH4F4Demo } from './demo.js';
 import { htmlPiezas, conectarPiezas, fijarContextoVista, fijarWhatsappVenta, fijarImagenesVista, enlazarAcordeon, cerrarOtrasPeticiones, hayEdicionesSinGuardar, descartarEdiciones } from './laboratorio-ia-vista.js';
 
 const functions = getFunctions(app);
@@ -39,11 +39,13 @@ const estrategiaServidor = httpsCallable(functions, 'laboratorioEstrategia', { t
 // (ese control vive en la barra de arriba, no en esta pantalla); el servidor solo lo acepta si la cuenta es el demo.
 // Modo UNEQ: el mismo Laboratorio, pero para la marca (Laboratorio UNEQ). Todas las llamadas al servidor llevan `uneq: true`.
 let modoUneq = false;
-const conFase = (datos) => {
-  if (modoUneq) return { ...datos, uneq: true };
-  if (!esModoDemo()) return datos;
-  const h = getH2F4Demo(datos && datos.programa);
-  return { ...datos, faseDemo: getFaseDemo(), ...(h.activo ? { h2f4Demo: h.texto } : {}) };
+const conFase = (pedido) => {
+  if (modoUneq) return { ...pedido, uneq: true };
+  if (!esModoDemo()) return pedido;
+  const programa = datos && datos.programa;
+  const h = getH2F4Demo(programa);
+  const h4 = programa === 'open' ? getH4F4Demo() : { activo: false };
+  return { ...pedido, faseDemo: getFaseDemo(), ...(h.activo ? { h2f4Demo: h.texto } : {}), ...(h4.activo ? { h4f4Demo: h4.texto } : {}) };
 };
 
 const esc = escaparHtml;
@@ -592,6 +594,14 @@ function botonesEtapa(id, e) {
     if (!u) return `<div class="lab-etapa__acciones"><p class="lab-etapa__estado">${activasUneq().length ? 'Tus estrategias activas son solo para Encuentro. Para Venta diseña una que también se use en Venta.' : 'Primero diseña una estrategia con el Asistente Estratégico.'}</p><button type="button" class="btn btn--primary" data-ir-asistente>Ir al Dashboard</button></div>`;
     return `${resumenActiva(u, id)}${btnActivos(id)}<div class="lab-etapa__acciones"><button type="button" class="btn btn--ghost" data-respuestas-uneq="${id}">Ver / editar respuestas</button>${btnFlujo}<button type="button" class="btn btn--ghost" data-formatos-libres="${id}">Elegir formatos y cantidad</button><button type="button" class="btn btn--primary" data-generar="${id}">Generar contenidos</button></div>`;
   }
+  if (datos.programa === 'open' && id === 'venta') {   // Venta en OPEN: 3 mensajes para validar la intención de compra en la comunidad
+    return ventaOpenConfigurada()
+      ? `<div class="lab-etapa__acciones lab-etapa__acciones--ac">
+      <button type="button" class="btn btn--ghost" data-venta-open="gestionar">Gestionar Mensajes</button>
+      <button type="button" class="btn btn--primary" data-venta-open="generar">Generar Contenidos</button>
+    </div>`
+      : '<div class="lab-etapa__acciones"><button type="button" class="btn btn--primary" data-venta-open="gestionar">Generar Contenidos</button></div>';
+  }
   if (datos.programa === 'open' && id === 'encuentro') {   // Encuentro en OPEN: invitar a la comunidad de WhatsApp; primero los ángulos, luego los 3 contenidos
     const c = (datos.angulosAC || {}).encuentro || { total: 0, aprobados: 0 };
     if (!c.total) return `<div class="lab-etapa__acciones"><button type="button" class="btn btn--primary" data-angulos-ac="encuentro">Definir Ángulos</button></div>`;
@@ -804,6 +814,10 @@ function conectarBotonesAC(el) {
   el.querySelectorAll('[data-angulos-ac]').forEach(b => b.addEventListener('click', () => abrirPagado(b.dataset.angulosAc)));
   el.querySelectorAll('[data-generar-rapido]').forEach(b => b.addEventListener('click', () => generarRapidoAC(b.dataset.generarRapido, b)));
   el.querySelectorAll('[data-ideas-open]').forEach(b => b.addEventListener('click', () => abrirIdeas()));
+  el.querySelectorAll('[data-venta-open]').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.ventaOpen === 'generar') generarEtapa('venta', b, { medios: mediosVentaOpenGuardados() });
+    else abrirVentaOpen();
+  }));
 }
 
 // «Generar Contenidos» de la tarjeta: un clic, con los últimos ángulos y formatos que se usaron.
@@ -1318,6 +1332,55 @@ function abrirOrganico(etapa) {
 
 /* --- Ideas para tu grupo (OPEN): se elige el tipo de idea y, salvo en encuestas, el formato --- */
 
+/* --- Venta en OPEN: 3 mensajes (intención, encuesta y apertura privada), cada uno en texto, audio o video --- */
+
+const claveVentaOpen = () => `uneq-lab-venta-open-${alumnoIdActual || 'yo'}`;
+const MEDIOS_VENTA_OPEN = { texto: 'Texto', audio: 'Audio', video: 'Video' };
+function mediosVentaOpenGuardados() {
+  try {
+    const g = JSON.parse(localStorage.getItem(claveVentaOpen()) || 'null');
+    if (Array.isArray(g) && g.length === 3 && g.every(m => MEDIOS_VENTA_OPEN[m])) return g;
+  } catch (e) { /* sin almacenamiento */ }
+  return ['texto', 'texto', 'texto'];
+}
+const ventaOpenConfigurada = () => { try { return !!localStorage.getItem(claveVentaOpen()); } catch (e) { return false; } };
+const guardarMediosVentaOpen = (medios) => { try { localStorage.setItem(claveVentaOpen(), JSON.stringify(medios)); } catch (e) { /* no pasa nada */ } };
+
+function abrirVentaOpen() {
+  const cont = document.getElementById('lab-pagado');
+  if (!cont) return;
+  if (!alternarPanel('venta-open')) return;
+  const nombres = datos.mensajesVentaOpen || [{ id: 'intencion', nombre: 'Mensaje de intención' }, { id: 'encuesta', nombre: 'Encuesta o pregunta' }, { id: 'apertura', nombre: 'Apertura de conversación privada' }];
+  const ayudas = {
+    intencion: 'Una pregunta sobre un dolor de tu Cliente Soñado y si quiere solucionarlo hoy. Va al grupo.',
+    encuesta: 'Anuncia que se abrirá una opción para trabajar juntos y mide el interés (Me interesa, quiero pero no sé si es el momento, ahora estoy bien…). Va al grupo.',
+    apertura: 'El mensaje que envías por privado a quienes mostraron interés, para empezar la conversación.'
+  };
+  let medios = mediosVentaOpenGuardados();
+  const pintar = () => {
+    cont.innerHTML = `
+    <div class="lab-estrategia lab-pagado">
+      <h4>Venta: mensajes para tu comunidad</h4>
+      <p class="text-soft">Cada clic crea 3 mensajes que hablan del mismo dolor, para saber quién tiene intención de trabajar contigo. Elige si cada uno será texto, audio o video. Gasta 1 generación.</p>
+      <div class="lab-ac__slots">${nombres.map((m, i) => `<div class="lab-ac__slot">
+        <span class="lab-ac__num">${i + 1}. ${esc(m.nombre)}</span>
+        <span class="lab-ac__ang">${esc(ayudas[m.id] || '')}</span>
+        <select data-venta-medio="${i}">${Object.entries(MEDIOS_VENTA_OPEN).map(([k, n]) => `<option value="${k}" ${medios[i] === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      </div>`).join('')}</div>
+      <div class="lab-acciones-pieza"><button type="button" class="btn btn--primary" id="lab-venta-open-generar" data-generar-pagado>Generar contenidos</button>${BOTON_CERRAR_PANEL}</div>
+    </div>`;
+    conectarCerrarPanel(cont);
+    cont.querySelectorAll('[data-venta-medio]').forEach(s => s.addEventListener('change', () => { medios[Number(s.dataset.ventaMedio)] = s.value; guardarMediosVentaOpen(medios); }));
+    cont.querySelector('#lab-venta-open-generar').addEventListener('click', async (ev) => {
+      guardarMediosVentaOpen(medios);
+      await generarEtapa('venta', ev.currentTarget, { medios: [...medios] });
+      refrescarTarjetaAC('venta');   // desde ahora la tarjeta muestra «Gestionar Mensajes» y «Generar Contenidos»
+    });
+  };
+  pintar();
+  cont.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
 let ideaTiposElegidos = [];   // el tipo de cada uno de los 3 mensajes (por defecto, mezclados al azar)
 let ideaMedioElegido = 'variado';
 
@@ -1739,7 +1802,7 @@ async function generarEtapa(etapaId, btn, extra) {
     extra = { ...(extra || {}), tipo };
   }
   const resultado = document.getElementById('lab-resultado');
-  if (extra && (extra.piezasAC || extra.piezasOpen)) cerrarPaneles();   // Atracción y Conexión: al generar se limpia la pantalla (los ángulos se abren de nuevo con «Gestionar Ángulos»)
+  if (extra && (extra.piezasAC || extra.piezasOpen || extra.medios)) cerrarPaneles();   // Atracción y Conexión: al generar se limpia la pantalla (los ángulos se abren de nuevo con «Gestionar Ángulos»)
   document.querySelectorAll('[data-generar], [data-generar-pagado]').forEach(b => { b.disabled = true; });
   const textoOriginal = btn.textContent;
   btn.textContent = 'Creando…';

@@ -170,7 +170,7 @@ function htmlSkill(etapaId, fid, fc, opts) {
       <div class="field" style="margin-top:10px;"><label>Ejemplo (opcional): un modelo que tú apruebes</label><textarea data-sk="ejemplo" rows="3" maxlength="2500" placeholder="La IA lo usa solo para entender la estructura y el tono; no lo copia.">${esc(s.ejemplo)}</textarea></div>
       <div class="field" style="margin-top:10px;"><label>Instrucción adicional (opcional, libre)</label><textarea data-sk="libre" rows="3" maxlength="2000" placeholder="Cualquier otra indicación que quieras sumar a esta skill">${esc(s.libre)}</textarea></div>
       <div class="labcfg-fila" style="margin-top:6px;">
-        <button type="button" class="btn btn--ghost labcfg-mini" data-act="sk-ver">Ver lo que recibirá la IA</button>
+        ${o.sinVer ? '' : '<button type="button" class="btn btn--ghost labcfg-mini" data-act="sk-ver">Ver lo que recibirá la IA</button>'}
         <button type="button" class="btn btn--ghost labcfg-mini" data-act="sk-restaurar">Restaurar la skill original</button>
       </div>
       <textarea class="hidden" data-sk-salida readonly rows="14" style="width:100%; margin-top:8px; font-size:12px; font-family:monospace;"></textarea>
@@ -229,18 +229,21 @@ const CONTENIDOS_OPEN = [
   ['organico_wsp_privado', 'Orgánico · WhatsApp privado (1 a 1)', 'whatsapp', 'ninguna'],
   ['organico_dm', 'Orgánico · DM automático (se crean 2)', 'dm', 'ninguna'],
   ['pagado_reel', 'Pagado · Reel', 'reel', 'segundos'],
-  ['pagado_imagen', 'Pagado · Imagen estática', 'imagen', 'ninguna']
+  ['pagado_imagen', 'Pagado · Imagen estática', 'imagen', 'ninguna'],
+  ['venta_intencion', 'Venta · Mensaje de intención (al grupo)', 'whatsapp', 'ninguna'],
+  ['venta_encuesta', 'Venta · Encuesta o pregunta (al grupo)', 'whatsapp', 'ninguna'],
+  ['venta_apertura', 'Venta · Apertura de conversación privada (1 a 1)', 'whatsapp', 'ninguna']
 ];
 
 function bloqueSkillsOpen() {
   if (!cfg.skillsOpen) return '';
   return `
-    <div class="labcfg-sub">Encuentro en OPEN: instrucciones de cada contenido</div>
+    <div class="labcfg-sub">Encuentro y Venta en OPEN: instrucciones de cada contenido</div>
     <p class="text-soft" style="font-size:12.5px; margin:0 0 8px;">Cada contenido que invita a la comunidad de WhatsApp tiene su formulario: qué debe lograr, cómo se estructura, qué llamado a la acción lleva y qué debe hacer siempre o nunca. Valen para todos los alumnos OPEN. En los textos puedes usar {palabra}, {grupo} y {puente}: la app los reemplaza con los datos de cada alumno.</p>
     ${CONTENIDOS_OPEN.map(([clave, titulo, fid, medida]) => `
     <details class="labcfg-bloque" data-abierto="open:${clave}" data-open-sk="${clave}" data-fmt="${fid}" ${etapasAbiertas.has('open:' + clave) ? 'open' : ''}>
       <summary style="cursor:pointer; font-size:14px; font-weight:700;">${esc(titulo)}</summary>
-      ${htmlSkill('open', fid, { skill: cfg.skillsOpen[clave] }, { titulo: 'Instrucciones de: ' + titulo, medida, ayuda: 'La IA sigue esta regla al pie de la letra cada vez que crea este contenido en Encuentro. Los alumnos no tienen que hacer nada.' })}
+      ${htmlSkill('open', fid, { skill: cfg.skillsOpen[clave] }, { titulo: 'Instrucciones de: ' + titulo, medida, sinVer: clave.startsWith('venta_'), ayuda: 'La IA sigue esta regla al pie de la letra cada vez que crea este contenido en Encuentro. Los alumnos no tienen que hacer nada.' })}
     </details>`).join('')}`;
 }
 
