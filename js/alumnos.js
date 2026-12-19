@@ -19,7 +19,7 @@ import {
   crearCiclo, iniciarOnboardingSiCorresponde, generarAcuerdoYEnviarRevision,
   marcarEnviadoParaFirma, marcarFirmaProcesada, toggleCandado, renderStepper, renderAcciones
 } from './ciclos.js';
-import { getFaseDemo, setFaseDemo, getH2F4Demo, setH2F4Demo } from './demo.js';
+import { getFaseDemo, setFaseDemo, getH2F4Demo, setH2F4Demo, getH4F4Demo, setH4F4Demo } from './demo.js';
 import { guardarSub, borrarSub, registrarRestauradores } from './main.js';
 import { showView, marcarNavActivo, setNav, setCandado, aplicarBloqueoCamposFicha, getCurrentRole, getCurrentUserNombre, getCurrentRolesDisponibles, applyRole, esSubdirectora } from './main.js';
 import { cargarTestParaCiclo } from './test.js';
@@ -1993,6 +1993,14 @@ function mostrarBannerModoDemo(programa) {
       <textarea id="txt-h2f4-demo" rows="3" maxlength="1500" style="width:100%; box-sizing:border-box; font-size:12.5px;">${escaparHtml(getH2F4Demo(programa).texto)}</textarea>
       <div style="margin-top:6px; display:flex; gap:8px;"><button type="button" id="btn-h2f4-aplicar" class="btn btn--primary" style="font-size:11px; padding:3px 12px;">Aplicar</button><button type="button" id="btn-h2f4-cerrar" class="btn btn--ghost" style="font-size:11px; padding:3px 12px; background:#fff;">Cerrar</button></div>
     </div>
+    ${programa === 'open' ? `
+    <label style="display:flex; align-items:center; gap:6px;" title="Simula que el Alumno Demo terminó su hito H4F4: abre Venta en el Laboratorio IA (necesita la ficha «Mi comunidad de WhatsApp» aprobada)."><input type="checkbox" id="chk-h4f4-demo"${getH4F4Demo().activo ? ' checked' : ''}> Simular H4F4 publicado</label>
+    <button type="button" id="btn-h4f4-texto" class="btn btn--ghost" style="font-size:11px; padding:3px 12px; background:#fff;">✏️ Texto del H4F4</button>
+    <div id="panel-h4f4-demo" style="display:none; flex-basis:100%; text-align:left; background:#fff7e6; border-radius:8px; padding:10px 12px; font-weight:400;">
+      <div style="font-size:12px; margin-bottom:6px;">Este es el texto del hito H4F4 de prueba. De aquí la IA lee lo que la persona ofrecerá a su comunidad.</div>
+      <textarea id="txt-h4f4-demo" rows="3" maxlength="1500" style="width:100%; box-sizing:border-box; font-size:12.5px;">${escaparHtml(getH4F4Demo().texto)}</textarea>
+      <div style="margin-top:6px; display:flex; gap:8px;"><button type="button" id="btn-h4f4-aplicar" class="btn btn--primary" style="font-size:11px; padding:3px 12px;">Aplicar</button><button type="button" id="btn-h4f4-cerrar" class="btn btn--ghost" style="font-size:11px; padding:3px 12px; background:#fff;">Cerrar</button></div>
+    </div>` : ''}
     ${puedeReiniciarDemo ? '<button type="button" id="btn-reiniciar-demo" class="btn btn--ghost" title="Borra todo lo que el Alumno Demo hizo, en todas las secciones" style="font-size:11px; padding:3px 12px; background:#fff;">🗑️ Reiniciar demo</button>' : ''}
     <button type="button" id="btn-salir-modo-demo" class="btn btn--ghost" style="font-size:11px; padding:3px 12px; background:#fff;">🔙 Volver a mi vista</button>`;
   document.getElementById('btn-salir-modo-demo').addEventListener('click', salirModoDemo);
@@ -2016,6 +2024,16 @@ function mostrarBannerModoDemo(programa) {
     panelH2F4.style.display = 'none';
     recargarSeccionDemo();
   });
+  // Simular el H4F4 (solo OPEN): abre Venta.
+  const chkH4 = document.getElementById('chk-h4f4-demo');
+  if (chkH4) {
+    const panelH4 = document.getElementById('panel-h4f4-demo');
+    const guardarH4 = () => setH4F4Demo({ activo: chkH4.checked, texto: document.getElementById('txt-h4f4-demo').value });
+    chkH4.addEventListener('change', () => { guardarH4(); recargarSeccionDemo(); });
+    document.getElementById('btn-h4f4-texto').addEventListener('click', () => { panelH4.style.display = panelH4.style.display === 'none' ? 'block' : 'none'; });
+    document.getElementById('btn-h4f4-cerrar').addEventListener('click', () => { panelH4.style.display = 'none'; });
+    document.getElementById('btn-h4f4-aplicar').addEventListener('click', () => { guardarH4(); panelH4.style.display = 'none'; recargarSeccionDemo(); });
+  }
   // Saltar de programa: se vuelve a entrar al demo con el Alumno Demo de ese programa (la fase simulada se conserva).
   document.getElementById('select-programa-demo').addEventListener('change', async ev => {
     const sel = ev.target;
