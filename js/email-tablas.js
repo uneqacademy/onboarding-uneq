@@ -405,7 +405,7 @@ export function crearTablas(h) {
       const medido = c.seguimiento && r;
       const cifra = (n) => (medido ? `${numero(n)} <small>${porciento(n || 0, r.enviados)}</small>` : '—');
       return `<tr data-act="abrir" data-id="${esc(id)}">
-        <td><button type="button" class="em-enlace" data-act="abrir" data-id="${esc(id)}">${esc(c.asunto || 'Sin asunto')}</button><small>${esc(h.detalleDe(c))}</small></td>
+        <td><button type="button" class="em-enlace" data-act="abrir" data-id="${esc(id)}">${esc(c.asunto || 'Sin asunto')}</button><small>${esc(h.detalleDe(c))}</small>${boton('duplicar-correo', 'Duplicar', 'btn--ghost em-duplicar', `data-id="${esc(id)}"`)}</td>
         <td>${h.chip(c.estado)}</td><td>${fecha(cuando(c))}</td><td>${esc(h.nombreLista(c.listaId))}</td>
         <td class="em-cifra">${r ? numero(r.enviados) : '—'}</td><td class="em-cifra">${cifra(m.aperturas)}</td><td class="em-cifra">${cifra(m.clics)}</td>
         <td class="em-cifra">${medido ? porciento(m.clics || 0, m.aperturas) : '—'}</td></tr>`;

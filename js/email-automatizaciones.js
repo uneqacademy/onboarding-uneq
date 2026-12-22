@@ -68,10 +68,10 @@ export function crearAutomaticos(h) {
     return `<div class="em-acciones">${boton('auto-nueva', '+ Nueva automatización', 'btn--primary')}</div>
       ${filas.length ? `<div class="em-cajas">${filas.map(([id, a]) => {
     const error = (h.datos().autoEstado || {})[id]?.error;
-    return `<button type="button" class="em-caja" data-act="auto-abrir" data-id="${esc(id)}">
+    return `<div class="em-caja-grupo"><button type="button" class="em-caja" data-act="auto-abrir" data-id="${esc(id)}">
           <span>${estadoDe(a)}</span><strong>${esc(a.nombre || 'Sin nombre')}</strong>
           <small>${esc(cuando(a))}</small><small>${esc(cifras(id, a))}</small>
-          ${error ? `<small class="em-mal">${esc(error)}</small>` : ''}</button>`;
+          ${error ? `<small class="em-mal">${esc(error)}</small>` : ''}</button>${boton('auto-duplicar', 'Duplicar', 'btn--ghost em-duplicar', `data-id="${esc(id)}"`)}</div>`;
   }).join('')}</div>`
     : '<p class="em-vacio">Aún no tienes correos automáticos. Por ejemplo: una bienvenida cuando alguien se inscribe en una lista.</p>'}`;
   }
@@ -132,7 +132,7 @@ export function crearAutomaticos(h) {
         <div class="em-bandeja"><strong>${esc(c.asunto || 'Todavía sin asunto')}</strong><span>${esc(c.vistaPrevia || '')}</span></div>
         <div class="em-acciones">${boton('auto-correo', c.asunto ? 'Editar el correo' : 'Escribir el correo', 'btn--accent')}</div>`)}
       <p class="em-ayuda">Cada persona recibe esta automatización una sola vez${a.tipo === 'fecha' ? ' al año' : ''}. A quien se dio de baja no se le escribe.</p>
-      <div class="em-acciones">${boton('auto-guardar', 'Guardar', 'btn--primary')}${a.activo ? boton('auto-pausar', 'Pausar') : boton('auto-activar', 'Activar', 'btn--accent')}${boton('auto-eliminar', 'Eliminar', 'btn--danger')}</div>`;
+      <div class="em-acciones">${boton('auto-guardar', 'Guardar', 'btn--primary')}${a.activo ? boton('auto-pausar', 'Pausar') : boton('auto-activar', 'Activar', 'btn--accent')}${boton('auto-duplicar', 'Duplicar', 'btn--ghost', `data-id="${esc(abierta)}"`)}${boton('auto-eliminar', 'Eliminar', 'btn--danger')}</div>`;
   }
 
   function pintarFiltro() {
@@ -221,6 +221,21 @@ export function crearAutomaticos(h) {
       await guardar({ activo: false });
       h.pintar();
       decir('Pausada: no saldrán correos de esta automatización.', 'ok');
+    },
+    // La copia queda pausada, con su propio correo, y se abre para editarla y activarla.
+    async 'auto-duplicar'(b) {
+      const a = (h.datos().automatizaciones || {})[b.dataset.id];
+      if (!a || !h.sePuedeSalir()) return;
+      const auto = push(ref(db, 'emailMarketing/automatizaciones'));
+      const correo = push(ref(db, 'emailMarketing/correos'));
+      await set(correo, { ...h.copiaDeCorreo(correoDe(a.correoId)), estado: 'automatico', automatizacionId: auto.key });
+      const copia = {
+        ...a, nombre: `${(a.nombre || 'Sin nombre').slice(0, 72)} (copia)`, activo: false, correoId: correo.key, creadoEn: Date.now(),
+        condiciones: Object.values(a.condiciones || {}), actualizadoEn: Date.now()
+      };
+      await set(auto, copia);
+      abrir(auto.key);
+      decir('Copia creada y pausada. Revísala y pulsa Activar.', 'ok');
     },
     async 'auto-eliminar'() {
       if (!window.confirm('¿Eliminar esta automatización y su correo?')) return;

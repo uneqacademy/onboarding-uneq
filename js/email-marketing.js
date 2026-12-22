@@ -320,15 +320,11 @@ const ACCIONES = {
   },
   async 'guardar'() { await guardar(); decir('Guardado.', 'ok'); pintar(); },
   async 'duplicar'() {
-    const c = datos.correos[editando].estado === 'enviado' ? datos.correos[editando] : leerEditor();
-    const copia = { estado: 'borrador', creadoEn: Date.now() };
-    CAMPOS.forEach((k) => { copia[k] = c[k] || ''; });
-    if (c.bloques) copia.bloques = Object.values(c.bloques);
-    const nuevo = push(ref(db, 'emailMarketing/correos'));
-    await set(nuevo, copia);
-    sucio = false;
-    irA('campanas', nuevo.key);
-    decir('Copia creada.', 'ok');
+    await duplicarCampana(datos.correos[editando].estado === 'enviado' ? datos.correos[editando] : leerEditor());
+  },
+  async 'duplicar-correo'(b) {
+    const c = datos.correos[b.dataset.id];
+    if (c) await duplicarCampana(c);
   },
   async 'eliminar'() {
     if (!window.confirm('¿Eliminar este correo?')) return;
@@ -399,9 +395,26 @@ const ACCIONES = {
   'guardar-ajustes': guardarAjustes
 };
 
+// El contenido de un correo, para copiarlo (sin su estado, sus fechas ni sus resultados).
+function copiaDeCorreo(c) {
+  const copia = { creadoEn: Date.now() };
+  CAMPOS.forEach((k) => { copia[k] = c[k] || ''; });
+  if (c.bloques) copia.bloques = Object.values(c.bloques);
+  return copia;
+}
+
+// La copia de una campaña queda como borrador y se abre para editarla.
+async function duplicarCampana(c) {
+  const nuevo = push(ref(db, 'emailMarketing/correos'));
+  await set(nuevo, { ...copiaDeCorreo(c), estado: 'borrador' });
+  sucio = false;
+  irA('campanas', nuevo.key);
+  decir('Copia creada como borrador. Revísala antes de enviarla.', 'ok');
+}
+
 const comunes = {
   esc, campo, entrada, area, boton, panel, opcionesListas, nombreLista, lista, valor, decir, pintar, irA, sePuedeSalir, pedir, respuestaPedido, $,
-  claveCorreo, correoValido, chip, detalleDe, faltaPara,
+  claveCorreo, correoValido, chip, detalleDe, faltaPara, copiaDeCorreo,
   sub: () => sub,
   vista: () => vista,
   ensuciar: () => { sucio = true; },
