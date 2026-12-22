@@ -24,6 +24,30 @@ import { ordenarFijadasPrimero, registrarFijadas, botonFijar, etiquetaFijada } f
 const FASES_HITOS = { fase1: 'Fase 1: Claridad y Fundamentos', fase2: 'Fase 2: Cliente Soñado', fase3: 'Fase 3: Oferta y Método', fase4: 'Fase 4: Acción y Sistemas' };
 const TAMANO_MAXIMO_FOTO_HITO = 10 * 1024 * 1024;
 
+/* --- Bloqueo: cada persona publica un hito una sola vez, en cualquier ciclo o programa ---
+   hitosBloqueados/{alumnoId}/{hitoDefId} = id de la publicación. El alumno no puede quitarlo
+   (tampoco borrando el hito); solo se libera cuando Dirección elimina la publicación.
+   El Alumno Demo queda fuera para poder probar las veces que haga falta. */
+const esIdDemo = (alumnoId) => String(alumnoId || '').startsWith('demo-');
+export async function bloqueosDeAlumno(alumnoId) {
+  if (!alumnoId || esIdDemo(alumnoId)) return {};
+  const snap = await get(ref(db, `hitosBloqueados/${alumnoId}`)).catch(() => null);
+  return snap && snap.exists() ? snap.val() : {};
+}
+
+async function eliminarHito(hitoId) {
+  const cambios = { [`hitos/${hitoId}`]: null };
+  if (getCurrentRole() === 'director') {
+    const snap = await get(ref(db, 'hitosBloqueados')).catch(() => null);
+    for (const [alumnoId, defs] of Object.entries((snap && snap.val()) || {})) {
+      for (const [defId, id] of Object.entries(defs)) {
+        if (id === hitoId) cambios[`hitosBloqueados/${alumnoId}/${defId}`] = null;
+      }
+    }
+  }
+  await update(ref(db), cambios);
+}
+
 /* --- Nombre público: el que el alumno eligió mostrar en la Comunidad --- */
 function nombrePublicoDeAlumno(a) {
   a = a || {};
@@ -206,6 +230,8 @@ export async function cargarMisHitos() {
 
   document.getElementById('hitos-seguimiento-panel')?.classList.remove('hidden');
   document.getElementById('hitos-publicar-panel')?.classList.remove('hidden');
+  const bloqueos = await bloqueosDeAlumno(alumnoIdPropio);
+  if (!cargaVigente()) return;
   if (cicloIdPropio) {
     // Con socia: los hitos de la Fase 1 son personales (cada una publica los suyos); desde la Fase 2 el proyecto publica uno solo.
     const hayEquipo = idsProyectoPropio.length > 1;
@@ -215,6 +241,9 @@ export async function cargarMisHitos() {
         .filter(([, h]) => h.proyectoId === cicloIdPropio && (!hayEquipo || h.fase !== 'fase1' || h.alumnoIdPublicador === alumnoIdPropio))
         .map(([, h]) => h.hitoDefId)
     );
+    // Lo ya publicado por esta persona en cualquier ciclo, y lo que quedó bloqueado aunque se haya borrado.
+    todosLosHitos.filter(([, h]) => h.alumnoIdPublicador === alumnoIdPropio).forEach(([, h]) => misHitosPublicadosDefIds.add(h.hitoDefId));
+    Object.keys(bloqueos).forEach(defId => misHitosPublicadosDefIds.add(defId));
     const hitosFase1Socia = hayEquipo
       ? new Set(todosLosHitos.filter(([, h]) => h.proyectoId === cicloIdPropio && h.fase === 'fase1' && h.alumnoIdPublicador !== alumnoIdPropio).map(([, h]) => h.hitoDefId))
       : null;
@@ -704,8 +733,10 @@ if (btnPublicarHito) {
       // se abrieron 2 pestañas a la vez)
       const yaExistentesSnap = await get(ref(db, 'hitos'));
       const yaExistentes = yaExistentesSnap.exists() ? Object.values(yaExistentesSnap.val()) : [];
-      if (yaExistentes.some(h => h.proyectoId === cicloId && h.hitoDefId === hitoDefId && (!esHitoPersonal || h.alumnoIdPublicador === alumnoId))) {
-        errorEl.textContent = esHitoPersonal ? 'Ya publicaste este hito.' : 'Este hito ya fue publicado por tu proyecto.';
+      const yaEsMio = !esIdDemo(alumnoId) && ((await bloqueosDeAlumno(alumnoId))[hitoDefId]
+        || yaExistentes.some(h => h.hitoDefId === hitoDefId && h.alumnoIdPublicador === alumnoId));
+      if (yaEsMio || yaExistentes.some(h => h.proyectoId === cicloId && h.hitoDefId === hitoDefId && (!esHitoPersonal || h.alumnoIdPublicador === alumnoId))) {
+        errorEl.textContent = esHitoPersonal || yaEsMio ? 'Ya publicaste este hito.' : 'Este hito ya fue publicado por tu proyecto.';
         errorEl.classList.remove('hidden');
         return;
       }
@@ -718,7 +749,16 @@ if (btnPublicarHito) {
         fotos.push({ url: await getDownloadURL(archivoRef), nombre: fotosSeleccionadasHito[i].name });
       }
 
-      await set(nuevoRef, {
+      // El hito y su bloqueo se guardan juntos: si el bloqueo ya existe, las reglas rechazan todo.
+      // El hito del proyecto queda bloqueado para todas las socias; el personal, solo para quien lo publica.
+      const bloquear = {};
+      for (const id of (esHitoPersonal ? [alumnoId] : idsProyecto)) {
+        if (esIdDemo(id)) continue;
+        if (id !== alumnoId && (await bloqueosDeAlumno(id))[hitoDefId]) continue;
+        bloquear[`hitosBloqueados/${id}/${hitoDefId}`] = nuevoRef.key;
+      }
+
+      await update(ref(db), { ...bloquear, [`hitos/${nuevoRef.key}`]: {
         proyectoId: cicloId,
         alumnoIdPublicador: alumnoId,
         ...(esHitoPersonal ? { individual: true } : {}),
@@ -734,7 +774,7 @@ if (btnPublicarHito) {
         fotos,
         createdAt: Date.now(),
         estado: 'visible'
-      });
+      } });
 
       document.getElementById('hito-texto-publicar').value = '';
       document.getElementById('hito-fotos-preview').innerHTML = '';
@@ -887,8 +927,11 @@ function activarInteraccionFeed(feedEl, recargarFn) {
 
     const btnEliminarHito = ev.target.closest('.btn-eliminar-hito');
     if (btnEliminarHito) {
-      if (!confirm('¿Eliminar este hito? Esta acción no se puede deshacer.')) return;
-      await remove(ref(db, `hitos/${btnEliminarHito.dataset.hitoId}`));
+      const aviso = getCurrentRole() === 'director'
+        ? '¿Eliminar este hito? Esta acción no se puede deshacer.'
+        : '¿Eliminar este hito? No podrás volver a publicarlo. Si solo quieres corregir el texto, usa Editar.';
+      if (!confirm(aviso)) return;
+      await eliminarHito(btnEliminarHito.dataset.hitoId);
       await recargarFn();
       return;
     }
@@ -933,7 +976,7 @@ function activarInteraccionFeed(feedEl, recargarFn) {
     const btnAceptarDenunciaHito = ev.target.closest('.btn-aceptar-denuncia-hito');
     if (btnAceptarDenunciaHito) {
       if (!confirm('¿Eliminar este hito denunciado? Esta acción no se puede deshacer.')) return;
-      await remove(ref(db, `hitos/${btnAceptarDenunciaHito.dataset.hitoId}`));
+      await eliminarHito(btnAceptarDenunciaHito.dataset.hitoId);
       await recargarFn();
       return;
     }
