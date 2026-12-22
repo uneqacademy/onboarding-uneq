@@ -194,3 +194,9 @@
 /* Correos automáticos */
 .em-espera { display: grid; grid-template-columns: 110px 1fr; gap: 8px; }
 .em-caja .em-mal { color: #a32b2b; }
+
+/* Duplicar campañas y automatizaciones */
+.em-caja-grupo { display: flex; flex-direction: column; gap: 6px; }
+.em-caja-grupo .em-caja { flex: 1; }
+.em-caja-grupo .em-duplicar { align-self: flex-start; }
+.em-matriz td .em-duplicar { margin-top: 6px; padding: 4px 10px; font-size: 12.5px; }
