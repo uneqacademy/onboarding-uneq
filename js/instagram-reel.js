@@ -107,6 +107,7 @@ export async function abrirSubirReel(pieza) {
     $('[data-acciones]').classList.add('hidden');
     $('[data-confirmar]').classList.remove('hidden');
   }
+  const botonesIniciales = [...$('[data-acciones]').children];   // se reponen si falla después de mostrar «Cerrar»
   $('[data-publicar]').addEventListener('click', () => confirmar(true));
   $('[data-programar]').addEventListener('click', () => confirmar(false));
 
@@ -140,10 +141,14 @@ export async function abrirSubirReel(pieza) {
         const tarea = uploadBytesResumable(destino, archivo, { contentType: tipoDe(archivo) });
         tarea.on('state_changed', s => mostrar(`Subiendo tu video… ${Math.round((s.bytesTransferred / s.totalBytes) * 100)}% (no cierres esta ventana)`), reject, resolve);
       });
-      mostrar(ahora ? 'Publicando en Instagram… puede tardar unos minutos.' : 'Programando…');
+      if (ahora) {
+        // Instagram tarda en procesar el video: desde aquí se puede cerrar la ventana y la publicación sigue sola.
+        ocupado = false;
+        terminar('Tu video ya subió y se está publicando. Instagram tarda unos minutos: puedes cerrar esta ventana y seguir. Lo verás en la pestaña Calendario.');
+      } else mostrar('Programando…');
       const res = await llamarInstagram('programarReel', { id: pubId, caption: $('[data-caption]').value, titulo: String(pieza.titulo || 'Reel'), ...(ahora ? { ahora: true } : { para }) }, ahora ? 340000 : 90000);
       ocupado = false;
-      if (ahora) terminar('¡Publicado! El video ya se borró de la nube.', res.permalink);
+      if (ahora) { if (fondo.isConnected) terminar('¡Publicado! El video ya se borró de la nube.', res.permalink); }
       else terminar(`¡Programado para el ${fechaLarga(para)}! Lo verás en la pestaña Calendario.`);
     } catch (err) {
       ocupado = false;
@@ -151,9 +156,15 @@ export async function abrirSubirReel(pieza) {
       let guardada = false;
       try { guardada = (await get(ref(db, `instagramProgramadas/${u.uid}/${pubId}`))).exists(); } catch (e) { guardada = true; }
       const motivo = (err && err.message) || 'No se pudo completar. Intenta de nuevo.';
+      if (!fondo.isConnected) {   // ya había cerrado la ventana: se avisa igual
+        if (!guardada) deleteObject(destino).catch(() => {});
+        alert(`No se pudo publicar tu video. ${motivo}${guardada ? ' Quedó guardado en el Calendario para reintentar.' : ''}`);
+        return;
+      }
       if (guardada) { terminar(''); mostrar(`${motivo} Quedó guardado en el Calendario: revísalo y reintenta desde ahí.`, true); return; }
       deleteObject(destino).catch(() => {});
       bloquear(false);
+      $('[data-acciones]').replaceChildren(...botonesIniciales);
       volver();
       mostrar(motivo, true);
     }
