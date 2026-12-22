@@ -25,6 +25,7 @@ const ESTADOS = {
   fallida: { texto: 'No se pudo publicar', clase: 'mal' }
 };
 const MAX_POR_CELDA = 3;
+const nombreDe = (i) => i.titulo || (i.tipo === 'reel' ? 'Reel' : 'Carrusel');
 
 let pestana = 'crear';           // 'crear' | 'calendario'
 let vista = 'mes';               // 'anio' | 'mes' | 'semana' | 'dia'
@@ -123,8 +124,8 @@ function tituloVista() {
 
 function cuadrito(i) {
   const e = ESTADOS[i.estado] || ESTADOS.programada;
-  return `<button type="button" class="cal-item cal-item--${e.clase}" data-abrir="${esc(i.id)}" title="${esc(e.texto)}: ${esc(i.titulo || 'Carrusel')}">
-    <span class="cal-item__hora">${esc(horaCorta(i.para))}</span><span class="cal-item__t">${esc(i.titulo || 'Carrusel')}</span></button>`;
+  return `<button type="button" class="cal-item cal-item--${e.clase}" data-abrir="${esc(i.id)}" title="${esc(e.texto)}: ${esc(nombreDe(i))}">
+    <span class="cal-item__hora">${esc(horaCorta(i.para))}</span><span class="cal-item__t">${esc(nombreDe(i))}</span></button>`;
 }
 
 function htmlMes(mapa) {
@@ -154,12 +155,12 @@ function htmlSemana(mapa) {
 
 function htmlDia(mapa) {
   const lista = mapa.get(claveDia(foco.y, foco.m, foco.d)) || [];
-  if (!lista.length) return '<p class="cal-vacio-grande">No hay publicaciones este día. Programa una desde «Crear contenidos» con el botón «Diseñar y publicar».</p>';
+  if (!lista.length) return '<p class="cal-vacio-grande">No hay publicaciones este día. Programa una desde «Crear contenidos» con «Diseñar y publicar» (carruseles) o «Subir mi video» (Reels).</p>';
   return `<div class="cal-dia">${lista.map(i => {
     const e = ESTADOS[i.estado] || ESTADOS.programada;
     return `<button type="button" class="cal-dia__item cal-item--${e.clase}" data-abrir="${esc(i.id)}">
       <span class="cal-dia__hora">${esc(horaCorta(i.para))}</span>
-      <span class="cal-dia__cuerpo"><strong>${esc(i.titulo || 'Carrusel')}</strong><small>${esc(String(i.caption || '').slice(0, 110))}</small></span>
+      <span class="cal-dia__cuerpo"><strong>${esc(nombreDe(i))}</strong><small>${esc(String(i.caption || '').slice(0, 110))}</small></span>
       <span class="cal-estado cal-estado--${e.clase}">${esc(e.texto)}</span></button>`;
   }).join('')}</div>`;
 }
@@ -200,7 +201,7 @@ function pintarCalendario() {
         </div>
       </div>
       ${fallidas ? `<p class="cal-alerta">⚠️ Tienes ${fallidas} publicación${fallidas === 1 ? '' : 'es'} que no se pudo publicar. Ábrela para ver el motivo y reintentar.</p>` : ''}
-      ${items.length ? '' : '<p class="cal-aviso">Aún no tienes publicaciones programadas. Cuando programes un carrusel (en «Crear contenidos» → «Diseñar y publicar» → «Programar publicación») lo verás aquí.</p>'}
+      ${items.length ? '' : '<p class="cal-aviso">Aún no tienes publicaciones programadas. Cuando programes un carrusel («Diseñar y publicar») o un Reel («Subir mi video») desde «Crear contenidos», lo verás aquí.</p>'}
       ${cuerpo}
       <div class="cal-leyenda"><span class="cal-estado cal-estado--prog">Programada</span><span class="cal-estado cal-estado--ok">Publicada</span><span class="cal-estado cal-estado--mal">No se pudo publicar</span><span class="text-soft">Hora de Chile</span></div>
     </div>`;
@@ -250,13 +251,13 @@ async function abrirDetalle(id) {
     const valorCuando = borrador ? borrador.cuando : aInputLocal(i.estado === 'fallida' && modoEditar ? Math.max(i.para, Date.now() + 10 * 60000) : i.para);
     fondo.innerHTML = `
       <div class="cal-modal__caja" role="dialog" aria-modal="true" aria-label="Publicación programada">
-        <div class="cal-modal__cab"><strong>${esc(i.titulo || 'Carrusel')}</strong><button type="button" class="cal-modal__x" data-cerrar aria-label="Cerrar">×</button></div>
+        <div class="cal-modal__cab"><strong>${esc(nombreDe(i))}</strong><button type="button" class="cal-modal__x" data-cerrar aria-label="Cerrar">×</button></div>
         <div class="cal-modal__cuerpo">
           <p><span class="cal-estado cal-estado--${e.clase}">${esc(e.texto)}</span> <span class="text-soft">${esc(fechaLarga(i.para))} · @${esc(i.username || '')}</span></p>
           ${i.estado === 'fallida' ? `<p class="cal-error">No se pudo publicar: ${esc(i.error || 'Instagram no respondió.')}</p>` : ''}
           ${i.estado === 'publicando' ? '<p class="text-soft">Se está publicando en este momento. Vuelve a abrirla en un minuto.</p>' : ''}
           ${i.estado === 'publicada' ? `<p>Publicada el ${esc(fechaLarga(i.publicadaEn || i.para))}.${i.permalink ? ` <a href="${esc(i.permalink)}" target="_blank" rel="noopener">Verla en Instagram</a>` : ''}</p>` : ''}
-          ${editable ? `<div class="cal-laminas" data-laminas><span class="text-soft">Cargando láminas…</span></div>` : ''}
+          ${editable ? `<div class="cal-laminas" data-laminas><span class="text-soft">Cargando…</span></div>` : ''}
           <label class="cal-modal__etq">Texto de la publicación
             <textarea data-caption rows="6" maxlength="2200" ${modoEditar ? '' : 'disabled'}>${esc(textoCaption)}</textarea></label>
           ${editable ? `<label class="cal-modal__etq">${i.estado === 'fallida' && modoEditar ? 'Nueva fecha y hora (hora de Chile)' : 'Fecha y hora (hora de Chile)'}
@@ -279,6 +280,15 @@ async function abrirDetalle(id) {
 
   async function cargarLaminas(i) {
     const cont = fondo.querySelector('[data-laminas]');
+    if (i.tipo === 'reel') {
+      try {
+        const url = await getDownloadURL(storageRef(storage, `instagram-programadas/${u.uid}/${i.id}/video.mp4`));
+        if (cont.isConnected) cont.innerHTML = `<video src="${esc(url)}" controls playsinline preload="metadata"></video>`;
+      } catch (err) {
+        if (cont.isConnected) cont.innerHTML = `<span class="text-soft">${i.videoBorrado ? 'El video ya se borró.' : 'No se pudo mostrar el video.'}</span>`;
+      }
+      return;
+    }
     try {
       const urls = await Promise.all(Array.from({ length: Number(i.laminas) || 0 }, (_, n) => getDownloadURL(storageRef(storage, `instagram-programadas/${u.uid}/${i.id}/${String(n + 1).padStart(2, '0')}.jpg`))));
       if (cont.isConnected) cont.innerHTML = urls.map((url, n) => `<img src="${esc(url)}" alt="Lámina ${n + 1}" loading="lazy">`).join('');
@@ -348,7 +358,7 @@ async function abrirDetalle(id) {
     const el = $('[data-eliminar]');
     if (el) el.addEventListener('click', () => pedirConfirmacion(i.estado === 'publicada'
       ? 'Se quita del calendario. La publicación seguirá en tu Instagram. ¿Continuar?'
-      : 'Se elimina esta publicación programada y no se publicará. ¿Continuar?',
+      : `Se elimina esta publicación programada y no se publicará${i.tipo === 'reel' ? '; el video se borra de la nube' : ''}. ¿Continuar?`,
       () => { $('[data-confirmar]').classList.add('hidden'); ejecutar('programadaEliminar', {}, 'Eliminando…', 60000, '', true); }));
   }
 

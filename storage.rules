@@ -117,7 +117,11 @@ service firebase.storage {
     // Láminas de un carrusel programado en Instagram: se guardan hasta su hora y el servidor las borra al publicar o al eliminar.
     match /instagram-programadas/{uid}/{pubId}/{archivo} {
       allow read: if esDe(uid);
-      allow create, update: if esDe(uid) && request.resource.contentType == 'image/jpeg' && request.resource.size < 6 * 1024 * 1024;
+      allow create, update: if esDe(uid) && (
+        (request.resource.contentType == 'image/jpeg' && request.resource.size < 6 * 1024 * 1024)
+        // Reel ya editado (MP4 o MOV, hasta 300 MB, el máximo de Instagram): se borra al publicar, al eliminar o a los 7 días si falla.
+        || (archivo == 'video.mp4' && request.resource.contentType.matches('video/(mp4|quicktime)') && request.resource.size <= 300 * 1024 * 1024)
+      );
       allow delete: if esDe(uid);
     }
 
