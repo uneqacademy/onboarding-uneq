@@ -104,7 +104,7 @@ async function cargarHistorial(alumnoId, contenedor, nombresFormato, editable) {
     </details>`).join('');
   contenedor.querySelectorAll('[data-g]').forEach(div => {
     const gen = lista[Number(div.dataset.g)];
-    conectarPiezas(div, gen.piezas || [], { editable, guardar: (i, cambios) => guardarEdicion(alumnoId, gen.id, i, cambios), aprobar: editable ? (i, d) => aprobarPropuesta(gen.id, i, d) : null });
+    conectarPiezas(div, gen.piezas || [], { genId: gen.id, editable, guardar: (i, cambios) => guardarEdicion(alumnoId, gen.id, i, cambios), aprobar: editable ? (i, d) => aprobarPropuesta(gen.id, i, d) : null });
     if (modoUneq) conectarVideoReels(div, gen.piezas || [], { generacionId: gen.id, etapa: gen.etapa, tipoContenido: gen.tipoContenido });
   });
   // Laboratorio UNEQ: limpiar el historial.
@@ -1827,7 +1827,7 @@ async function generarEtapa(etapaId, btn, extra) {
           ${htmlPiezas(g.piezas, datos.formatos, { editable: true, aprobar: true, flujo: g.flujoNombre || '' })}
         </div>
       </details>`;
-    conectarPiezas(resultado, g.piezas, { editable: true, guardar: (i, cambios) => guardarEdicion(alumnoIdActual, g.id, i, cambios), aprobar: (i, d) => aprobarPropuesta(g.id, i, d) });
+    conectarPiezas(resultado, g.piezas, { genId: g.id, editable: true, guardar: (i, cambios) => guardarEdicion(alumnoIdActual, g.id, i, cambios), aprobar: (i, d) => aprobarPropuesta(g.id, i, d) });
     if (modoUneq) conectarVideoReels(resultado, g.piezas, { generacionId: g.id, etapa: g.etapa || etapaId, tipoContenido: g.tipoContenido });   // «Subir video» en cada Reel
     enlazarAcordeon(raiz);
     cerrarOtrasPeticiones(raiz, resultado.querySelector('details'));   // el nuevo queda abierto y los demás se cierran

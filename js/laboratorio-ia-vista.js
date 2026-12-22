@@ -13,7 +13,7 @@
 
 import { escaparHtml } from './util-html.js';
 import { puedePublicarInstagram, abrirDisenoCarrusel, enCuentaCompartida } from './instagram-carrusel.js';
-import { abrirSubirReel } from './instagram-reel.js';
+import { montarVideoReel } from './instagram-reel.js';
 
 const esc = escaparHtml;
 
@@ -179,7 +179,7 @@ function htmlReel(p, i) {
           <div class="lab-reelcard__guion">${esc(p.guion)}</div>
           ${botonCopiar('guion', i, 'Copiar guion')}
         </div>` : ''}
-        ${puedePublicarInstagram() && !enCuentaCompartida() ? `<button type="button" class="btn btn--primary lab-btn-copiar" data-ig-reel data-pieza="${i}">Subir mi video</button>` : ''}
+        ${puedePublicarInstagram() && !enCuentaCompartida() ? `<div data-ig-reel data-pieza="${i}"></div>` : ''}
       </div>
     </article>`;
 }
@@ -478,9 +478,10 @@ export function validarEdicion(p, c) {
 
 /* --- Botones Copiar y láminas deslizables dentro de un cuerpo ya dibujado --- */
 
-function enlazarVista(cuerpo, piezas) {
-  cuerpo.querySelectorAll('[data-ig-reel]').forEach(btn => {
-    btn.addEventListener('click', () => abrirSubirReel(piezas[Number(btn.dataset.pieza)]));
+function enlazarVista(cuerpo, piezas, genId) {
+  cuerpo.querySelectorAll('[data-ig-reel]').forEach(zona => {
+    const n = Number(zona.dataset.pieza);
+    montarVideoReel(zona, piezas[n], genId, n);
   });
   cuerpo.querySelectorAll('[data-ig-publicar]').forEach(btn => {
     btn.addEventListener('click', () => abrirDisenoCarrusel(piezas[Number(btn.dataset.pieza)]));
@@ -567,7 +568,7 @@ export function conectarPiezas(contenedor, piezas, op) {
     function pintarVista() {
       foto = null;
       cuerpo.innerHTML = htmlCuerpoVista(piezas[i], i, opciones);
-      enlazarVista(cuerpo, piezas);
+      enlazarVista(cuerpo, piezas, opciones.genId);
       const editar = cuerpo.querySelector('[data-editar]');
       if (editar) editar.addEventListener('click', entrarEdicion);
       enlazarAprobar();
@@ -665,7 +666,7 @@ export function conectarPiezas(contenedor, piezas, op) {
     card._hayCambios = hayCambios;
     card._descartar = () => { if (foto !== null) pintarVista(); };   // si estaba editando, vuelve a la vista normal
 
-    enlazarVista(cuerpo, piezas);
+    enlazarVista(cuerpo, piezas, opciones.genId);
     const editar = cuerpo.querySelector('[data-editar]');
     if (editar) editar.addEventListener('click', entrarEdicion);
     enlazarAprobar();
