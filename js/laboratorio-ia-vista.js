@@ -12,7 +12,8 @@
    ============================================================ */
 
 import { escaparHtml } from './util-html.js';
-import { puedePublicarInstagram, abrirDisenoCarrusel } from './instagram-carrusel.js';
+import { puedePublicarInstagram, abrirDisenoCarrusel, enCuentaCompartida } from './instagram-carrusel.js';
+import { abrirSubirReel } from './instagram-reel.js';
 
 const esc = escaparHtml;
 
@@ -178,6 +179,7 @@ function htmlReel(p, i) {
           <div class="lab-reelcard__guion">${esc(p.guion)}</div>
           ${botonCopiar('guion', i, 'Copiar guion')}
         </div>` : ''}
+        ${puedePublicarInstagram() && !enCuentaCompartida() ? `<button type="button" class="btn btn--primary lab-btn-copiar" data-ig-reel data-pieza="${i}">Subir mi video</button>` : ''}
       </div>
     </article>`;
 }
@@ -477,6 +479,9 @@ export function validarEdicion(p, c) {
 /* --- Botones Copiar y láminas deslizables dentro de un cuerpo ya dibujado --- */
 
 function enlazarVista(cuerpo, piezas) {
+  cuerpo.querySelectorAll('[data-ig-reel]').forEach(btn => {
+    btn.addEventListener('click', () => abrirSubirReel(piezas[Number(btn.dataset.pieza)]));
+  });
   cuerpo.querySelectorAll('[data-ig-publicar]').forEach(btn => {
     btn.addEventListener('click', () => abrirDisenoCarrusel(piezas[Number(btn.dataset.pieza)]));
   });

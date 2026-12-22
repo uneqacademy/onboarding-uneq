@@ -88,6 +88,7 @@
 .cal-modal__etq textarea, .cal-modal__etq input { background: rgba(5, 10, 28, 0.8); color: #fff; border: 1px solid rgba(140, 175, 255, 0.5); border-radius: 10px; padding: 10px; font: inherit; font-weight: 400; }
 .cal-modal__etq textarea:disabled { opacity: 0.7; }
 .cal-laminas { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.cal-laminas video { height: 260px; max-width: 100%; border-radius: 8px; background: #000; }
 .cal-laminas img { height: 120px; width: auto; border-radius: 8px; border: 1px solid rgba(140, 175, 255, 0.4); }
 .cal-error { background: rgba(255, 77, 109, 0.16); border: 1px solid #ff4d6d; color: #ffd5dc; padding: 8px 12px; border-radius: 10px; font-size: 14px; }
 .cal-modal__estado { min-height: 18px; font-size: 14px; color: #7be8ff; }

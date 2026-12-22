@@ -30,6 +30,12 @@ body.ig-modal-abierto { overflow: hidden; }
 .ig-modal__confirmar p { margin: 0; font-size: 14.5px; color: #1B2333; }
 .ig-modal .hidden { display: none !important; }
 
+/* «Subir mi video» (Reel ya editado). */
+.ig-modal__caja--reel { max-width: 560px; }
+.ig-reel__ayuda { margin: 0 0 10px; font-size: 14px; color: #5B6472; }
+.ig-reel__elegir { display: inline-block; cursor: pointer; margin-bottom: 12px; }
+.ig-reel__video { display: block; width: 100%; max-height: 420px; background: #000; border-radius: 10px; margin-bottom: 12px; }
+
 /* Los temas oscuro y BEGIN pintan de blanco los botones "ghost": sobre estas tarjetas blancas quedaban invisibles
    (el botón Desconectar no se veía). Colores explícitos, con !important a propósito, solo dentro de estos bloques. */
 html body .ig-panel .btn.btn--ghost, html body .ig-modal .btn.btn--ghost { background: #FFFFFF !important; color: #1B2A4A !important; border: 1px solid #C9CDD4 !important; }
