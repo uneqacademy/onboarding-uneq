@@ -61,7 +61,7 @@ import { parsearMonto, formatMonto, hoyISO } from './util-pagos.js';
 import { montarSelectorTelefono, activarSelectoresTelefono } from './telefono-pais.js';
 import { conectarCascadaDireccion, prepararCamposDireccionVacios, precargarDireccionGuardada, nombrePaisDesdeCodigo, codigoPaisDesdeNombre, poblarSelectPaisesPorNombre } from './geodata.js';
 import './configuracion.js';
-import './hitos.js';
+import { bloqueosDeAlumno } from './hitos.js';
 import './mis-datos.js';
 import './informe-ia.js';
 import './asistente-uneq.js';
@@ -1209,8 +1209,11 @@ async function faltantesFase1Socias(cicloId) {
   const defs = Object.entries(defSnap.exists() ? defSnap.val() : {}).filter(([, d]) => d.fase === 'fase1' && d.activo !== false);
   const hitos = Object.values(hitosSnap.exists() ? hitosSnap.val() : {}).filter(h => h && h.proyectoId === cicloId && h.fase === 'fase1' && h.estado !== 'oculto_denuncia');
   const faltantes = [];
+  const todos = hitosSnap.exists() ? hitosSnap.val() : {};
   for (const id of ids) {
-    const faltan = defs.filter(([defId]) => !hitos.some(h => h.hitoDefId === defId && h.alumnoIdPublicador === id));
+    // Un hito publicado y después borrado sigue contando: está bloqueado y no se puede publicar de nuevo.
+    const bloqueos = await bloqueosDeAlumno(id);
+    const faltan = defs.filter(([defId]) => !hitos.some(h => h.hitoDefId === defId && h.alumnoIdPublicador === id) && !(bloqueos[defId] && !todos[bloqueos[defId]]));
     if (!faltan.length) continue;
     const aSnap = await get(ref(db, `alumnos/${id}`));
     const nombre = aSnap.exists() ? `${aSnap.val().nombre || ''} ${aSnap.val().apellido || ''}`.trim() : id;
