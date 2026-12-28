@@ -112,6 +112,6 @@ function abrir(input) {
   document.addEventListener('keydown', tecla, true);
   $('[data-listo]').addEventListener('click', listo);
   $('[data-cancelar]').addEventListener('click', cancelar);
-  fondo.addEventListener('pointerdown', (e) => { if (e.target === fondo) cancelar(); });
+  fondo.addEventListener('pointerdown', (e) => { if (e.target === fondo) listo(); });   // tocar afuera también guarda
   pintar();
 }
