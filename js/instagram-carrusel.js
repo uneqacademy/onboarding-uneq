@@ -15,7 +15,8 @@ import { llamarInstagram } from './instagram-api.js';
 import { aInputLocal, deInputLocal, fechaLarga, partesChile, chileAMs } from './zona-chile.js';
 import { ANCHO, ALTO, PLANTILLAS, FUENTES, MARCA_BASE, normalizarHex, dibujarLamina } from './instagram-lamina.js';
 import { PLANTILLAS_FOTO, AJUSTE_BASE, cargarLetraPlantillas, dibujarPlantilla, separarTitulo, esClave, estiloTexto, tipoFoto, parrafosDe, coloresDePlantilla } from './instagram-plantillas.js';
-import { paletaActual, codigoAHex } from './paleta-marca.js';
+import { paletaActual } from './paleta-marca.js';
+import { conectarSelector } from './selector-color.js';
 import { leerDiseno, guardarDiseno, firmaDe } from './instagram-disenos.js';
 import { LETRAS, htmlInicial, leerFormato, conectarBarra, rangosDePalabras } from './instagram-texto.js';
 
@@ -170,9 +171,7 @@ export async function abrirDisenoCarrusel(pieza, opciones = {}) {
           <label>Plantilla<select data-plantilla>${[...PLANTILLAS_FOTO, ...PLANTILLAS].map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select></label>
           <label data-solo-simple>Letra<select data-fuente>${Object.entries(FUENTES).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
           <label><span data-etq1>Color 1</span><input type="color" data-color1></label>
-          <label>Código #<input type="text" data-codigo="1" maxlength="9" spellcheck="false" autocomplete="off" placeholder="#000000"></label>
           <label><span data-etq2>Color 2</span><input type="color" data-color2></label>
-          <label>Código #<input type="text" data-codigo="2" maxlength="9" spellcheck="false" autocomplete="off" placeholder="#000000"></label>
           <label class="ig-modal__usuario" data-solo-simple>Tu @usuario<input type="text" data-usuario maxlength="30" placeholder="tuusuario" autocomplete="off"></label>
         </div>
         <div class="ig-modal__foto hidden" data-solo-foto>
@@ -226,20 +225,6 @@ export async function abrirDisenoCarrusel(pieza, opciones = {}) {
   $('[data-plantilla]').value = marca.plantilla; $('[data-fuente]').value = marca.fuente;
   $('[data-color1]').value = marca.color1; $('[data-color2]').value = marca.color2; $('[data-usuario]').value = marca.usuario;
   $('[data-caption]').value = String(pieza.descripcion || '');
-  // Las casillas de código muestran el color elegido (menos la que se está escribiendo).
-  const pintarCodigos = () => [1, 2].forEach(n => {
-    const caja = $(`[data-codigo="${n}"]`);
-    if (document.activeElement !== caja) caja.value = $(`[data-color${n}]`).value.toUpperCase();
-  });
-  [1, 2].forEach(n => {
-    const caja = $(`[data-codigo="${n}"]`), color = $(`[data-color${n}]`);
-    const aplicar = (corto) => {
-      const c = codigoAHex(caja.value, corto);
-      if (c && c !== color.value) { color.value = c; color.dispatchEvent(new Event('input')); }
-    };
-    caja.addEventListener('input', () => aplicar(false));
-    caja.addEventListener('change', () => { aplicar(true); caja.value = color.value.toUpperCase(); });
-  });
 
   // Una lámina = una tarjeta con su vista previa (canvas) y su texto editable
   const canvases = [], areas = [], editores = [];
@@ -336,7 +321,6 @@ export async function abrirDisenoCarrusel(pieza, opciones = {}) {
     $('[data-etq2]').textContent = p ? 'Color del fondo' : 'Color 2';
     $('[data-color1]').value = p ? coloresDe(p).texto : simple.color1;
     $('[data-color2]').value = p ? coloresDe(p).fondo : simple.color2;
-    pintarCodigos();
     if (p) prepararEditores(p);
   }
 
@@ -357,7 +341,6 @@ export async function abrirDisenoCarrusel(pieza, opciones = {}) {
   }
   $('[data-plantilla]').addEventListener('input', () => { alCambiarPlantilla(); dibujar(); if (!fotoElegida()) programarGuardadoMarca(); });
   fondo.querySelectorAll('[data-color1],[data-color2]').forEach(el => el.addEventListener('input', () => {
-    pintarCodigos();
     const p = fotoElegida();
     if (p) {
       colores[p.id] = { texto: $('[data-color1]').value, fondo: $('[data-color2]').value };
@@ -370,6 +353,7 @@ export async function abrirDisenoCarrusel(pieza, opciones = {}) {
   areas.forEach(ta => ta.addEventListener('input', dibujar));
   editores.forEach((ed, n) => ed.addEventListener('input', () => dibujarUna(n)));
   const soltarBarra = conectarBarra($('[data-barra]'), editores);
+  conectarSelector(fondo);
   fondo.querySelectorAll('[data-pasar]').forEach(b => b.addEventListener('click', () => contLaminas.scrollBy({ left: Number(b.dataset.pasar) * 254, behavior: 'smooth' })));
   fondo.querySelectorAll('[data-logo-zoom]').forEach(b => b.addEventListener('click', () => { logoAjuste.z = Math.min(2.5, Math.max(0.4, logoAjuste.z + Number(b.dataset.logoZoom))); dibujar(); }));
 
