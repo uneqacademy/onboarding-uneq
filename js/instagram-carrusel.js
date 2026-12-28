@@ -90,21 +90,19 @@ function coloresGuardados() {
   try { return JSON.parse(localStorage.getItem('uneqPlantillasColores')) || {}; } catch (err) { return {}; }
 }
 
-// Qué plantilla usar: la última elegida en este navegador; la primera vez, la Clara. '' = eligió una sin fotos.
-function plantillaElegida() {
-  const v = localStorage.getItem('uneqPlantillaFoto');
-  return v === null ? 'clara' : v;
+// La marca de la persona, con su paleta por encima si eligió una.
+async function marcaConPaleta(claveIg, usuarioIg, cuenta) {
+  const marca = await leerMarca(claveIg, usuarioIg);
+  const [tono1, tono2] = cuenta ? [] : paletaActual();
+  if (tono1) Object.assign(marca, { color1: tono1, color2: tono2 || tono1 });
+  return marca;
 }
 
-/* Vista previa de un carrusel generado, ya dibujado con la plantilla (con fotos y logo de ejemplo). */
+/* Vista previa de un carrusel generado: siempre con la plantilla «Claro» y la marca de la persona. */
 export async function vistaConPlantilla(tarjeta, pieza) {
   const slides = [...tarjeta.querySelectorAll('.lab-ig__slide')];
-  const media = tarjeta.querySelector('.lab-ig__media');
-  if (!slides.length || !media) return;
-  const selector = document.createElement('div');
-  selector.className = 'ig-vista';
-  selector.innerHTML = 'Plantilla: ' + PLANTILLAS_FOTO.map(p => `<button type="button" data-vista="${p.id}">${p.id === 'clara' ? 'Clara' : 'Azul'}</button>`).join('');
-  media.before(selector);
+  const u = auth.currentUser;
+  if (!slides.length || !u) return;
   const lienzos = slides.map((slide) => {
     const c = Object.assign(document.createElement('canvas'), { width: ANCHO / 2, height: ALTO / 2 });
     slide.classList.add('lab-ig__slide--plantilla');
@@ -112,23 +110,19 @@ export async function vistaConPlantilla(tarjeta, pieza) {
     slide.replaceChildren(c);
     return c;
   });
+  const cuenta = cuentaCompartida;
+  const claveIg = cuenta || u.uid;
   const pintar = async () => {
-    const id = plantillaElegida() || 'clara';
-    selector.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vista === id)));
-    await cargarLetraPlantillas();
+    const estadoIg = await leerEstadoIg(claveIg);
+    const marca = await marcaConPaleta(claveIg, estadoIg && estadoIg.username, cuenta);
+    await cargarFuente(FUENTES[marca.fuente]);
     lienzos.forEach((c, n) => {
       const ctx = c.getContext('2d');
       ctx.setTransform(0.5, 0, 0, 0.5, 0, 0);
-      dibujarPlantilla(ctx, { plantilla: id, texto: String(pieza.laminas[n] || ''), n, total: lienzos.length, colores: coloresDePlantilla(id, paletaActual(), coloresGuardados()[id]), ejemplo: true });
+      dibujarLamina(ctx, { texto: String(pieza.laminas[n] || ''), n, total: lienzos.length, marca, plantilla: 'claro' });
     });
   };
-  selector.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-vista]');
-    if (!b) return;
-    localStorage.setItem('uneqPlantillaFoto', b.dataset.vista);
-    // Todos los carruseles de la pantalla cambian juntos.
-    document.dispatchEvent(new CustomEvent('uneq-plantilla'));
-  });
+  // Si cambia la paleta o la marca, se vuelve a dibujar.
   const alCambiar = () => { if (!tarjeta.isConnected) document.removeEventListener('uneq-plantilla', alCambiar); else pintar(); };
   document.addEventListener('uneq-plantilla', alCambiar);
   await pintar();
@@ -144,9 +138,7 @@ export async function abrirDisenoCarrusel(pieza) {
   const cuenta = cuentaCompartida;                 // '' = su propia cuenta; 'uneq' = la cuenta compartida del equipo
   const claveIg = cuenta || u.uid;
   const estadoIg = await leerEstadoIg(claveIg);
-  const marca = await leerMarca(claveIg, estadoIg && estadoIg.username);
-  const [tono1, tono2] = cuenta ? [] : paletaActual();
-  if (tono1) Object.assign(marca, { color1: tono1, color2: tono2 || tono1 });
+  const marca = await marcaConPaleta(claveIg, estadoIg && estadoIg.username, cuenta);
   let guardarTimer = null, ocupado = false;
 
   const fondo = document.createElement('div');
@@ -305,7 +297,6 @@ export async function abrirDisenoCarrusel(pieza) {
     $('[data-etq2]').textContent = p ? 'Color del fondo' : 'Color 2';
     $('[data-color1]').value = p ? coloresDe(p).texto : simple.color1;
     $('[data-color2]').value = p ? coloresDe(p).fondo : simple.color2;
-    localStorage.setItem('uneqPlantillaFoto', p ? p.id : '');
     if (p) prepararEditores(p);
   }
 
@@ -418,13 +409,12 @@ export async function abrirDisenoCarrusel(pieza) {
     c.addEventListener('mousedown', (e) => e.preventDefault());
   });
 
-  const ultima = plantillaElegida();
-  if (PLANTILLAS_FOTO.some(p => p.id === ultima)) $('[data-plantilla]').value = ultima;
+  $('[data-plantilla]').value = 'claro';   // se abre igual que la vista previa; las demás se eligen aquí
   alCambiarPlantilla();
   await dibujar();
 
   const mostrar = (texto, error) => { estado.textContent = texto || ''; estado.className = 'ig-modal__estado' + (error ? ' ig-modal__estado--error' : ''); };
-  const cerrar = () => { if (ocupado) return; soltarBarra(); clearTimeout(guardarTimer); fondo.remove(); document.body.classList.remove('ig-modal-abierto'); };
+  const cerrar = () => { if (ocupado) return; soltarBarra(); clearTimeout(guardarTimer); document.dispatchEvent(new CustomEvent('uneq-plantilla')); fondo.remove(); document.body.classList.remove('ig-modal-abierto'); };
   $('[data-cerrar]').addEventListener('click', cerrar);
   fondo.addEventListener('mousedown', e => { if (e.target === fondo) cerrar(); });
 
