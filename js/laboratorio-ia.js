@@ -607,7 +607,7 @@ function botonesEtapa(id, e) {
     if (!c.total) return `<div class="lab-etapa__acciones"><button type="button" class="btn btn--primary" data-angulos-ac="encuentro">Definir Ángulos</button></div>`;
     const btnIdeas = (datos.ideas || []).length ? '<button type="button" class="btn btn--ghost" data-ideas-open>Mensajes para la comunidad</button>' : '';
     return `<div class="lab-etapa__acciones lab-etapa__acciones--ac">
-      <button type="button" class="btn btn--ghost" data-angulos-ac="encuentro">Gestionar Ángulos</button>
+      <button type="button" class="btn btn--ghost" data-angulos-ac="encuentro">Gestionar Ángulos y Formatos</button>
       <button type="button" class="btn btn--primary" data-generar-rapido="encuentro" ${c.aprobados ? '' : 'disabled'}>Generar Contenidos</button>
       ${c.aprobados ? '' : '<p class="lab-etapa__estado">Aprueba al menos un ángulo para generar.</p>'}
       ${btnIdeas}
@@ -631,7 +631,7 @@ function botonesEtapa(id, e) {
     if (!c.total) return `<div class="lab-etapa__acciones"><button type="button" class="btn btn--primary" data-angulos-ac="${id}">Definir Ángulos</button></div>`;
     // Con ángulos: «Gestionar Ángulos» abre todo; «Generar Contenidos» crea 3 de un clic con lo último que se eligió.
     return `<div class="lab-etapa__acciones lab-etapa__acciones--ac">
-      <button type="button" class="btn btn--ghost" data-angulos-ac="${id}">Gestionar Ángulos</button>
+      <button type="button" class="btn btn--ghost" data-angulos-ac="${id}">Gestionar Ángulos y Formatos</button>
       <button type="button" class="btn btn--primary" data-generar-rapido="${id}" ${c.aprobados ? '' : 'disabled'}>Generar Contenidos</button>
       ${c.aprobados ? '' : '<p class="lab-etapa__estado">Aprueba al menos un ángulo para generar.</p>'}
     </div>`;
