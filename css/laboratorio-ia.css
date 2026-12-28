@@ -980,3 +980,11 @@
 .lab-etapa__acciones--ac { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .lab-etapa__acciones--ac .lab-etapa__estado { flex-basis: 100%; margin: 0; }
 .lab-ac__aviso { margin: 6px 0 0; font-size: 13px; color: #b45309; }
+
+/* Paleta de colores de la persona (junto a los emojis). */
+.lab-paleta { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--color-border); }
+.lab-paleta__fila { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 8px; }
+.lab-paleta__color { display: inline-flex; align-items: center; gap: 2px; }
+.lab-paleta__color label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+.lab-paleta__color input[type=color] { width: 40px; height: 34px; padding: 2px; border: 1px solid var(--color-border); border-radius: 8px; background: #fff; cursor: pointer; }
+.lab-paleta__color button { border: 0; background: none; color: inherit; font-size: 18px; line-height: 1; cursor: pointer; padding: 4px 6px; }

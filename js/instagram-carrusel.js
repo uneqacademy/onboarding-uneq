@@ -14,7 +14,8 @@ import { getCurrentRole, esModoDemo } from './main.js';
 import { llamarInstagram } from './instagram-api.js';
 import { aInputLocal, deInputLocal, fechaLarga, partesChile, chileAMs } from './zona-chile.js';
 import { ANCHO, ALTO, PLANTILLAS, FUENTES, MARCA_BASE, normalizarHex, dibujarLamina } from './instagram-lamina.js';
-import { PLANTILLAS_FOTO, AJUSTE_BASE, cargarLetraPlantillas, dibujarPlantilla, separarTitulo, esClave, estiloTexto, tipoFoto, parrafosDe } from './instagram-plantillas.js';
+import { PLANTILLAS_FOTO, AJUSTE_BASE, cargarLetraPlantillas, dibujarPlantilla, separarTitulo, esClave, estiloTexto, tipoFoto, parrafosDe, coloresDePlantilla } from './instagram-plantillas.js';
+import { paletaActual } from './paleta-marca.js';
 import { LETRAS, htmlInicial, leerFormato, conectarBarra, rangosDePalabras } from './instagram-texto.js';
 
 const MAX_LAMINAS = 10;
@@ -118,7 +119,7 @@ export async function vistaConPlantilla(tarjeta, pieza) {
     lienzos.forEach((c, n) => {
       const ctx = c.getContext('2d');
       ctx.setTransform(0.5, 0, 0, 0.5, 0, 0);
-      dibujarPlantilla(ctx, { plantilla: id, texto: String(pieza.laminas[n] || ''), n, total: lienzos.length, colores: coloresGuardados()[id], ejemplo: true });
+      dibujarPlantilla(ctx, { plantilla: id, texto: String(pieza.laminas[n] || ''), n, total: lienzos.length, colores: coloresDePlantilla(id, paletaActual(), coloresGuardados()[id]), ejemplo: true });
     });
   };
   selector.addEventListener('click', (e) => {
@@ -144,6 +145,8 @@ export async function abrirDisenoCarrusel(pieza) {
   const claveIg = cuenta || u.uid;
   const estadoIg = await leerEstadoIg(claveIg);
   const marca = await leerMarca(claveIg, estadoIg && estadoIg.username);
+  const [tono1, tono2] = cuenta ? [] : paletaActual();
+  if (tono1) Object.assign(marca, { color1: tono1, color2: tono2 || tono1 });
   let guardarTimer = null, ocupado = false;
 
   const fondo = document.createElement('div');
@@ -255,7 +258,7 @@ export async function abrirDisenoCarrusel(pieza) {
     });
     return { ...simple, fuente: $('[data-fuente]').value, usuario: $('[data-usuario]').value.replace(/^@+/, '').replace(/[^A-Za-z0-9._]/g, '').slice(0, 30) };
   };
-  const coloresDe = (p) => ({ texto: p.texto, fondo: p.fondo, ...colores[p.id] });
+  const coloresDe = (p) => coloresDePlantilla(p.id, paletaActual(), colores[p.id]);
 
   const textoDe = (n) => (fotoElegida() ? editores[n].innerText : areas[n].value).trim();
   const hayVacias = () => areas.some((a, n) => !textoDe(n));

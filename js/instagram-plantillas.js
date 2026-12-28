@@ -6,12 +6,24 @@
    La primera línea del texto es el título; si viene en un solo párrafo, el título es la primera frase.
    Las fotos y el logo que sube la persona se quedan en su navegador: solo se sube la lámina ya dibujada. */
 
-import { ANCHO, ALTO, normalizarHex } from './instagram-lamina.js';
+import { ANCHO, ALTO, normalizarHex, acentoLegible, colorTextoSobre } from './instagram-lamina.js';
 
 export const PLANTILLAS_FOTO = [
   { id: 'clara', nombre: 'Clara con fotos', texto: '#1c4190', fondo: '#ffffff' },
   { id: 'azul', nombre: 'Azul con estrellas', texto: '#ffffff', fondo: '#00509b' }
 ];
+// Colores de una plantilla: los suyos de fábrica, los de la paleta de la persona y, encima, lo que ajuste en el editor.
+export function coloresDePlantilla(id, paleta, manual) {
+  const base = PLANTILLAS_FOTO.find(p => p.id === id) || PLANTILLAS_FOTO[0];
+  const [principal, destacado, apoyo] = paleta || [];
+  const m = manual || {};
+  const fondo = m.fondo || (base.id === 'azul' && principal) || base.fondo;
+  const auto = !principal ? base.texto : base.id === 'azul' ? colorTextoSobre(fondo).toLowerCase() : acentoLegible(principal, fondo);
+  const texto = m.texto || auto;
+  const legible = (c) => (c ? acentoLegible(c, fondo) : '');
+  return { texto, fondo, destacado: legible(destacado), cuerpo: !m.texto && base.id === 'clara' ? legible(apoyo) : '', titulo: !m.texto && base.id === 'azul' ? legible(apoyo) : '' };
+}
+
 export const AJUSTE_BASE = { tx: 0, ty: 0, escala: 1, fx: 0, fy: 0, zoom: 1 };
 
 export function separarTitulo(texto) {
@@ -89,7 +101,7 @@ function lineas(ctx, parrafo, ancho, base) {
 }
 
 // Título + cuerpo dentro de una caja: achica la letra hasta que todo quepa. Devuelve el rectángulo ocupado.
-function escribir(ctx, parrafos, caja, o, color) {
+function escribir(ctx, parrafos, caja, o, color, tonos = {}) {
   const a = o.ajuste;
   let k = 1, bloques, alto;
   for (; ; k -= 0.04) {
@@ -113,7 +125,7 @@ function escribir(ctx, parrafos, caja, o, color) {
         p.segs.forEach((g, s) => {
           const extra = s === p.segs.length - 1 && siguiente ? p.esp : 0;
           if (g.resalte) { ctx.fillStyle = g.resalte; ctx.fillRect(x, medio - g.px * 0.58, g.w + (siguiente && siguiente.segs[0].resalte ? extra : 0), g.px * 1.16); }
-          ctx.fillStyle = g.color || color; ctx.font = fuente(g.px, g); ctx.fillText(g.t, x, medio);
+          ctx.fillStyle = g.color || (i && tonos.destacado && esClave(g.t) && tonos.destacado) || (i ? tonos.cuerpo : tonos.titulo) || color; ctx.font = fuente(g.px, g); ctx.fillText(g.t, x, medio);
           if (g.subrayado) ctx.fillRect(x, medio + g.px * 0.44, g.w + (siguiente && siguiente.segs[0].subrayado ? extra : 0), Math.max(2, g.px * 0.07));
           x += g.w;
         });
@@ -270,7 +282,7 @@ export function dibujarPlantilla(ctx, { plantilla, texto, parrafos, n, total, co
       o = { ...o, titulo: 50, cuerpo: 48 };
     }
   }
-  const rect = escribir(ctx, escrito, caja, o, color);
+  const rect = escribir(ctx, escrito, caja, o, color, colores || {});
   let cajaLogo = null;
   if (logo || ejemplo) {
     if (base.id === 'azul') { if (cierre) cajaLogo = ponerLogo(ctx, logo, [830, 1170, 200, 90], true, logoAjuste); }
