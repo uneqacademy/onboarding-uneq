@@ -627,7 +627,7 @@ function botonesEtapa(id, e) {
       ? '<button type="button" class="btn btn--primary" data-pagado-venta>Mis ángulos y contenidos</button>'
       : '<button type="button" class="btn btn--primary" data-organico-venta>Elegir y generar contenidos</button>'}</div>`;
   }
-  if (!modoUneq && (id === 'atraccion' || id === 'conexion')) {   // alumnos: primero los ángulos, luego los 3 contenidos
+  if (id === 'atraccion' || id === 'conexion') {   // alumnos y UNEQ: primero los ángulos, luego los 3 contenidos
     const c = (datos.angulosAC || {})[id] || { total: 0, aprobados: 0 };
     if (!c.total) return `<div class="lab-etapa__acciones"><button type="button" class="btn btn--primary" data-angulos-ac="${id}">Definir Ángulos</button></div>`;
     // Con ángulos: «Gestionar Ángulos» abre todo; «Generar Contenidos» crea 3 de un clic con lo último que se eligió.
@@ -857,6 +857,13 @@ async function generarRapidoAC(etapa, btn) {
       refrescarTarjetaAC(etapa);
       return;
     }
+    if (modoUneq) {   // lo último que se eligió; si el total no sirve, se abre el panel para ajustarlo
+      const planAC = planUneqAC(aprobados, g ? g.sel : [], g ? g.cant : {}, permitidos);
+      const total = totalPlanAC(planAC);
+      if (!total || total > MAX_PIEZAS_UNEQ_AC) { btn.disabled = false; abrirPagado(etapa); return; }
+      await generarEtapa(etapa, btn, { planAC });
+      return;
+    }
     await generarEtapa(etapa, btn, { piezasAC });
   } catch (err) {
     if (resultado) resultado.innerHTML = `<p class="lab-error">${esc(mensajeError(err, 'No se pudieron generar los contenidos. Intenta de nuevo.'))}</p>`;
@@ -887,12 +894,12 @@ const claveSeleccionAC = etapa => `uneq-lab-ac-${alumnoIdActual || 'yo'}-${etapa
 function leerSeleccionGuardadaAC(etapa) {
   try {
     const g = JSON.parse(localStorage.getItem(claveSeleccionAC(etapa)) || 'null');
-    if (g && Array.isArray(g.sel) && Array.isArray(g.formatos)) return { sel: g.sel.filter(x => typeof x === 'string').slice(0, 3), formatos: g.formatos.slice(0, 3).map(String), tipo: g.tipo === 'pagado' ? 'pagado' : 'organico' };
+    if (g && Array.isArray(g.sel) && Array.isArray(g.formatos)) return { cant: g.cant || {}, sel: g.sel.filter(x => typeof x === 'string').slice(0, maxAngulosAC()), formatos: g.formatos.slice(0, 3).map(String), tipo: g.tipo === 'pagado' ? 'pagado' : 'organico' };
   } catch (e) { /* sin almacenamiento: se usa lo de siempre */ }
   return null;
 }
 function guardarSeleccionAC(etapa) {
-  try { localStorage.setItem(claveSeleccionAC(etapa), JSON.stringify({ sel: selAC.sel, formatos: selAC.formatos, tipo: selAC.tipo || 'organico' })); } catch (e) { /* no pasa nada */ }
+  try { localStorage.setItem(claveSeleccionAC(etapa), JSON.stringify({ sel: selAC.sel, formatos: selAC.formatos, tipo: selAC.tipo || 'organico', cant: selAC.cant })); } catch (e) { /* no pasa nada */ }
 }
 const NOMBRES_FORMATO_OPEN = { reel: 'Reel', carrusel: 'Carrusel', imagen: 'Imagen estática', historia: 'Historia', wsp_grupo: 'WhatsApp a grupos antiguos', wsp_privado: 'WhatsApp privado' };
 const formatosOpen = tipo => ((datos.formatosEncuentroOpen || {})[tipo === 'pagado' ? 'pagado' : 'organico']) || ['reel'];
@@ -906,12 +913,27 @@ function planPiezasAC(aprobados, sel, formatos, permitidos) {
   return [0, 1, 2].map(i => ({ formato: fs3[i], angulo: (elegidos.length === 1 ? elegidos[0] : usados[i % usados.length]).id }));
 }
 
+/* UNEQ: en vez de 3 contenidos fijos, se elige cuántos de cada formato quiere por cada ángulo. */
+const MAX_PIEZAS_UNEQ_AC = 24;
+const maxAngulosAC = () => (modoUneq ? 6 : 3);
+// Sin nada guardado para un ángulo: 1 del primer formato de la etapa.
+const cantidadesAC = (cant, id, permitidos) => Object.fromEntries(permitidos.map((f, i) => {
+  const n = ((cant || {})[id] || {})[f];
+  return [f, Number.isInteger(n) && n >= 0 && n <= 6 ? n : (i ? 0 : 1)];
+}));
+// Los ángulos a usar (los elegidos o, si no eligió, los últimos 3 aprobados) con sus cantidades.
+function planUneqAC(aprobados, sel, cant, permitidos) {
+  const elegidos = (sel || []).map(id => aprobados.find(a => a.id === id)).filter(Boolean);
+  return (elegidos.length ? elegidos : aprobados.slice(-3)).map(a => ({ angulo: a.id, cantidades: cantidadesAC(cant, a.id, permitidos) }));
+}
+const totalPlanAC = plan => plan.reduce((n, p) => n + Object.values(p.cantidades).reduce((x, y) => x + y, 0), 0);
+
 let selAC = null;   // { sel: [ids elegidos, máx. 3], formatos: [f, f, f], abierto: bool, buscar: texto, aviso: texto }
 function reiniciarSeleccionAC() {
   const g = leerSeleccionGuardadaAC(etapaPanel);
   const tipo = g && g.tipo ? g.tipo : 'organico';
   const porDefecto = esEncuentroOpen() ? formatosAleatorios(formatosOpen(tipo)) : ['reel', 'reel', 'reel'];   // en OPEN, por defecto el mix es aleatorio
-  selAC = { sel: g ? g.sel : [], formatos: g && g.formatos.length === 3 ? g.formatos : porDefecto, tipo, abierto: false, buscar: '', aviso: '' };
+  selAC = { sel: g ? g.sel : [], formatos: g && g.formatos.length === 3 ? g.formatos : porDefecto, cant: (g && g.cant) || {}, tipo, abierto: false, buscar: '', aviso: '' };
 }
 
 const normalizarBusqueda = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -947,7 +969,7 @@ function pintarOpcionesAC() {
   const open = esEncuentroOpen();
   const permitidos = open ? formatosOpen(selAC.tipo) : ((datos.etapas[etapaPanel] || {}).formatos || ['reel']);
   const nombreFormato = f => (open ? NOMBRES_FORMATO_OPEN[f] : (datos.formatos[f] || {}).nombre) || f;
-  selAC.sel = selAC.sel.filter(id => aprobados.some(a => a.id === id)).slice(0, 3);
+  selAC.sel = selAC.sel.filter(id => aprobados.some(a => a.id === id)).slice(0, maxAngulosAC());
   // Ninguno elegido = los últimos 3 aprobados. Uno = 3 contenidos de ese ángulo. Dos o tres = 1 por ángulo.
   const elegidos = selAC.sel.map(id => aprobados.find(a => a.id === id));
   const usados = elegidos.length ? elegidos : aprobados.slice(-3);
@@ -987,9 +1009,22 @@ function pintarOpcionesAC() {
     </div>`;
   }).join('');
 
+  const planLibreAC = modoUneq ? planUneqAC(aprobados, selAC.sel, selAC.cant, permitidos) : null;
+  const total = modoUneq ? totalPlanAC(planLibreAC) : 3;
   const resumen = !elegidos.length
     ? 'No elegiste ninguno: usaré tus 3 últimos ángulos.'
-    : elegidos.length === 1 ? 'Haré los 3 contenidos con este ángulo.' : 'Haré 1 contenido por cada ángulo elegido.';
+    : modoUneq ? 'Usaré los ángulos elegidos.' : elegidos.length === 1 ? 'Haré los 3 contenidos con este ángulo.' : 'Haré 1 contenido por cada ángulo elegido.';
+  const filasLibres = !modoUneq ? '' : planLibreAC.map(p => {
+    const a = aprobados.find(x => x.id === p.angulo);
+    return `<div class="lab-ac__slot">
+      <span class="lab-ac__ang">Ángulo ${esc(a.numero)}: ${esc(a.titulo)}</span>
+      ${permitidos.map(f => `<label class="lab-ac__cant">${esc(nombreFormato(f))} <select data-ac-cant="${esc(f)}" data-ang="${esc(a.id)}">${[0, 1, 2, 3, 4, 5, 6].map(n => `<option value="${n}" ${p.cantidades[f] === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`).join('')}
+    </div>`;
+  }).join('');
+  const htmlCantidades = `
+    <h5>¿Cuántos quieres de cada ángulo?</h5>
+    <div class="lab-ac__slots">${filasLibres}</div>
+    <p class="text-soft lab-pagado__nota">${total > MAX_PIEZAS_UNEQ_AC ? `Son ${total}: el máximo por vez es ${MAX_PIEZAS_UNEQ_AC}. Baja alguna cantidad.` : `Se crearán ${total} contenido${total === 1 ? '' : 's'} (máximo ${MAX_PIEZAS_UNEQ_AC} por vez) y gasta 1 generación.`}</p>`;
 
   cont.innerHTML = `
     <h5>¿Con qué ángulo?</h5>
@@ -1005,10 +1040,11 @@ function pintarOpcionesAC() {
         ${elegidos.length
           ? elegidos.map(a => `<button type="button" class="lab-ac__chip" data-ac-quitar="${esc(a.id)}" title="Quitar este ángulo">Ángulo ${esc(a.numero)}: ${esc(a.titulo)} <span aria-hidden="true">✕</span></button>`).join('')
           : ''}
-        <p class="text-soft lab-ac__resumen">${esc(resumen)} <span>(Puedes elegir hasta 3.)</span></p>
+        <p class="text-soft lab-ac__resumen">${esc(resumen)} <span>(Puedes elegir hasta ${maxAngulosAC()}.)</span></p>
       </div>`
       : '<p class="text-soft">Aprueba al menos un ángulo para poder elegirlo aquí.</p>'}
     ${htmlTipoOpen}
+    ${modoUneq ? (puede ? htmlCantidades : '') : `
     <h5>¿Qué formato quieres?</h5>
     ${open ? `
       <div class="lab-acciones-pieza lab-ac__presets">
@@ -1023,9 +1059,9 @@ function pintarOpcionesAC() {
       </div>` : ''}
     <div class="lab-ac__slots">${slots}</div>
     ${htmlPalabraOpen}
-    <p class="text-soft lab-pagado__nota">Cada clic crea 3 contenidos y gasta 1 generación. ${tieneCarrusel && varios ? 'Los carruseles tienen 10 láminas y la última invita a guardar, comentar o compartir.' : ''}</p>
+    <p class="text-soft lab-pagado__nota">Cada clic crea 3 contenidos y gasta 1 generación. ${tieneCarrusel && varios ? 'Los carruseles tienen 10 láminas y la última invita a guardar, comentar o compartir.' : ''}</p>`}
     ${puede ? '' : '<p class="text-soft lab-pagado__nota">El botón se activa cuando tengas al menos un ángulo aprobado.</p>'}
-    <button type="button" class="btn btn--primary lab-ac__generar" id="lab-ac-generar" data-generar-pagado ${puede ? '' : 'disabled'}>Generar contenidos</button>`;
+    <button type="button" class="btn btn--primary lab-ac__generar" id="lab-ac-generar" data-generar-pagado ${puede && total > 0 && total <= MAX_PIEZAS_UNEQ_AC ? '' : 'disabled'}>Generar contenidos</button>`;
 
   const abrir = cont.querySelector('[data-ac-abrir]');
   if (abrir) abrir.addEventListener('click', () => { selAC.abierto = !selAC.abierto; selAC.aviso = ''; pintarOpcionesAC(); });
@@ -1040,7 +1076,7 @@ function pintarOpcionesAC() {
     if (!b) return;
     const id = b.dataset.acElegir;
     if (selAC.sel.includes(id)) { selAC.sel = selAC.sel.filter(x => x !== id); selAC.aviso = ''; }
-    else if (selAC.sel.length >= 3) { selAC.aviso = 'Puedes elegir hasta 3 ángulos. Quita uno de abajo para elegir otro.'; }
+    else if (selAC.sel.length >= maxAngulosAC()) { selAC.aviso = `Puedes elegir hasta ${maxAngulosAC()} ángulos. Quita uno de abajo para elegir otro.`; }
     else { selAC.sel.push(id); selAC.aviso = ''; }
     const pos = opciones.scrollTop;
     pintarOpcionesAC();
@@ -1049,6 +1085,11 @@ function pintarOpcionesAC() {
   });
   cont.querySelectorAll('[data-ac-quitar]').forEach(b => b.addEventListener('click', () => { selAC.sel = selAC.sel.filter(x => x !== b.dataset.acQuitar); selAC.aviso = ''; pintarOpcionesAC(); }));
   cont.querySelectorAll('[data-ac-formato]').forEach(s => s.addEventListener('change', () => { selAC.formatos[Number(s.dataset.acFormato)] = s.value; }));
+  cont.querySelectorAll('[data-ac-cant]').forEach(s => s.addEventListener('change', () => {
+    const id = s.dataset.ang;
+    selAC.cant = { ...selAC.cant, [id]: { ...cantidadesAC(selAC.cant, id, permitidos), [s.dataset.acCant]: Number(s.value) } };
+    pintarOpcionesAC();
+  }));
   cont.querySelectorAll('[data-ac-preset]').forEach(b => b.addEventListener('click', () => {
     const p = b.dataset.acPreset;
     if (p === 'aleatorio') selAC.formatos = formatosAleatorios(permitidos);
@@ -1088,6 +1129,7 @@ function pintarOpcionesAC() {
       generarEtapa(etapaPanel, btn, { tipoOpen: selAC.tipo, piezasOpen });
       return;
     }
+    if (modoUneq) { generarEtapa(etapaPanel, btn, { planAC: planLibreAC }); return; }
     const piezasAC = [0, 1, 2].map(i => ({ formato: selAC.formatos[i], angulo: anguloDe(i).id }));
     generarEtapa(etapaPanel, btn, { piezasAC });
   });
@@ -1800,13 +1842,15 @@ async function generarEtapa(etapaId, btn, extra) {
     if (!confirm('Tienes cambios sin guardar en una propuesta. Si generas ahora se perderán. ¿Continuar?')) return;
     descartarEdiciones(raiz);
   }
+  // Atracción y Conexión con ángulos: igual que los alumnos, sin preguntas; el contenido es orgánico.
+  if (modoUneq && extra && extra.planAC) extra = { ...extra, tipo: 'organico' };
   if (modoUneq && !(extra && (extra.flujo || extra.ideas || extra.tipo))) {   // los flujos de mensajes no son ni orgánicos ni pagados
     const tipo = await preguntarTipoUneq();
     if (!tipo) return;
     extra = { ...(extra || {}), tipo };
   }
   const resultado = document.getElementById('lab-resultado');
-  if (extra && (extra.piezasAC || extra.piezasOpen || extra.medios)) cerrarPaneles();   // Atracción y Conexión: al generar se limpia la pantalla (los ángulos se abren de nuevo con «Gestionar Ángulos»)
+  if (extra && (extra.piezasAC || extra.planAC || extra.piezasOpen || extra.medios)) cerrarPaneles();   // Atracción y Conexión: al generar se limpia la pantalla (los ángulos se abren de nuevo con «Gestionar Ángulos»)
   document.querySelectorAll('[data-generar], [data-generar-pagado]').forEach(b => { b.disabled = true; });
   const textoOriginal = btn.textContent;
   btn.textContent = 'Creando…';

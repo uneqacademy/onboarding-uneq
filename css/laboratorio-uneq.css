@@ -102,6 +102,7 @@
 #view-laboratorio-ia .act { background: var(--lab-panel-2); border: 1px solid var(--lab-borde); border-radius: 16px; color: #e8eeff; margin-top: 16px; padding: 16px; }
 #view-laboratorio-ia .act h4, #view-laboratorio-ia .act strong { color: #fff; }
 #view-laboratorio-ia .act .text-soft { color: var(--lab-suave); }
+#view-laboratorio-ia .lab-ac__cant { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--lab-texto); }
 #view-laboratorio-ia .act .act__vista .lab-ig strong { color: #262626; }
 #view-laboratorio-ia .act__vista:not(:empty) { margin-bottom: 10px; }
 #view-laboratorio-ia .act .lab-error { color: #ff9b8f; }
