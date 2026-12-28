@@ -7,6 +7,8 @@
    El servidor (activos-uneq.js) guarda todo y lo entrega completo después de cada acción. */
 
 import { escaparHtml } from './util-html.js';
+import { leerCarrusel, escribirCarrusel } from './carrusel-texto.js';
+import { montarVistaCarrusel } from './laboratorio-ia-vista.js';
 
 const esc = escaparHtml;
 const TIPOS = [['organico', '🌱 Orgánico'], ['pagado', '📣 Pagado']];
@@ -59,6 +61,7 @@ export function montarActivos(caja, opciones) {
         <div class="act__lote-cab"><strong>${esc(l.anguloTitulo)}</strong><span class="text-soft">${new Date(l.creadoEn).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' })}</span>${opciones.puedeEliminar ? '<button type="button" class="btn btn--ghost" data-act="borrar-lote">Eliminar</button>' : ''}</div>
         ${l.piezas.map((p, i) => `
           <div class="act__item" data-indice="${i}">
+            ${a.id === 'carruseles' ? '<div class="act__vista"></div>' : ''}
             <textarea rows="${Math.min(14, Math.max(2, p.split('\n').length + Math.floor(p.length / 90)))}" maxlength="6000" aria-label="Propuesta ${i + 1}">${esc(p)}</textarea>
             <div class="act__botones"><button type="button" class="btn btn--ghost" data-act="copiar">Copiar</button><button type="button" class="btn btn--ghost" data-act="guardar-pieza">Guardar cambios</button></div>
           </div>`).join('')}
@@ -80,7 +83,26 @@ export function montarActivos(caja, opciones) {
           <div class="act__cuerpo">${a.id === 'angulos' ? htmlAngulos(a) : htmlCopys(a)}</div>
         </details>`;
       }).join('') : ''}`;
+    panel.querySelectorAll('.act__vista').forEach((zona) => vistaCarrusel(zona.closest('.act__item')));
     panel.querySelectorAll('details.act__paso').forEach((d) => d.addEventListener('toggle', () => { if (d.open) abiertos.add(d.dataset.paso); else abiertos.delete(d.dataset.paso); }));
+  }
+
+  // Vista previa del carrusel (plantilla «Claro») con «Editar y Publicar en Instagram».
+  function vistaCarrusel(item) {
+    const zona = item.querySelector('.act__vista');
+    const campo = item.querySelector('textarea');
+    const carrusel = leerCarrusel(campo.defaultValue);
+    if (carrusel.laminas.length < 2) { zona.replaceChildren(); return; }
+    const id = item.closest('[data-lote]').dataset.lote;
+    const indice = Number(item.dataset.indice);
+    montarVistaCarrusel(zona, { laminas: carrusel.laminas, descripcion: carrusel.descripcion }, { genId: `activos-${id}`, i: indice }, async (cambios) => {
+      const texto = escribirCarrusel({ encabezado: carrusel.encabezado, ...cambios });
+      if (texto === campo.defaultValue) return;
+      datos = await pedir({ accion: 'loteEditar', id, indice, texto });
+      if (!item.isConnected) return;
+      campo.value = campo.defaultValue = texto;   // sin repintar: se conserva lo escrito en otros cuadros
+      vistaCarrusel(item);
+    });
   }
 
   // Lo escrito sin guardar se perdería al volver a pintar.

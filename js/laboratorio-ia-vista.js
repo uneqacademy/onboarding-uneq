@@ -393,6 +393,12 @@ function htmlPieza(p, i, op) {
 
 /** Todas las propuestas, agrupadas por formato y a la vista, como siempre.
  *  `nombresFormato`: { reel: { nombre }, ... }. `op.editable`: muestra el botón Editar. */
+// Un carrusel suelto (Ángulos y copys de UNEQ): la misma vista previa y el mismo editor que en las propuestas.
+export function montarVistaCarrusel(zona, pieza, origen, alGuardar) {
+  zona.innerHTML = htmlCarrusel({ ...pieza, tipo: 'carrusel' }, origen.i);
+  enlazarVista(zona, { [origen.i]: { ...pieza, tipo: 'carrusel' } }, origen.genId, alGuardar);
+}
+
 export function htmlPiezas(piezas, nombresFormato, op) {
   const porFormato = {};
   (piezas || []).forEach((p, i) => { (porFormato[p.formato] = porFormato[p.formato] || []).push({ p, i }); });
