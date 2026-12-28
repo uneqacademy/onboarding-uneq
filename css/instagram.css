@@ -56,9 +56,6 @@ body.ig-modal-abierto { overflow: hidden; }
 .lab-ig__slide.lab-ig__slide--plantilla { padding: 0; background: #FFFFFF; }
 .lab-ig__slide.lab-ig__slide--plantilla::before { content: none; }
 .lab-ig__slide--plantilla canvas { display: block; width: 100%; height: 100%; }
-.ig-vista { display: flex; gap: 6px; align-items: center; padding: 0 12px 8px; font-size: 12.5px; font-weight: 600; color: #5B6472; }
-.ig-vista button { font: inherit; padding: 4px 12px; border-radius: 999px; border: 1px solid #C9CDD4; background: #FFFFFF; color: #1B2A4A; cursor: pointer; }
-.ig-vista button[aria-pressed="true"] { background: #1B2A4A; border-color: #1B2A4A; color: #FFFFFF; }
 
 /* «Subir mi video» (Reel ya editado). */
 .ig-modal__caja--reel { max-width: 560px; }
@@ -77,3 +74,6 @@ html body .ig-panel .btn.btn--ghost, html body .ig-modal .btn.btn--ghost { backg
 html body .ig-panel .btn.btn--ghost:hover, html body .ig-modal .btn.btn--ghost:hover { background: #F0F1EE !important; }
 html body .ig-panel .btn.btn--primary, html body .ig-modal .btn.btn--primary { color: #FFFFFF !important; }
 html body .ig-panel .btn:disabled, html body .ig-modal .btn:disabled { opacity: .55; cursor: not-allowed; }
+
+/* El botón principal bajo la vista previa del carrusel. */
+.lab-btn-instagram { width: 100%; font-size: 15.5px; font-weight: 700; padding: 13px 16px; }

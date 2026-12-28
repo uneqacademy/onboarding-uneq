@@ -19,6 +19,7 @@ import { escaparHtml } from './util-html.js';
 import { ref, get, update } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-functions.js";
 import { EMOJIS_POR_CATEGORIA } from './emojis-todos.js';
+import { fijarDuenoPaleta, paletaActual, htmlPaleta, conectarPaleta } from './paleta-marca.js';
 import { getCurrentRole, esModoDemo } from './main.js';
 import { pintarTareasLaboratorio } from './laboratorio-tareas.js';
 import { cargarPanelInstagram } from './instagram-panel.js';
@@ -1468,6 +1469,7 @@ function emojisFavoritosActual() {
 }
 
 function htmlBarraEmojis() {
+  fijarDuenoPaleta(alumnoIdActual);
   const n = nivelEmojisGuardado();
   return `
     <div class="lab-emojis">
@@ -1490,6 +1492,7 @@ function htmlBarraEmojis() {
         <p class="text-soft lab-emojis__nota" id="lab-emojis-favoritos-nota"></p>
       </div>
       <p class="text-soft lab-emojis__nota">Los guiones de los videos nunca llevan emojis: se leen en voz alta.</p>
+      ${htmlPaleta()}
     </div>`;
 }
 
@@ -1588,6 +1591,7 @@ function conectarBarraEmojis(el) {
     inp.style.setProperty('--lab-pos', `${(n / (NIVELES_EMOJIS.length - 1)) * 100}%`);
   };
   conectarEmojisFavoritos(el);
+  conectarPaleta(el);
   inp.addEventListener('input', mostrar);
   inp.addEventListener('change', () => { try { localStorage.setItem(claveEmojis(), String(nivelEmojisActual())); } catch (e) { /* opcional */ } });
   mostrar();
@@ -1811,7 +1815,7 @@ async function generarEtapa(etapaId, btn, extra) {
   try {
     // UNEQ: Encuentro y Venta se crean para la estrategia activa seleccionada.
     const activa = modoUneq && (etapaId === 'encuentro' || etapaId === 'venta') ? activaElegida(etapaId) : null;
-    const r = await generarContenidos(conFase({ etapa: etapaId, emojis: nivelEmojisActual(), emojisFavoritos: emojisFavoritosActual(), ...(activa ? { estrategiaId: activa.id } : {}), ...(extra || {}) }));
+    const r = await generarContenidos(conFase({ etapa: etapaId, emojis: nivelEmojisActual(), emojisFavoritos: emojisFavoritosActual(), paleta: paletaActual(), ...(activa ? { estrategiaId: activa.id } : {}), ...(extra || {}) }));
     const g = r.data;
     cerrarPaneles();   // el panel desde el que se generó se minimiza; queda solo el resultado
     datos.usosHoy += 1;

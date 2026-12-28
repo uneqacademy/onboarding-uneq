@@ -132,6 +132,9 @@ async function copiarAlPortapapeles(texto) {
 
 /* ---------------- Vistas ---------------- */
 
+// Con el editor de Instagram, ese botón reemplaza a «Editar» y a los de copiar.
+const conEditorInstagram = (p) => p.tipo === 'carrusel' && (p.laminas || []).length >= 2 && puedePublicarInstagram();
+
 function htmlCarrusel(p, i) {
   const laminas = p.laminas || [];
   const slides = laminas.map((texto, n) => `
@@ -148,9 +151,9 @@ function htmlCarrusel(p, i) {
       <div class="lab-ig__acciones">${ICONO.corazon}${ICONO.comentario}${ICONO.enviar}<span class="lab-ig__guardar">${ICONO.guardar}</span></div>
       ${p.descripcion ? `<div class="lab-ig__caption"><strong>${esc(nombreVista())}</strong> ${conHashtags(p.descripcion)}</div>` : ''}
       <div class="lab-copiar-fila">
-        ${p.descripcion ? botonCopiar('descripcion', i, 'Copiar descripción') : ''}
-        ${botonCopiar('laminas', i, 'Copiar textos de las láminas')}
-        ${puedePublicarInstagram() && laminas.length >= 2 ? `<button type="button" class="btn btn--primary lab-btn-copiar" data-ig-publicar data-pieza="${i}">Diseñar y publicar en Instagram</button>` : ''}
+        ${conEditorInstagram(p)
+          ? `<button type="button" class="btn btn--primary lab-btn-instagram" data-ig-publicar data-pieza="${i}">Editar y Publicar en Instagram</button>`
+          : `${p.descripcion ? botonCopiar('descripcion', i, 'Copiar descripción') : ''}${botonCopiar('laminas', i, 'Copiar textos de las láminas')}`}
       </div>
     </article>`;
 }
@@ -377,7 +380,7 @@ function htmlCuerpoVista(p, i, op) {
       ? '<button type="button" class="btn btn--ghost" data-aprobar="no">Quitar aprobación</button>'
       : '<button type="button" class="btn btn--primary" data-aprobar="si">Aprobar</button>';
   return htmlVista(p, i) + (op.aprobar ? htmlAprobar(p) : '')
-    + `<div class="lab-acciones-pieza">${aprobar}<button type="button" class="btn btn--ghost lab-btn-editar" data-editar>Editar</button></div>`
+    + `<div class="lab-acciones-pieza">${aprobar}${conEditorInstagram(p) ? '' : '<button type="button" class="btn btn--ghost lab-btn-editar" data-editar>Editar</button>'}</div>`
     + (op.aprobar ? '<p class="lab-error hidden" data-error-aprobar></p>' : '');
 }
 
@@ -478,13 +481,14 @@ export function validarEdicion(p, c) {
 
 /* --- Botones Copiar y láminas deslizables dentro de un cuerpo ya dibujado --- */
 
-function enlazarVista(cuerpo, piezas, genId) {
+function enlazarVista(cuerpo, piezas, genId, alGuardar) {
   cuerpo.querySelectorAll('[data-ig-reel]').forEach(zona => {
     const n = Number(zona.dataset.pieza);
     montarVideoReel(zona, piezas[n], genId, n);
   });
   cuerpo.querySelectorAll('[data-ig-publicar]').forEach(btn => {
-    btn.addEventListener('click', () => abrirDisenoCarrusel(piezas[Number(btn.dataset.pieza)]));
+    const n = Number(btn.dataset.pieza);
+    btn.addEventListener('click', () => abrirDisenoCarrusel(piezas[n], { origen: { genId, i: n }, alGuardar }));
   });
   cuerpo.querySelectorAll('[data-copiar]').forEach(btn => {
     btn.addEventListener('click', async () => {
@@ -515,7 +519,7 @@ function enlazarVista(cuerpo, piezas, genId) {
   });
   if (puedePublicarInstagram()) cuerpo.querySelectorAll('article.lab-ig').forEach(tarjeta => {
     const pieza = piezas[Number(tarjeta.dataset.pieza)];
-    if (pieza) vistaConPlantilla(tarjeta, pieza).catch(err => console.error('Plantilla en la vista previa:', err));
+    if (pieza) vistaConPlantilla(tarjeta, pieza, { genId, i: Number(tarjeta.dataset.pieza) }).catch(err => console.error('Plantilla en la vista previa:', err));
   });
   cuerpo.querySelectorAll('.lab-ig__media').forEach(media => {
     const slides = media.querySelector('[data-slides]');
@@ -572,7 +576,7 @@ export function conectarPiezas(contenedor, piezas, op) {
     function pintarVista() {
       foto = null;
       cuerpo.innerHTML = htmlCuerpoVista(piezas[i], i, opciones);
-      enlazarVista(cuerpo, piezas, opciones.genId);
+      enlazarVista(cuerpo, piezas, opciones.genId, aplicarCambios);
       const editar = cuerpo.querySelector('[data-editar]');
       if (editar) editar.addEventListener('click', entrarEdicion);
       enlazarAprobar();
@@ -623,6 +627,27 @@ export function conectarPiezas(contenedor, piezas, op) {
       });
     }
 
+    // Guarda los textos de la propuesta y vuelve a dibujar la tarjeta.
+    async function aplicarCambios(cambios) {
+      const p = piezas[i];
+      const cambio = Object.keys(cambios).some(k => JSON.stringify(cambios[k]) !== JSON.stringify(p[k] === undefined ? '' : p[k]));
+      if (!cambio || !opciones.guardar) { pintarVista(); avisar('Guardado ✓'); return; }
+      await opciones.guardar(i, cambios);
+      Object.assign(p, cambios, { editadoEn: Date.now() });
+      // Lo aprobado era la versión anterior: se quita la aprobación para que apruebe la nueva.
+      const estabaAprobada = !!p.aprobada;
+      if (estabaAprobada && opciones.aprobar) {
+        try { await opciones.aprobar(i, { aprobar: false, nota: p.nota || '' }); p.aprobada = false; marcarAprobado(false); }
+        catch (e) { console.error('No se pudo quitar la aprobación anterior:', e); }
+      }
+      pintarVista();
+      avisar(opciones.aprobar
+        ? (p.aprobada ? 'Cambios guardados ✓ Quita y vuelve a aprobar para que aprenda de esta versión.' : 'Cambios guardados ✓ Ahora apruébala para que el Laboratorio aprenda de tu versión.')
+        : 'Cambios guardados ✓');
+      const titulo = card.querySelector('.lab-propuesta__titulo');
+      if (titulo && !titulo.querySelector('.lab-propuesta__editado')) titulo.insertAdjacentHTML('beforeend', ' <span class="lab-propuesta__editado">Editado</span>');
+    }
+
     function entrarEdicion() {
       const p = piezas[i];
       cuerpo.innerHTML = htmlEdicion(p);
@@ -641,20 +666,7 @@ export function conectarPiezas(contenedor, piezas, op) {
         acciones.classList.add('hidden');
         estado.classList.remove('hidden');
         try {
-          await opciones.guardar(i, cambios);
-          Object.assign(p, cambios, { editadoEn: Date.now() });
-          // Lo aprobado era la versión anterior: se quita la aprobación para que apruebe la nueva.
-          const estabaAprobada = !!p.aprobada;
-          if (estabaAprobada && opciones.aprobar) {
-            try { await opciones.aprobar(i, { aprobar: false, nota: p.nota || '' }); p.aprobada = false; marcarAprobado(false); }
-            catch (e) { console.error('No se pudo quitar la aprobación anterior:', e); }
-          }
-          pintarVista();
-          avisar(opciones.aprobar
-            ? (p.aprobada ? 'Cambios guardados ✓ Quita y vuelve a aprobar para que aprenda de esta versión.' : 'Cambios guardados ✓ Ahora apruébala para que el Laboratorio aprenda de tu versión.')
-            : 'Cambios guardados ✓');
-          const titulo = card.querySelector('.lab-propuesta__titulo');
-          if (titulo && !titulo.querySelector('.lab-propuesta__editado')) titulo.insertAdjacentHTML('beforeend', ' <span class="lab-propuesta__editado">Editado</span>');
+          await aplicarCambios(cambios);
         } catch (err) {
           console.error('No se pudieron guardar los cambios:', err);
           estado.classList.add('hidden');
@@ -670,7 +682,7 @@ export function conectarPiezas(contenedor, piezas, op) {
     card._hayCambios = hayCambios;
     card._descartar = () => { if (foto !== null) pintarVista(); };   // si estaba editando, vuelve a la vista normal
 
-    enlazarVista(cuerpo, piezas, opciones.genId);
+    enlazarVista(cuerpo, piezas, opciones.genId, aplicarCambios);
     const editar = cuerpo.querySelector('[data-editar]');
     if (editar) editar.addEventListener('click', entrarEdicion);
     enlazarAprobar();
