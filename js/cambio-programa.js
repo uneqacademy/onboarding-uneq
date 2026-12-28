@@ -292,7 +292,7 @@ function armarCambios(cicloId, ciclo, acuerdo, nuevo, cambio) {
       programa: cambio.desde, fechaIngreso: ciclo.fechaIngreso || null, fechaEgreso: ciclo.fechaEgreso || null, anuladoEn: Date.now(),
       moneda: antes.moneda, total: antes.total, pagado: antes.pagado, traspasado, retenido: antes.pagado - traspasado,
       montoTotal: acuerdo.montoTotal || '', montoMensual: acuerdo.montoMensual || null, descuento: acuerdo.descuento || '', abono: acuerdo.abono || '',
-      fechaAbono: acuerdo.fechaAbono || null, traspaso: acuerdo.traspaso || null, cuotas: acuerdo.cuotas || null,
+      fechaAbono: acuerdo.fechaAbono || null, metodoAbono: acuerdo.metodoAbono || null, traspaso: acuerdo.traspaso || null, cuotas: acuerdo.cuotas || null,
       pdfUrl: acuerdo.pdfUrl || null, pdfFirmadoUrl: acuerdo.pdfFirmadoUrl || null
     }),
     [`acuerdosPago/${cicloId}/cambioPendiente`]: null,
@@ -303,7 +303,7 @@ function armarCambios(cicloId, ciclo, acuerdo, nuevo, cambio) {
     [`ciclos/${cicloId}/estadoProcesoDesde`]: Date.now(),
     [`ciclos/${cicloId}/acuerdoCerrado`]: true
   };
-  ['montoTotal', 'descuento', 'abono', 'fechaAbono', 'traspaso', 'saldoFavor', 'cuotas', 'pdfUrl', 'pdfFirmadoUrl'].forEach(k => {
+  ['montoTotal', 'descuento', 'abono', 'fechaAbono', 'metodoAbono', 'traspaso', 'saldoFavor', 'cuotas', 'pdfUrl', 'pdfFirmadoUrl'].forEach(k => {
     cambios[`acuerdosPago/${cicloId}/${k}`] = nuevo[k] || null;
   });
   Object.entries(datos).forEach(([k, v]) => { cambios[`ciclos/${cicloId}/${k}`] = v; });
