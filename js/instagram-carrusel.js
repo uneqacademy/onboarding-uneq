@@ -13,8 +13,8 @@ import { escaparHtml as esc } from './util-html.js';
 import { getCurrentRole, esModoDemo } from './main.js';
 import { llamarInstagram } from './instagram-api.js';
 import { aInputLocal, deInputLocal, fechaLarga, partesChile, chileAMs } from './zona-chile.js';
-import { ANCHO, ALTO, PLANTILLAS, FUENTES, MARCA_BASE, normalizarHex, dibujarLamina } from './instagram-lamina.js';
-import { PLANTILLAS_FOTO, AJUSTE_BASE, cargarLetraPlantillas, dibujarPlantilla, separarTitulo, esClave, estiloTexto, tipoFoto, parrafosDe, coloresDePlantilla } from './instagram-plantillas.js';
+import { ANCHO, ALTO, PLANTILLAS, FUENTES, MARCA_BASE, normalizarHex, paletaSimple } from './instagram-lamina.js';
+import { PLANTILLAS_FOTO, AJUSTE_BASE, cargarLetraPlantillas, dibujarPlantilla, esSimple, separarTitulo, esClave, estiloTexto, tipoFoto, coloresDePlantilla } from './instagram-plantillas.js';
 import { paletaActual } from './paleta-marca.js';
 import { conectarSelector } from './selector-color.js';
 import { leerDiseno, guardarDiseno, firmaDe } from './instagram-disenos.js';
@@ -134,7 +134,7 @@ export async function vistaConPlantilla(tarjeta, pieza, origen) {
     lienzos.forEach((c, n) => {
       const ctx = c.getContext('2d');
       ctx.setTransform(0.5, 0, 0, 0.5, 0, 0);
-      dibujarLamina(ctx, { texto: String(pieza.laminas[n] || ''), n, total: lienzos.length, marca, plantilla: 'claro' });
+      dibujarPlantilla(ctx, { texto: String(pieza.laminas[n] || ''), n, total: lienzos.length, marca, plantilla: 'claro' });
     });
   };
   // Si cambia la paleta o la marca, se vuelve a dibujar.
@@ -174,12 +174,13 @@ export async function abrirDisenoCarrusel(pieza, opciones = {}) {
           <label><span data-etq2>Color 2</span><input type="color" data-color2></label>
           <label class="ig-modal__usuario" data-solo-simple>Tu @usuario<input type="text" data-usuario maxlength="30" placeholder="tuusuario" autocomplete="off"></label>
         </div>
-        <div class="ig-modal__foto hidden" data-solo-foto>
+        <div class="ig-modal__foto">
           <label class="btn btn--ghost">Subir mi logo<input type="file" accept="image/*" data-logo hidden></label>
           <span>Logo <button type="button" class="btn btn--ghost" data-logo-zoom="-0.1" aria-label="Logo más chico">−</button><button type="button" class="btn btn--ghost" data-logo-zoom="0.1" aria-label="Logo más grande">+</button></span>
-          <p>Las fotos y el logo grises son de ejemplo: no se publican. Arrastra con el dedo o el mouse el texto, la foto o el logo.</p>
+          <p data-solo-foto class="hidden">Las fotos y el logo grises son de ejemplo: no se publican. Arrastra con el dedo o el mouse el texto, la foto o el logo.</p>
+          <p data-solo-simple>Arrastra con el dedo o el mouse el texto o el logo.</p>
         </div>
-        <div class="ig-barra hidden" data-solo-foto data-barra>
+        <div class="ig-barra" data-barra>
           <button type="button" data-cmd="bold" title="Negrita"><b>N</b></button>
           <button type="button" data-cmd="italic" title="Cursiva"><i>K</i></button>
           <button type="button" data-cmd="underline" title="Subrayado"><u>S</u></button>
@@ -194,7 +195,7 @@ export async function abrirDisenoCarrusel(pieza, opciones = {}) {
           <button type="button" data-cmd="removeFormat" title="Quitar el formato">Limpiar</button>
           <small>Toca una palabra en la lámina (o marca varias en el cuadro de abajo) y cambia solo esas. Sin marcar nada, cambia todo el texto.</small>
         </div>
-        <div class="ig-pasar hidden" data-solo-foto><button type="button" class="btn btn--ghost" data-pasar="-1">‹ Anterior</button><button type="button" class="btn btn--ghost" data-pasar="1">Siguiente ›</button></div>
+        <div class="ig-pasar"><button type="button" class="btn btn--ghost" data-pasar="-1">‹ Anterior</button><button type="button" class="btn btn--ghost" data-pasar="1">Siguiente ›</button></div>
         <div class="ig-modal__laminas" data-laminas></div>
         <label class="ig-modal__etq">Texto de la publicación (lo que aparece bajo el carrusel)
           <textarea data-caption rows="6" maxlength="2200"></textarea></label>
@@ -242,10 +243,9 @@ export async function abrirDisenoCarrusel(pieza, opciones = {}) {
     herr.innerHTML = `<label class="btn btn--ghost">Foto<input type="file" accept="image/*" data-foto hidden></label>
       <button type="button" class="btn btn--ghost" data-quitar title="Quitar la foto">Quitar</button>
       <span>Foto <button type="button" class="btn btn--ghost" data-zoom="-0.08" aria-label="Foto más chica">−</button><button type="button" class="btn btn--ghost" data-zoom="0.08" aria-label="Foto más grande">+</button></span>`;
-    ta.dataset.soloSimple = '';
+    ta.hidden = true;   // guarda el texto de partida; se edita en el cuadro con formato
     const ed = document.createElement('div');
-    ed.className = 'ig-rico hidden';
-    ed.dataset.soloFoto = '';
+    ed.className = 'ig-rico';
     ed.contentEditable = 'true';
     ed.setAttribute('role', 'textbox');
     ed.setAttribute('aria-multiline', 'true');
@@ -258,6 +258,7 @@ export async function abrirDisenoCarrusel(pieza, opciones = {}) {
   // Las plantillas con fotos guardan sus colores y su elección en este navegador; la marca de siempre no se toca.
   const fotoElegida = () => PLANTILLAS_FOTO.find(p => p.id === $('[data-plantilla]').value) || null;
   const colores = guardado ? { ...guardado.colores } : coloresGuardados();
+  const esFoto = () => !esSimple($('[data-plantilla]').value);
   const fotos = textos.map(() => undefined), ajustes = textos.map(() => ({ ...AJUSTE_BASE })), cajas = [];
   let logo = null;
   const logoAjuste = { x: 0, y: 0, z: 1 }, escrito = textos.map(() => null);   // texto plano con el que se armó cada cuadro
@@ -265,7 +266,7 @@ export async function abrirDisenoCarrusel(pieza, opciones = {}) {
   const simple = { plantilla: marca.plantilla, color1: marca.color1, color2: marca.color2 };
 
   const marcaActual = () => {
-    if (!fotoElegida()) Object.assign(simple, {
+    if (!esFoto()) Object.assign(simple, {
       plantilla: $('[data-plantilla]').value,
       color1: normalizarHex($('[data-color1]').value, MARCA_BASE.color1), color2: normalizarHex($('[data-color2]').value, MARCA_BASE.color2)
     });
@@ -273,7 +274,7 @@ export async function abrirDisenoCarrusel(pieza, opciones = {}) {
   };
   const coloresDe = (p) => coloresDePlantilla(p.id, paletaActual(), colores[p.id]);
 
-  const textoDe = (n) => (fotoElegida() ? textoPlano(editores[n]) : areas[n].value).trim();
+  const textoDe = (n) => textoPlano(editores[n]).trim();
   const hayVacias = () => areas.some((a, n) => !textoDe(n));
   // Láminas que piden foto y todavía muestran la de ejemplo (esa no se publica).
   const avisoEjemplos = () => {
@@ -284,23 +285,32 @@ export async function abrirDisenoCarrusel(pieza, opciones = {}) {
   };
   // Lo que se descarga o publica: la lámina sin las fotos ni el logo de ejemplo.
   const final = (n) => {
-    if (!fotoElegida()) return canvases[n];
     const c = Object.assign(document.createElement('canvas'), { width: ANCHO, height: ALTO });
     pintarFoto(c.getContext('2d'), n, false);
     return c;
   };
   const pintarFoto = (ctx, n, ejemplo) => dibujarPlantilla(ctx, {
-    plantilla: fotoElegida().id, texto: areas[n].value, parrafos: leerFormato(editores[n]), n, total: canvases.length,
-    colores: coloresDe(fotoElegida()), foto: fotos[n], logo: logo && logo.img, logoAjuste, ejemplo, ajuste: ajustes[n]
+    plantilla: $('[data-plantilla]').value, marca: marcaActual(), texto: areas[n].value, parrafos: leerFormato(editores[n]), n, total: canvases.length,
+    colores: esFoto() ? coloresDe(fotoElegida()) : null, foto: fotos[n], logo: logo && logo.img, logoAjuste, ejemplo, ajuste: ajustes[n]
   });
   // El cuadro editable se ve con los mismos colores y estilo que la lámina.
-  function prepararEditores(p) {
+  const editado = textos.map(() => false);
+  function prepararEditores() {
+    const p = fotoElegida(), m = marcaActual();
+    const simplePaleta = p ? null : paletaSimple(m, m.plantilla);
     editores.forEach((ed, n) => {
-      const e = estiloTexto(p.id, n, canvases.length);
-      ed.className = 'ig-rico' + (e.mayus ? ' ig-rico--mayus' : '') + (e.negritaCuerpo ? ' ig-rico--negrita' : '') + (e.cursivaCuerpo ? ' ig-rico--cursiva' : '') + (e.cursivaTitulo ? ' ig-rico--cursivat' : '');
-      ed.style.color = coloresDe(p).texto;
-      ed.style.background = coloresDe(p).fondo;
-      if (escrito[n] !== areas[n].value) { ed.innerHTML = htmlInicial(separarTitulo(areas[n].value), esClave); escrito[n] = areas[n].value; }
+      const e = p ? estiloTexto(p.id, n, canvases.length) : null;
+      ed.className = 'ig-rico' + (!e ? ' ig-rico--simple' : (e.mayus ? ' ig-rico--mayus' : '') + (e.negritaCuerpo ? ' ig-rico--negrita' : '') + (e.cursivaCuerpo ? ' ig-rico--cursiva' : '') + (e.cursivaTitulo ? ' ig-rico--cursivat' : ''));
+      ed.style.fontFamily = p ? '' : `"${FUENTES[m.fuente]}", sans-serif`;
+      ed.style.color = p ? coloresDe(p).texto : simplePaleta.texto;
+      ed.style.background = p ? coloresDe(p).fondo : simplePaleta.degradado ? `linear-gradient(160deg, ${simplePaleta.degradado[0]}, ${simplePaleta.degradado[1]})` : simplePaleta.fondo;
+      // Mientras no lo haya editado, el cuadro se arma según la plantilla; después se respeta lo suyo.
+      const origen = (p ? 'foto|' : 'simple|') + areas[n].value;
+      if (!editado[n] && escrito[n] !== origen) {
+        const lineasTexto = areas[n].value.split(/\r?\n/).filter(l => l.trim());
+        ed.innerHTML = p ? htmlInicial(separarTitulo(areas[n].value), esClave) : htmlInicial({ titulo: lineasTexto[0] || '', cuerpo: lineasTexto.slice(1).join('\n') });
+        escrito[n] = origen;
+      }
     });
   }
 
@@ -310,30 +320,23 @@ export async function abrirDisenoCarrusel(pieza, opciones = {}) {
   // Muestra los controles de la plantilla elegida y pone sus colores.
   function alCambiarPlantilla() {
     const p = fotoElegida();
-    // Al volver a una plantilla sin fotos, el texto editado pasa al cuadro simple.
-    if (!p) editores.forEach((ed, n) => {
-      if (escrito[n] !== null && textoPlano(ed)) { areas[n].value = textoPlano(ed); escrito[n] = areas[n].value; }
-    });
     fondo.querySelectorAll('[data-solo-foto]').forEach(el => el.classList.toggle('hidden', !p));
     fondo.querySelectorAll('[data-solo-simple]').forEach(el => el.classList.toggle('hidden', !!p));
-    contLaminas.classList.toggle('ig-modal__laminas--foto', !!p);
+    contLaminas.classList.add('ig-modal__laminas--foto');
     $('[data-etq1]').textContent = p ? 'Color del texto' : 'Color 1';
     $('[data-etq2]').textContent = p ? 'Color del fondo' : 'Color 2';
     $('[data-color1]').value = p ? coloresDe(p).texto : simple.color1;
     $('[data-color2]').value = p ? coloresDe(p).fondo : simple.color2;
-    if (p) prepararEditores(p);
+    prepararEditores();
   }
 
-  function dibujarUna(n, m) {
-    const ctx = canvases[n].getContext('2d');
-    const p = fotoElegida();
-    if (p) cajas[n] = pintarFoto(ctx, n, true);
-    else dibujarLamina(ctx, { texto: areas[n].value, n, total: canvases.length, marca: m, plantilla: m.plantilla });
+  function dibujarUna(n) {
+    cajas[n] = pintarFoto(canvases[n].getContext('2d'), n, true);
   }
   async function dibujar() {
     const m = marcaActual();
-    await (fotoElegida() ? cargarLetraPlantillas() : cargarFuente(FUENTES[m.fuente]));
-    canvases.forEach((c, n) => dibujarUna(n, m));
+    await Promise.all([cargarLetraPlantillas(), fotoElegida() ? null : cargarFuente(FUENTES[m.fuente])]);
+    canvases.forEach((c, n) => dibujarUna(n));
   }
   function programarGuardadoMarca() {
     clearTimeout(guardarTimer);
@@ -345,13 +348,12 @@ export async function abrirDisenoCarrusel(pieza, opciones = {}) {
     if (p) {
       colores[p.id] = { texto: $('[data-color1]').value, fondo: $('[data-color2]').value };
       localStorage.setItem('uneqPlantillasColores', JSON.stringify(colores));
-      prepararEditores(p);
     } else programarGuardadoMarca();
+    prepararEditores();
     dibujar();
   }));
-  fondo.querySelectorAll('[data-fuente],[data-usuario]').forEach(el => el.addEventListener('input', () => { dibujar(); programarGuardadoMarca(); }));
-  areas.forEach(ta => ta.addEventListener('input', dibujar));
-  editores.forEach((ed, n) => ed.addEventListener('input', () => dibujarUna(n)));
+  fondo.querySelectorAll('[data-fuente],[data-usuario]').forEach(el => el.addEventListener('input', () => { prepararEditores(); dibujar(); programarGuardadoMarca(); }));
+  editores.forEach((ed, n) => ed.addEventListener('input', () => { editado[n] = true; dibujarUna(n); }));
   const soltarBarra = conectarBarra($('[data-barra]'), editores);
   conectarSelector(fondo);
   fondo.querySelectorAll('[data-pasar]').forEach(b => b.addEventListener('click', () => contLaminas.scrollBy({ left: Number(b.dataset.pasar) * 254, behavior: 'smooth' })));
@@ -386,7 +388,7 @@ export async function abrirDisenoCarrusel(pieza, opciones = {}) {
   const senalar = () => {
     if (!fondo.isConnected) return document.removeEventListener('selectionchange', senalar);
     const s = document.getSelection();
-    if (!fotoElegida() || !s.rangeCount) return;
+    if (!s.rangeCount) return;
     const r = s.getRangeAt(0);
     const n = editores.findIndex(e => e.contains(r.commonAncestorContainer));
     if (n < 0) return;
@@ -405,8 +407,8 @@ export async function abrirDisenoCarrusel(pieza, opciones = {}) {
     let desde = null;
     const punto = (e) => { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) * ANCHO / r.width, y: (e.clientY - r.top) * ALTO / r.height }; };
     c.addEventListener('pointerdown', (e) => {
-      if (ocupado || !fotoElegida() || !cajas[n]) return;
-      const p = punto(e), hayFoto = fotos[n] || (fotos[n] === undefined && tipoFoto(fotoElegida().id, n, canvases.length));
+      if (ocupado || !cajas[n]) return;
+      const p = punto(e), hayFoto = esFoto() && (fotos[n] || (fotos[n] === undefined && tipoFoto($('[data-plantilla]').value, n, canvases.length)));
       desde = { ...p, inicio: p, movido: false, que: dentro(p, cajas[n].logo) ? 'logo' : dentro(p, cajas[n].texto) || !hayFoto ? 'texto' : 'foto' };
       c.setPointerCapture(e.pointerId);
     });
@@ -442,7 +444,7 @@ export async function abrirDisenoCarrusel(pieza, opciones = {}) {
     if (mismosTextos) {
       $('[data-caption]').value = guardado.caption;
       guardado.textos.forEach((t, n) => { if (areas[n]) areas[n].value = t; });
-      guardado.rico.forEach((h, n) => { if (editores[n] && h !== null) { editores[n].innerHTML = h; escrito[n] = areas[n].value; } });
+      guardado.rico.forEach((h, n) => { if (editores[n] && h !== null) { editores[n].innerHTML = h; editado[n] = true; } });
     }
     guardado.ajustes.forEach((a, n) => { if (ajustes[n]) Object.assign(ajustes[n], a); });
     Object.assign(logoAjuste, guardado.logoAjuste);
@@ -478,13 +480,12 @@ export async function abrirDisenoCarrusel(pieza, opciones = {}) {
       const cambios = { laminas, descripcion: $('[data-caption]').value.trim().slice(0, 2500) };
       const miniaturas = [];
       for (let n = 0; n < canvases.length; n++) miniaturas.push(await canvasABlob(final(n)));
-      const p = fotoElegida();
       const m = marcaActual();
       const diseno = {
         firma: firmaDe({ ...pieza, ...cambios }), plantilla: $('[data-plantilla]').value,
         marca: { plantilla: m.plantilla, fuente: m.fuente, color1: m.color1, color2: m.color2, usuario: m.usuario },
-        colores, caption: cambios.descripcion, textos: areas.map((a, n) => (p ? textoDe(n) : a.value)),
-        rico: editores.map((ed, n) => (escrito[n] === null || !p ? null : ed.innerHTML)),
+        colores, caption: cambios.descripcion, textos: areas.map((a, n) => textoDe(n)),
+        rico: editores.map(ed => ed.innerHTML),
         ajustes, logoAjuste, miniaturas,
         fotos: fotos.map(f => f && f.archivo), logo: logo && logo.archivo
       };
