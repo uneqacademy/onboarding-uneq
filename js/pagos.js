@@ -15,7 +15,7 @@ import { db, storage } from './firebase-config.js';
 import { ref, get, set, update, push, onValue } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { ref as storageRef, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-storage.js";
 import { getCurrentRole, esSubdirectora } from './main.js';
-import { hoyISO } from './util-pagos.js';
+import { hoyISO, opcionesMetodoPago } from './util-pagos.js';
 import { generarPdfAcuerdo } from './pdf-acuerdo.js';
 import { pintarPanelUpgrade, upgradePendiente } from './upgrade-vitalicio.js';
 import { pintarPanelCambio, ocultarCambioArriba } from './cambio-programa.js';
@@ -37,7 +37,7 @@ function calcularEstadoPago(cuotas) {
 }
 
 function aplicarBloqueoAcuerdo(bloqueado) {
-  ['pago-monto-total', 'pago-descuento', 'pago-abono', 'pago-fecha-abono', 'btn-agregar-cuota-ficha', 'btn-subir-acuerdo-firmado', 'btn-eliminar-acuerdo-firmado']
+  ['pago-monto-total', 'pago-descuento', 'pago-abono', 'pago-fecha-abono', 'pago-metodo-abono', 'btn-agregar-cuota-ficha', 'btn-subir-acuerdo-firmado', 'btn-eliminar-acuerdo-firmado']
     .forEach(id => { const el = document.getElementById(id); if (el) el.disabled = bloqueado; });
   document.querySelectorAll('#tabla-cuotas-ficha-body input, #tabla-cuotas-ficha-body select, #tabla-cuotas-ficha-body button')
     .forEach(el => { el.disabled = bloqueado; });
@@ -100,6 +100,7 @@ function agregarFilaCuota(cuota, id) {
     <td><input class="cuota-monto" placeholder="0" value="${cuota && cuota.monto ? cuota.monto : ''}"></td>
     <td class="cuota-estado-cell"></td>
     <td><input type="date" class="cuota-fecha-pago" title="Fecha en que se pagó" value="${cuota && cuota.fechaPago ? cuota.fechaPago : ''}"></td>
+    <td><select class="cuota-metodo-pago" title="Forma de pago">${opcionesMetodoPago(cuota && cuota.metodoPago)}</select></td>
     <td><button class="btn btn--danger btn-quitar-cuota">Quitar</button></td>`;
   tbody.appendChild(tr);
 
@@ -169,6 +170,7 @@ async function pintarAcuerdo(cicloId, acuerdoGuardado) {
     document.getElementById('pago-descuento').value = '';
     document.getElementById('pago-abono').value = '';
     document.getElementById('pago-fecha-abono').value = '';
+    document.getElementById('pago-metodo-abono').innerHTML = opcionesMetodoPago('');
     document.getElementById('pago-saldo').value = '';
     const estadoPdfElVacio = document.getElementById('pago-estado-pdf');
     if (estadoPdfElVacio) estadoPdfElVacio.textContent = '—';
@@ -193,6 +195,7 @@ async function pintarAcuerdo(cicloId, acuerdoGuardado) {
     fechaAbono = cicloSnap.exists() ? new Date(cicloSnap.val()).toISOString().slice(0, 10) : '';
   }
   document.getElementById('pago-fecha-abono').value = fechaAbono;
+  document.getElementById('pago-metodo-abono').innerHTML = opcionesMetodoPago(acuerdo.metodoAbono || '');
   recalcularSaldo();
 
   // Estado del PDF: se genera desde "Generar Acuerdo y Enviar a Revisión"
@@ -270,7 +273,8 @@ if (btnGuardarAcuerdo) {
         moneda: monedaActual,
         descuento: inputDescuento.value.trim(),
         abono: inputAbono.value.trim(),
-        fechaAbono: document.getElementById('pago-fecha-abono').value || null
+        fechaAbono: document.getElementById('pago-fecha-abono').value || null,
+        metodoAbono: document.getElementById('pago-metodo-abono').value || null
       };
       const idsEnPantalla = new Set();
       document.querySelectorAll('#tabla-cuotas-ficha-body tr').forEach((row) => {
@@ -278,9 +282,10 @@ if (btnGuardarAcuerdo) {
         const monto = row.querySelector('.cuota-monto').value.trim();
         const estado = row.querySelector('.cuota-estado-select').value;
         const fechaPago = row.querySelector('.cuota-fecha-pago').value;
+        const metodoPago = row.querySelector('.cuota-metodo-pago').value;
         if (fecha || monto) {
           idsEnPantalla.add(row.dataset.cuotaId);
-          cambios[`cuotas/${row.dataset.cuotaId}`] = { fecha, monto, estado, fechaPago: estado === 'pagada' && fechaPago ? fechaPago : null };
+          cambios[`cuotas/${row.dataset.cuotaId}`] = { fecha, monto, estado, fechaPago: estado === 'pagada' && fechaPago ? fechaPago : null, metodoPago: metodoPago || null };
         }
       });
       cuotaIdsOriginales.forEach((id) => { if (!idsEnPantalla.has(id)) cambios[`cuotas/${id}`] = null; });

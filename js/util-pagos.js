@@ -6,6 +6,16 @@
    cuotas: { id: { fecha (vencimiento), monto, estado, fechaPago } } }
    ============================================================ */
 
+// Forma de pago (solo para dejarla registrada; no cambia ningún cálculo). Se guarda el texto tal cual.
+export const METODOS_PAGO = ['Hotmart', 'Mercado Pago', 'Transbank', 'Transferencia', 'Global66', 'Payoneer', 'Binance'];
+
+// <option>s del selector de forma de pago, con el valor actual marcado (si hubiera uno antiguo fuera de la lista, se conserva).
+export function opcionesMetodoPago(actual) {
+  const lista = actual && !METODOS_PAGO.includes(actual) ? [...METODOS_PAGO, actual] : METODOS_PAGO;
+  const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  return '<option value="">— Sin registrar —</option>' + lista.map(m => `<option value="${esc(m)}"${m === actual ? ' selected' : ''}>${esc(m)}</option>`).join('');
+}
+
 // Los montos se guardan como texto ("1.500.000" o "1500000"; en USD puede venir "1.250,50").
 export function parsearMonto(valor) {
   if (typeof valor === 'number') return valor;
@@ -48,7 +58,7 @@ export function resumenAcuerdo(acuerdo) {
   const atrasadoMonto = cuotas.filter(([, c]) => cuotaVencida(c) || c.estado === 'impaga')
     .reduce((s, [, c]) => s + parsearMonto(c.monto), 0);
   return {
-    moneda, monto, descuento, total, abono, traspaso, fechaAbono: a.fechaAbono || '',
+    moneda, monto, descuento, total, abono, traspaso, fechaAbono: a.fechaAbono || '', metodoAbono: a.metodoAbono || '',
     cuotas, pagado, porCubrir: Math.max(total - pagado, 0), atrasadoMonto,
     atrasado: cuotas.some(([, c]) => cuotaVencida(c) || c.estado === 'impaga')
   };

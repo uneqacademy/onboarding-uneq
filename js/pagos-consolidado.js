@@ -15,7 +15,7 @@ import { ref, get, update, onValue } from "https://www.gstatic.com/firebasejs/12
 import { getCurrentRole } from './main.js';
 import { programaLabel } from './ciclos.js';
 import { textoPrograma } from './etiqueta-programa.js';
-import { resumenAcuerdo, formatMonto, fechaCorta, hoyISO, cuotaVencida, parsearMonto } from './util-pagos.js';
+import { resumenAcuerdo, formatMonto, fechaCorta, hoyISO, cuotaVencida, parsearMonto, opcionesMetodoPago } from './util-pagos.js';
 
 const ESTADOS_ALUMNO = {
   activo: 'Activo', en_proceso_matricula: 'En proceso de matrícula', pausado: 'Pausado', egresado: 'Egresado', abandono: 'Abandono'
@@ -133,7 +133,7 @@ function celdaCuota(cicloId, id, c, moneda) {
   return `<td class="pagos-celda pagos-celda--${clase} pagos-clic" data-ciclo-id="${escaparHtml(cicloId)}" data-cuota-id="${escaparHtml(id)}" title="Clic para editar">
     <strong>${formatMonto(parsearMonto(c.monto), moneda)}</strong>
     <small>Vence ${fechaCorta(c.fecha) || '—'}</small>
-    <small>${escaparHtml(etiqueta)}</small></td>`;
+    <small>${escaparHtml(etiqueta)}</small>${c.metodoPago ? `<small>${escaparHtml(c.metodoPago)}</small>` : ''}</td>`;
 }
 
 /* Celular: una tarjeta por alumno (la tabla ancha no se lee bien en el teléfono).
@@ -146,14 +146,14 @@ function tarjetaAlumno({ cicloId, nombre, ciclo, resumen: r, estadoPago }) {
     : (estadoPago === 'completo' ? '<span class="badge badge--pagada">Pagado completo</span>' : '<span class="badge badge--activo">Al día</span>');
   const estadoAl = ciclo.estadoAlumno !== 'activo' ? ESTADOS_ALUMNO[ciclo.estadoAlumno] || ciclo.estadoAlumno || '' : '';
   const chipAbono = `<button type="button" class="pagos-chip pagos-celda--${r.abono ? 'pagada' : 'pendiente'} pagos-clic" data-ciclo-id="${escaparHtml(cicloId)}" data-abono="1">
-      <span>Abono</span><strong>${formatMonto(r.abono, r.moneda)}</strong><small>${r.abono && r.fechaAbono ? `Pagó ${fechaCorta(r.fechaAbono)}` : (r.abono ? 'Sin fecha' : 'Sin abono')}</small></button>`;
+      <span>Abono</span><strong>${formatMonto(r.abono, r.moneda)}</strong><small>${r.abono && r.fechaAbono ? `Pagó ${fechaCorta(r.fechaAbono)}` : (r.abono ? 'Sin fecha' : 'Sin abono')}</small>${r.metodoAbono ? `<small>${escaparHtml(r.metodoAbono)}</small>` : ''}</button>`;
   const chipsCuotas = r.cuotas.map(([id, c], i) => {
     const vencida = cuotaVencida(c);
     const clase = c.estado === 'pagada' ? 'pagada' : (c.estado === 'impaga' || vencida ? 'atrasada' : 'pendiente');
     const etiqueta = c.estado === 'pagada' ? `Pagada${c.fechaPago ? ` · ${fechaCorta(c.fechaPago)}` : ''}`
       : (c.estado === 'impaga' ? 'Impaga' : (vencida ? 'Vencida' : 'Pendiente'));
     return `<button type="button" class="pagos-chip pagos-celda--${clase} pagos-clic" data-ciclo-id="${escaparHtml(cicloId)}" data-cuota-id="${escaparHtml(id)}">
-      <span>Cuota ${i + 1}</span><strong>${formatMonto(parsearMonto(c.monto), r.moneda)}</strong><small>Vence ${fechaCorta(c.fecha) || '—'}</small><small>${escaparHtml(etiqueta)}</small></button>`;
+      <span>Cuota ${i + 1}</span><strong>${formatMonto(parsearMonto(c.monto), r.moneda)}</strong><small>Vence ${fechaCorta(c.fecha) || '—'}</small><small>${escaparHtml(etiqueta)}</small>${c.metodoPago ? `<small>${escaparHtml(c.metodoPago)}</small>` : ''}</button>`;
   }).join('');
   const abierta = cicloId === cicloAbiertoMovil;
   return `<article class="pagos-card${abierta ? ' pagos-card--abierta' : ''}" data-ciclo-id="${escaparHtml(cicloId)}">
@@ -189,7 +189,7 @@ function renderTabla() {
       <td>${escaparHtml(r.moneda)}</td>
       <td class="pagos-num">${formatMonto(r.total, r.moneda)}${r.descuento ? `<small>Desc. ${formatMonto(r.descuento, r.moneda)}</small>` : ''}</td>
       <td class="pagos-celda pagos-celda--${r.abono ? 'pagada' : 'pendiente'} pagos-clic" data-ciclo-id="${escaparHtml(cicloId)}" data-abono="1" title="Clic para editar el abono">
-        <strong>${formatMonto(r.abono, r.moneda)}</strong><small>${r.abono && r.fechaAbono ? `Pagó ${fechaCorta(r.fechaAbono)}` : (r.abono ? 'Sin fecha' : 'Sin abono')}</small></td>
+        <strong>${formatMonto(r.abono, r.moneda)}</strong><small>${r.abono && r.fechaAbono ? `Pagó ${fechaCorta(r.fechaAbono)}` : (r.abono ? 'Sin fecha' : 'Sin abono')}</small>${r.metodoAbono ? `<small>${escaparHtml(r.metodoAbono)}</small>` : ''}</td>
       ${celdas}
       <td class="pagos-num pagos-ok"><strong>${formatMonto(r.pagado, r.moneda)}</strong></td>
       <td class="pagos-num"><strong>${formatMonto(r.porCubrir, r.moneda)}</strong></td>
@@ -241,6 +241,7 @@ function abrirModalCuota(cicloId, cuotaId) {
           <option value="pendiente">Pendiente</option><option value="pagada">Pagada</option><option value="impaga">Impaga</option>
         </select></div>
       <div class="field"><label>Fecha de pago</label><input type="date" id="mp-fecha-pago" value="${escaparHtml(c.fechaPago || '')}"></div>
+      <div class="field"><label>Forma de pago</label><select id="mp-metodo">${opcionesMetodoPago(c.metodoPago || '')}</select></div>
     </div>`;
   const estadoSel = document.getElementById('mp-estado');
   estadoSel.value = c.estado || 'pendiente';
@@ -262,6 +263,7 @@ function abrirModalAbono(cicloId) {
     <div class="field-grid">
       <div class="field"><label>Monto del abono</label><input id="mp-abono" value="${escaparHtml(a.abono || '')}"></div>
       <div class="field"><label>Fecha del abono</label><input type="date" id="mp-fecha-abono" value="${escaparHtml(a.fechaAbono || '')}"></div>
+      <div class="field"><label>Forma de pago</label><select id="mp-metodo">${opcionesMetodoPago(a.metodoAbono || '')}</select></div>
     </div>`;
   document.getElementById('btn-modal-pago-hoy').classList.add('hidden');
   document.getElementById('modal-pago-error').classList.add('hidden');
@@ -286,12 +288,14 @@ async function guardarModal(marcarPagadaHoy) {
         fecha: document.getElementById('mp-fecha').value,
         monto: document.getElementById('mp-monto').value.trim(),
         estado,
-        fechaPago: estado === 'pagada' ? fechaPago : null
+        fechaPago: estado === 'pagada' ? fechaPago : null,
+        metodoPago: document.getElementById('mp-metodo').value || null
       });
     } else {
       await update(ref(db, `acuerdosPago/${edicion.cicloId}`), {
         abono: document.getElementById('mp-abono').value.trim(),
-        fechaAbono: document.getElementById('mp-fecha-abono').value || null
+        fechaAbono: document.getElementById('mp-fecha-abono').value || null,
+        metodoAbono: document.getElementById('mp-metodo').value || null
       });
     }
     cerrarModal();
@@ -348,18 +352,18 @@ function csv(valor) {
 const num = (n) => String(Math.round((n || 0) * 100) / 100).replace('.', ',');
 
 document.getElementById('btn-pagos-excel')?.addEventListener('click', () => {
-  const encabezado = ['Alumno', 'Programa', 'Estado alumno', 'Moneda', 'Monto total', 'Descuento', 'Total a pagar', 'Abono', 'Fecha abono', 'Traspaso'];
-  for (let i = 1; i <= columnasCuotas; i++) encabezado.push(`Cuota ${i} vence`, `Cuota ${i} monto`, `Cuota ${i} estado`, `Cuota ${i} fecha de pago`);
+  const encabezado = ['Alumno', 'Programa', 'Estado alumno', 'Moneda', 'Monto total', 'Descuento', 'Total a pagar', 'Abono', 'Fecha abono', 'Forma de pago abono', 'Traspaso'];
+  for (let i = 1; i <= columnasCuotas; i++) encabezado.push(`Cuota ${i} vence`, `Cuota ${i} monto`, `Cuota ${i} estado`, `Cuota ${i} fecha de pago`, `Cuota ${i} forma de pago`);
   encabezado.push('Pagado', 'Por cubrir', 'Estado de pago');
 
   const lineas = [encabezado.map(csv).join(';')];
   filasActuales.forEach(({ nombre, ciclo, resumen: r, estadoPago }) => {
     const fila = [nombre, programaLabel(ciclo.programa) || '', ESTADOS_ALUMNO[ciclo.estadoAlumno] || '', r.moneda,
-      num(r.monto), num(r.descuento), num(r.total), num(r.abono), fechaCorta(r.fechaAbono), num(r.traspaso)];
+      num(r.monto), num(r.descuento), num(r.total), num(r.abono), fechaCorta(r.fechaAbono), r.metodoAbono || '', num(r.traspaso)];
     for (let i = 0; i < columnasCuotas; i++) {
       const c = r.cuotas[i] && r.cuotas[i][1];
       const estado = !c ? '' : (c.estado === 'pagada' ? 'Pagada' : (c.estado === 'impaga' ? 'Impaga' : (cuotaVencida(c) ? 'Vencida' : 'Pendiente')));
-      fila.push(c ? fechaCorta(c.fecha) : '', c ? num(parsearMonto(c.monto)) : '', estado, c ? fechaCorta(c.fechaPago) : '');
+      fila.push(c ? fechaCorta(c.fecha) : '', c ? num(parsearMonto(c.monto)) : '', estado, c ? fechaCorta(c.fechaPago) : '', c ? (c.metodoPago || '') : '');
     }
     fila.push(num(r.pagado), num(r.porCubrir), estadoPago === 'atrasado' ? 'Atrasado' : (estadoPago === 'completo' ? 'Pagado completo' : 'Al día'));
     lineas.push(fila.map(csv).join(';'));

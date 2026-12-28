@@ -135,3 +135,6 @@ Del Laboratorio UNEQ (no lo ven los alumnos). Acceso: el Director Estratégico y
 
 ## Aviso de nueva versión (`js/version-check.js`)
 Al abrir la app, si hay una versión nueva se recarga sola una vez. Con la app ya abierta se revisa `version.json` cada 5 minutos y al volver a ella; si hay una versión nueva aparece una barra «Actualizar ahora / Más tarde» (Más tarde la oculta 30 minutos, se recuerda en `localStorage`). Para una corrección importante, poner `"obligatoria": true` en `version.json` (p. ej. `{"version": "20261228b", "obligatoria": true}`): el aviso pasa a ser una ventana central sin «Más tarde». Volver a `{"version": "..."}` en el siguiente despliegue lo quita. El flujo de despliegue lee solo el campo `version`. `window.uneqRevisarVersion()` fuerza la revisión (pruebas).
+
+## Forma de pago (acuerdos y cuotas)
+Solo para dejar registrado cómo pagó (no afecta ningún cálculo): `acuerdosPago/{ciclo}/metodoAbono` y `cuotas/{id}/metodoPago`, con una de `METODOS_PAGO` (`util-pagos.js`: Hotmart, Mercado Pago, Transbank, Transferencia, Global66, Payoneer, Binance; `opcionesMetodoPago` arma el selector). Se elige en la ficha del alumno (pestaña Acuerdo de Pago) y en la ventanita de la sección Pagos, se muestra bajo cada abono/cuota de la matriz y va en el Excel.
