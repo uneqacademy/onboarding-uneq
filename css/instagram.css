@@ -77,3 +77,4 @@ html body .ig-panel .btn:disabled, html body .ig-modal .btn:disabled { opacity: 
 
 /* El botón principal bajo la vista previa del carrusel. */
 .lab-btn-instagram { width: 100%; font-size: 15.5px; font-weight: 700; padding: 13px 16px; }
+.ig-modal__marca input[data-codigo] { width: 98px; text-transform: uppercase; }
