@@ -14,6 +14,7 @@ import { getCurrentRole, esModoDemo } from './main.js';
 import { llamarInstagram } from './instagram-api.js';
 import { aInputLocal, deInputLocal, fechaLarga, partesChile, chileAMs } from './zona-chile.js';
 import { ANCHO, ALTO, PLANTILLAS, FUENTES, MARCA_BASE, normalizarHex, dibujarLamina } from './instagram-lamina.js';
+import { PLANTILLAS_FOTO, AJUSTE_BASE, cargarLetraPlantillas, dibujarPlantilla } from './instagram-plantillas.js';
 
 const MAX_LAMINAS = 10;
 
@@ -63,6 +64,30 @@ function canvasABlob(canvas) {
   return new Promise((resolve, reject) => canvas.toBlob(b => (b ? resolve(b) : reject(new Error('No se pudo crear la imagen.'))), 'image/jpeg', 0.92));
 }
 
+// Lee una foto o un logo del computador/teléfono (no se sube a ningún lado). Detecta si viene sin fondo.
+function leerImagen(archivo) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(archivo);
+    img.onload = () => {
+      const c = Object.assign(document.createElement('canvas'), { width: 40, height: 40 });
+      const x = c.getContext('2d');
+      x.drawImage(img, 0, 0, 40, 40);
+      const d = x.getImageData(0, 0, 40, 40).data;
+      let transparentes = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i] < 60) transparentes++;
+      URL.revokeObjectURL(url);
+      resolve({ img, recortada: transparentes > 120 });
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('No se pudo abrir esa imagen. Usa una JPG o PNG.')); };
+    img.src = url;
+  });
+}
+
+function coloresGuardados() {
+  try { return JSON.parse(localStorage.getItem('uneqPlantillasColores')) || {}; } catch (err) { return {}; }
+}
+
 /* Abre el editor para una propuesta de carrusel: pieza = { laminas: [texto...], descripcion, titulo }. */
 export async function abrirDisenoCarrusel(pieza) {
   const u = auth.currentUser;
@@ -83,11 +108,16 @@ export async function abrirDisenoCarrusel(pieza) {
       <div class="ig-modal__cab"><strong>Diseñar y publicar en Instagram</strong><button type="button" class="ig-modal__x" data-cerrar aria-label="Cerrar">×</button></div>
       <div class="ig-modal__cuerpo">
         <div class="ig-modal__marca">
-          <label>Plantilla<select data-plantilla>${PLANTILLAS.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select></label>
-          <label>Letra<select data-fuente>${Object.entries(FUENTES).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
-          <label>Color 1<input type="color" data-color1></label>
-          <label>Color 2<input type="color" data-color2></label>
-          <label class="ig-modal__usuario">Tu @usuario<input type="text" data-usuario maxlength="30" placeholder="tuusuario" autocomplete="off"></label>
+          <label>Plantilla<select data-plantilla>${[...PLANTILLAS_FOTO, ...PLANTILLAS].map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select></label>
+          <label data-solo-simple>Letra<select data-fuente>${Object.entries(FUENTES).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
+          <label><span data-etq1>Color 1</span><input type="color" data-color1></label>
+          <label><span data-etq2>Color 2</span><input type="color" data-color2></label>
+          <label class="ig-modal__usuario" data-solo-simple>Tu @usuario<input type="text" data-usuario maxlength="30" placeholder="tuusuario" autocomplete="off"></label>
+        </div>
+        <div class="ig-modal__foto hidden" data-solo-foto>
+          <label class="btn btn--ghost">Subir mi logo<input type="file" accept="image/*" data-logo hidden></label>
+          <button type="button" class="btn btn--ghost" data-mover aria-pressed="false">Mover textos y fotos</button>
+          <p>La primera línea de cada lámina es el título. Agrega tus fotos abajo; si vienen sin fondo (PNG) se ven mejor.</p>
         </div>
         <div class="ig-modal__laminas" data-laminas></div>
         <label class="ig-modal__etq">Texto de la publicación (lo que aparece bajo el carrusel)
@@ -129,28 +159,120 @@ export async function abrirDisenoCarrusel(pieza) {
     const ta = document.createElement('textarea');
     ta.className = 'ig-lam__texto'; ta.rows = 4; ta.maxLength = 500; ta.value = t;
     ta.setAttribute('aria-label', `Texto de la lámina ${n + 1}`);
-    tarjeta.append(c, ta);
+    const herr = document.createElement('div');
+    herr.className = 'ig-lam__herr hidden';
+    herr.dataset.soloFoto = '';
+    herr.innerHTML = `<label class="btn btn--ghost">Foto<input type="file" accept="image/*" data-foto hidden></label>
+      <button type="button" class="btn btn--ghost" data-quitar title="Quitar la foto">Quitar</button>
+      <span>Letra <button type="button" class="btn btn--ghost" data-letra="-0.08" aria-label="Letra más chica">−</button><button type="button" class="btn btn--ghost" data-letra="0.08" aria-label="Letra más grande">+</button></span>
+      <span>Foto <button type="button" class="btn btn--ghost" data-zoom="-0.08" aria-label="Foto más chica">−</button><button type="button" class="btn btn--ghost" data-zoom="0.08" aria-label="Foto más grande">+</button></span>`;
+    tarjeta.append(c, herr, ta);
     contLaminas.appendChild(tarjeta);
     canvases.push(c); areas.push(ta);
   });
 
-  const marcaActual = () => ({
-    plantilla: $('[data-plantilla]').value, fuente: $('[data-fuente]').value,
-    color1: normalizarHex($('[data-color1]').value, MARCA_BASE.color1), color2: normalizarHex($('[data-color2]').value, MARCA_BASE.color2),
-    usuario: $('[data-usuario]').value.replace(/^@+/, '').replace(/[^A-Za-z0-9._]/g, '').slice(0, 30)
-  });
+  // Las plantillas con fotos guardan sus colores y su elección en este navegador; la marca de siempre no se toca.
+  const fotoElegida = () => PLANTILLAS_FOTO.find(p => p.id === $('[data-plantilla]').value) || null;
+  const colores = coloresGuardados();
+  const fotos = textos.map(() => null), ajustes = textos.map(() => ({ ...AJUSTE_BASE })), cajas = [];
+  let logo = null, moviendo = false;
+  const simple = { plantilla: marca.plantilla, color1: marca.color1, color2: marca.color2 };
 
+  const marcaActual = () => {
+    if (!fotoElegida()) Object.assign(simple, {
+      plantilla: $('[data-plantilla]').value,
+      color1: normalizarHex($('[data-color1]').value, MARCA_BASE.color1), color2: normalizarHex($('[data-color2]').value, MARCA_BASE.color2)
+    });
+    return { ...simple, fuente: $('[data-fuente]').value, usuario: $('[data-usuario]').value.replace(/^@+/, '').replace(/[^A-Za-z0-9._]/g, '').slice(0, 30) };
+  };
+  const coloresDe = (p) => ({ texto: p.texto, fondo: p.fondo, ...colores[p.id] });
+
+  // Muestra los controles de la plantilla elegida y pone sus colores.
+  function alCambiarPlantilla() {
+    const p = fotoElegida();
+    fondo.querySelectorAll('[data-solo-foto]').forEach(el => el.classList.toggle('hidden', !p));
+    fondo.querySelectorAll('[data-solo-simple]').forEach(el => el.classList.toggle('hidden', !!p));
+    $('[data-etq1]').textContent = p ? 'Color del texto' : 'Color 1';
+    $('[data-etq2]').textContent = p ? 'Color del fondo' : 'Color 2';
+    $('[data-color1]').value = p ? coloresDe(p).texto : simple.color1;
+    $('[data-color2]').value = p ? coloresDe(p).fondo : simple.color2;
+    localStorage.setItem('uneqPlantillaFoto', p ? p.id : '');
+  }
+
+  function dibujarUna(n, m) {
+    const ctx = canvases[n].getContext('2d');
+    const p = fotoElegida();
+    if (p) cajas[n] = dibujarPlantilla(ctx, { plantilla: p.id, texto: areas[n].value, n, total: canvases.length, colores: coloresDe(p), foto: fotos[n], logo: logo && logo.img, ajuste: ajustes[n] });
+    else dibujarLamina(ctx, { texto: areas[n].value, n, total: canvases.length, marca: m, plantilla: m.plantilla });
+  }
   async function dibujar() {
     const m = marcaActual();
-    await cargarFuente(FUENTES[m.fuente]);
-    canvases.forEach((c, n) => dibujarLamina(c.getContext('2d'), { texto: areas[n].value, n, total: canvases.length, marca: m, plantilla: m.plantilla }));
+    await (fotoElegida() ? cargarLetraPlantillas() : cargarFuente(FUENTES[m.fuente]));
+    canvases.forEach((c, n) => dibujarUna(n, m));
   }
   function programarGuardadoMarca() {
     clearTimeout(guardarTimer);
     guardarTimer = setTimeout(() => { set(ref(db, `instagramMarca/${claveIg}`), marcaActual()).catch(err => console.error('Instagram: no se pudo guardar la marca:', err)); }, 900);
   }
-  fondo.querySelectorAll('[data-plantilla],[data-fuente],[data-color1],[data-color2],[data-usuario]').forEach(el => el.addEventListener('input', () => { dibujar(); programarGuardadoMarca(); }));
+  $('[data-plantilla]').addEventListener('input', () => { alCambiarPlantilla(); dibujar(); if (!fotoElegida()) programarGuardadoMarca(); });
+  fondo.querySelectorAll('[data-color1],[data-color2]').forEach(el => el.addEventListener('input', () => {
+    const p = fotoElegida();
+    if (p) {
+      colores[p.id] = { texto: $('[data-color1]').value, fondo: $('[data-color2]').value };
+      localStorage.setItem('uneqPlantillasColores', JSON.stringify(colores));
+    } else programarGuardadoMarca();
+    dibujar();
+  }));
+  fondo.querySelectorAll('[data-fuente],[data-usuario]').forEach(el => el.addEventListener('input', () => { dibujar(); programarGuardadoMarca(); }));
   areas.forEach(ta => ta.addEventListener('input', dibujar));
+
+  // Fotos, logo, tamaños
+  const abrirImagen = async (input, guardar) => {
+    const archivo = input.files && input.files[0];
+    input.value = '';
+    if (!archivo) return;
+    try { guardar(await leerImagen(archivo)); mostrar(''); await dibujar(); }
+    catch (err) { mostrar(err.message, true); }
+  };
+  $('[data-logo]').addEventListener('change', (e) => abrirImagen(e.target, (i) => { logo = i; }));
+  contLaminas.querySelectorAll('.ig-lam').forEach((tarjeta, n) => {
+    tarjeta.querySelector('[data-foto]').addEventListener('change', (e) => abrirImagen(e.target, (i) => { fotos[n] = i; Object.assign(ajustes[n], { fx: 0, fy: 0, zoom: 1 }); }));
+    tarjeta.querySelector('[data-quitar]').addEventListener('click', () => { fotos[n] = null; dibujar(); });
+    tarjeta.querySelectorAll('[data-letra]').forEach(b => b.addEventListener('click', () => { ajustes[n].escala = Math.min(1.5, Math.max(0.6, ajustes[n].escala + Number(b.dataset.letra))); dibujar(); }));
+    tarjeta.querySelectorAll('[data-zoom]').forEach(b => b.addEventListener('click', () => { ajustes[n].zoom = Math.min(3, Math.max(0.4, ajustes[n].zoom + Number(b.dataset.zoom))); dibujar(); }));
+  });
+
+  // Arrastrar: si se toma sobre el texto se mueve el texto; en cualquier otra parte, la foto.
+  $('[data-mover]').addEventListener('click', (e) => {
+    moviendo = !moviendo;
+    e.target.textContent = moviendo ? 'Listo, dejar de mover' : 'Mover textos y fotos';
+    e.target.setAttribute('aria-pressed', String(moviendo));
+    contLaminas.classList.toggle('ig-modal__laminas--mover', moviendo);
+  });
+  canvases.forEach((c, n) => {
+    let desde = null;
+    const punto = (e) => { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) * ANCHO / r.width, y: (e.clientY - r.top) * ALTO / r.height }; };
+    c.addEventListener('pointerdown', (e) => {
+      if (!moviendo || ocupado || !fotoElegida()) return;
+      const p = punto(e), k = cajas[n];
+      const enTexto = k && p.x >= k.x && p.x <= k.x + k.w && p.y >= k.y && p.y <= k.y + k.h;
+      desde = { ...p, claves: enTexto || !fotos[n] ? ['tx', 'ty'] : ['fx', 'fy'] };
+      c.setPointerCapture(e.pointerId);
+    });
+    c.addEventListener('pointermove', (e) => {
+      if (!desde) return;
+      const p = punto(e);
+      ajustes[n][desde.claves[0]] += p.x - desde.x;
+      ajustes[n][desde.claves[1]] += p.y - desde.y;
+      Object.assign(desde, p);
+      dibujarUna(n);
+    });
+    ['pointerup', 'pointercancel'].forEach(t => c.addEventListener(t, () => { desde = null; }));
+  });
+
+  const ultima = localStorage.getItem('uneqPlantillaFoto');
+  if (PLANTILLAS_FOTO.some(p => p.id === ultima)) $('[data-plantilla]').value = ultima;
+  alCambiarPlantilla();
   await dibujar();
 
   const mostrar = (texto, error) => { estado.textContent = texto || ''; estado.className = 'ig-modal__estado' + (error ? ' ig-modal__estado--error' : ''); };

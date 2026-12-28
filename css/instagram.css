@@ -30,6 +30,13 @@ body.ig-modal-abierto { overflow: hidden; }
 .ig-modal__confirmar p { margin: 0; font-size: 14.5px; color: #1B2333; }
 .ig-modal .hidden { display: none !important; }
 
+/* Plantillas con fotos: logo, mover y herramientas de cada lámina. */
+.ig-modal__foto { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+.ig-modal__foto p { margin: 0; flex: 1 1 260px; font-size: 13px; color: #5B6472; }
+.ig-lam__herr { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; font-weight: 600; color: #5B6472; }
+.ig-lam__herr .btn, .ig-modal__foto .btn { padding: 5px 10px; font-size: 12.5px; cursor: pointer; }
+.ig-modal__laminas--mover .ig-lam__canvas { cursor: move; touch-action: none; border: 2px dashed #2f76ff; }
+
 /* «Subir mi video» (Reel ya editado). */
 .ig-modal__caja--reel { max-width: 560px; }
 .ig-reel__ayuda { margin: 0 0 10px; font-size: 14px; color: #5B6472; }
