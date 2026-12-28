@@ -1,12 +1,13 @@
 /* ============================================================
    instagram-plantillas.js — plantillas de carrusel CON FOTOS (dibujadas con código, sin IA)
    ============================================================
+   También escribe el texto con formato de las plantillas simples (Degradado, Claro y Oscuro), que no llevan foto.
    «Clara»: fondo blanco, texto de color y la persona a un lado. «Azul»: cielo estrellado, fotos con la esquina doblada.
    El texto de cada lámina viene del Laboratorio (según ángulo y etapa); aquí solo se decide cómo se ve.
    La primera línea del texto es el título; si viene en un solo párrafo, el título es la primera frase.
    Las fotos y el logo que sube la persona se quedan en su navegador: solo se sube la lámina ya dibujada. */
 
-import { ANCHO, ALTO, normalizarHex, acentoLegible, colorTextoSobre } from './instagram-lamina.js';
+import { ANCHO, ALTO, FUENTES, PLANTILLAS, CAJA_SIMPLE, normalizarHex, acentoLegible, colorTextoSobre, dibujarFondo } from './instagram-lamina.js';
 
 export const PLANTILLAS_FOTO = [
   { id: 'clara', nombre: 'Clara con fotos', texto: '#1c4190', fondo: '#ffffff' },
@@ -23,6 +24,8 @@ export function coloresDePlantilla(id, paleta, manual) {
   const legible = (c) => (c ? acentoLegible(c, fondo) : '');
   return { texto, fondo, destacado: legible(destacado), cuerpo: !m.texto && base.id === 'clara' ? legible(apoyo) : '', titulo: !m.texto && base.id === 'azul' ? legible(apoyo) : '' };
 }
+
+export const esSimple = (id) => PLANTILLAS.some(p => p.id === id);
 
 export const AJUSTE_BASE = { tx: 0, ty: 0, escala: 1, fx: 0, fy: 0, zoom: 1 };
 
@@ -54,6 +57,7 @@ export function estiloTexto(plantilla, n, total) {
 
 // Qué foto pide cada lámina (null = lámina de solo texto).
 export function tipoFoto(plantilla, n, total) {
+  if (esSimple(plantilla)) return null;
   const cierre = total > 1 && n === total - 1;
   if (plantilla === 'azul') return cierre ? 'centro' : n === 0 ? 'fondo' : n === total - 2 ? 'emocion' : 'marco';
   if (cierre) return null;
@@ -67,6 +71,12 @@ export function parrafosDe(texto, plantilla, n, total) {
   const palabras = (l) => l.split(/(\s+)/).map(t => ({ t, negrita: e.negritaCuerpo || esClave(t), cursiva: e.cursivaCuerpo }));
   return [{ tramos: [{ t: titulo, negrita: true, cursiva: e.cursivaTitulo, mayus: e.mayus }] },
     ...cuerpo.split(/\r?\n/).filter(Boolean).map(l => ({ tramos: palabras(l) }))];
+}
+
+// En las plantillas simples todo el texto es igual: un párrafo por línea, con la letra de la marca.
+export function parrafosSimples(texto, letra) {
+  const lineasTexto = String(texto || '').split(/\r?\n/).filter(l => l.trim());
+  return (lineasTexto.length ? lineasTexto : ['']).map(l => ({ tramos: [{ t: l, negrita: true, letra }] }));
 }
 
 // Parte los tramos de un párrafo en palabras (una palabra puede tener letras con distinto formato).
@@ -106,7 +116,7 @@ function escribir(ctx, parrafos, caja, o, color, tonos = {}) {
   let k = 1, bloques, alto;
   for (; ; k -= 0.04) {
     bloques = parrafos.map((p, i) => ({ alinear: p.alinear || (o.centro ? 'center' : 'left'), inter: i ? 1.2 : 1.17, lineas: lineas(ctx, p, caja.w, (i ? o.cuerpo : o.titulo) * k * a.escala) }));
-    alto = bloques.reduce((t, b) => t + b.lineas.reduce((x, l) => x + l.alto * b.inter, 0), 0) + (bloques.length > 1 ? o.cuerpo * k : 0);
+    alto = bloques.reduce((t, b) => t + b.lineas.reduce((x, l) => x + l.alto * b.inter, 0), 0) + (bloques.length > 1 && !o.seguido ? o.cuerpo * k : 0);
     if (alto <= caja.h || k < 0.5) break;
   }
   const x0 = caja.x + a.tx;
@@ -115,7 +125,7 @@ function escribir(ctx, parrafos, caja, o, color, tonos = {}) {
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   const palabras = [];   // dónde quedó cada palabra, para poder tocarla en la lámina
   bloques.forEach((b, i) => {
-    if (i === 1) y += o.cuerpo * k;
+    if (i === 1 && !o.seguido) y += o.cuerpo * k;
     b.lineas.forEach(({ linea, largo, alto: h }) => {
       let x = b.alinear === 'center' ? x0 + (caja.w - largo) / 2 : b.alinear === 'right' ? x0 + caja.w - largo : x0;
       const medio = y + h * b.inter / 2;
@@ -251,7 +261,15 @@ function ponerLogo(ctx, logo, [x, y, w, h], centrado, ajuste) {
 /* Dibuja una lámina (1080x1350).
    foto: { img, recortada } = subida por la persona · null = sin foto · undefined = todavía no sube (con «ejemplo» se
    muestra la de muestra). Devuelve las cajas del texto y del logo, para poder arrastrarlos. */
-export function dibujarPlantilla(ctx, { plantilla, texto, parrafos, n, total, colores, foto, logo, logoAjuste, ejemplo, ajuste }) {
+export function dibujarPlantilla(ctx, { plantilla, texto, parrafos, n, total, colores, foto, logo, logoAjuste, ejemplo, ajuste, marca }) {
+  if (esSimple(plantilla)) {
+    const p = dibujarFondo(ctx, { n, total, marca, plantilla });
+    const tam = n === 0 ? 100 : total > 1 && n === total - 1 ? 78 : 66;
+    const escritoSimple = parrafos && parrafos.length ? parrafos : parrafosSimples(texto, FUENTES[marca && marca.fuente] || FUENTES.sora);
+    const rectSimple = escribir(ctx, escritoSimple, CAJA_SIMPLE, { titulo: tam, cuerpo: tam, seguido: true, ajuste: { ...AJUSTE_BASE, ...(ajuste || {}) } }, p.texto);
+    const logoSimple = logo ? ponerLogo(ctx, logo, [400, 1150, 280, 100], true, logoAjuste) : null;
+    return { texto: rectSimple, logo: logoSimple, palabras: rectSimple.palabras };
+  }
   const base = PLANTILLAS_FOTO.find(p => p.id === plantilla) || PLANTILLAS_FOTO[0];
   const color = normalizarHex(colores && colores.texto, base.texto);
   const fondo = normalizarHex(colores && colores.fondo, base.fondo);

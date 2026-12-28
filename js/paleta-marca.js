@@ -1,9 +1,11 @@
 /* ============================================================
    paleta-marca.js — la paleta de colores de la persona (1 a 3 tonos)
    ============================================================
-   Se guarda en este navegador, igual que los emojis favoritos. La usan las plantillas de carrusel (por defecto)
+   Se guarda en la cuenta (paletaMarca/{id}), con copia en este navegador. La usan las plantillas de carrusel (por defecto)
    y la IA del Laboratorio al generar contenidos. */
 
+import { db } from './firebase-config.js';
+import { ref, get, set } from 'https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js';
 import { normalizarHex } from './instagram-lamina.js';
 import { conectarSelector } from './selector-color.js';
 
@@ -12,7 +14,27 @@ const COLORES_NUEVOS = ['#1c4190', '#e8590c', '#2f9e8f'];
 
 let dueno = 'x';
 const clave = () => `uneq_lab_paleta_${dueno}`;
-export function fijarDuenoPaleta(id) { dueno = id || 'x'; }
+const leidas = new Set();   // cuentas ya leídas (o cambiadas) en esta visita
+
+const subir = (id, lista) => set(ref(db, `paletaMarca/${id}`), lista.join(',')).catch(err => console.error('No se pudo guardar la paleta en la cuenta:', err));
+
+export function fijarDuenoPaleta(id) {
+  dueno = id || 'x';
+  if (id && !leidas.has(id)) traer(id);
+}
+
+// Trae la paleta de la cuenta; si todavía no tiene, sube la que había en este equipo.
+async function traer(id) {
+  let valor = null;
+  try { valor = (await get(ref(db, `paletaMarca/${id}`))).val(); }
+  catch (err) { console.error('No se pudo leer la paleta de la cuenta:', err); return; }
+  if (leidas.has(id) || dueno !== id) return;   // la persona ya la cambió mientras tanto
+  leidas.add(id);
+  if (typeof valor !== 'string') { if (paletaActual().length) subir(id, paletaActual()); return; }
+  try { localStorage.setItem(clave(), JSON.stringify(valor.split(',').filter(Boolean))); } catch (e) { return; }
+  document.dispatchEvent(new CustomEvent('uneq-paleta'));
+  document.dispatchEvent(new CustomEvent('uneq-plantilla'));
+}
 
 export function paletaActual() {
   try {
@@ -26,6 +48,7 @@ function guardar(lista) {
     localStorage.setItem(clave(), JSON.stringify(lista));
     localStorage.removeItem('uneqPlantillasColores');   // la paleta nueva manda sobre los colores ajustados antes
   } catch (e) { /* opcional */ }
+  if (dueno !== 'x') { leidas.add(dueno); subir(dueno, lista); }
   document.dispatchEvent(new CustomEvent('uneq-plantilla'));
 }
 
@@ -60,4 +83,6 @@ export function conectarPaleta(raiz) {
     guardar(lista); pintar();
   });
   pintar();
+  const alLlegar = () => { if (caja.isConnected) pintar(); else document.removeEventListener('uneq-paleta', alLlegar); };
+  document.addEventListener('uneq-paleta', alLlegar);
 }

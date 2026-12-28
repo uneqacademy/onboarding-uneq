@@ -99,7 +99,7 @@ export function ajustarTexto({ texto, anchoMax, altoMax, medirCon, tamMax, tamMi
 
 /* ---------------- Dibujo ---------------- */
 
-function paleta(marca, plantilla) {
+export function paletaSimple(marca, plantilla) {
   const c1 = normalizarHex(marca.color1, MARCA_BASE.color1);
   const c2 = normalizarHex(marca.color2, MARCA_BASE.color2);
   if (plantilla === 'claro') return { fondo: '#F7F7F5', texto: '#1B2333', acento: acentoLegible(c1, '#F7F7F5'), acento2: c2, suave: '#5B6472' };
@@ -115,11 +115,13 @@ function paleta(marca, plantilla) {
 function nombreFuente(marca) { return FUENTES[marca.fuente] || FUENTES.sora; }
 function ponerFuente(ctx, marca, peso, tam) { ctx.font = `${peso} ${tam}px "${nombreFuente(marca)}", system-ui, sans-serif`; }
 
-/* Dibuja UNA lámina en un contexto 2D de 1080x1350.
-   opciones: { texto, n (desde 0), total, marca, plantilla } */
-export function dibujarLamina(ctx, { texto, n, total, marca, plantilla }) {
+// Dónde va el texto en las plantillas simples.
+export const CAJA_SIMPLE = { x: CAJA.x, y: CAJA.y, w: CAJA.ancho, h: CAJA.alto };
+
+/* Fondo, barra, contador, @usuario y flecha. Devuelve los colores usados. */
+export function dibujarFondo(ctx, { n, total, marca, plantilla }) {
   const m = { ...MARCA_BASE, ...(marca || {}) };
-  const p = paleta(m, plantilla || m.plantilla);
+  const p = paletaSimple(m, plantilla || m.plantilla);
   const esPortada = n === 0, esCierre = n === total - 1 && total > 1;
 
   // Fondo
@@ -141,19 +143,6 @@ export function dibujarLamina(ctx, { texto, n, total, marca, plantilla }) {
   ctx.fillStyle = p.suave; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
   if (total > 1) ctx.fillText(`${n + 1} / ${total}`, ANCHO - MARGEN, 140);
 
-  // Texto principal, centrado en vertical dentro de la caja
-  const peso = esPortada || esCierre ? 700 : 600;
-  const tamMax = esPortada ? 100 : esCierre ? 78 : 66;
-  const ajuste = ajustarTexto({
-    texto, anchoMax: CAJA.ancho, altoMax: CAJA.alto, tamMax, tamMin: 36,
-    medirCon: (tam) => { ponerFuente(ctx, m, peso, tam); return (s) => ctx.measureText(s).width; }
-  });
-  ponerFuente(ctx, m, peso, ajuste.tam);
-  ctx.fillStyle = p.texto; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-  const alto = ajuste.lineas.length * ajuste.tam * ajuste.interlineado;
-  let y = CAJA.y + (CAJA.alto - alto) / 2 + ajuste.tam;
-  ajuste.lineas.forEach(l => { ctx.fillText(l, CAJA.x, y); y += ajuste.tam * ajuste.interlineado; });
-
   // Pie: @usuario a la izquierda y flecha para seguir deslizando a la derecha
   const usuario = String(m.usuario || '').replace(/^@+/, '');
   if (usuario) {
@@ -166,4 +155,26 @@ export function dibujarLamina(ctx, { texto, n, total, marca, plantilla }) {
     ctx.fillStyle = p.acento; ctx.textAlign = 'right';
     ctx.fillText('→', ANCHO - MARGEN, ALTO - 104);
   }
+  return p;
+}
+
+/* Dibuja UNA lámina en un contexto 2D de 1080x1350.
+   opciones: { texto, n (desde 0), total, marca, plantilla } */
+export function dibujarLamina(ctx, { texto, n, total, marca, plantilla }) {
+  const m = { ...MARCA_BASE, ...(marca || {}) };
+  const p = dibujarFondo(ctx, { n, total, marca: m, plantilla });
+  const esPortada = n === 0, esCierre = n === total - 1 && total > 1;
+
+  // Texto principal, centrado en vertical dentro de la caja
+  const peso = esPortada || esCierre ? 700 : 600;
+  const tamMax = esPortada ? 100 : esCierre ? 78 : 66;
+  const ajuste = ajustarTexto({
+    texto, anchoMax: CAJA.ancho, altoMax: CAJA.alto, tamMax, tamMin: 36,
+    medirCon: (tam) => { ponerFuente(ctx, m, peso, tam); return (s) => ctx.measureText(s).width; }
+  });
+  ponerFuente(ctx, m, peso, ajuste.tam);
+  ctx.fillStyle = p.texto; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  const alto = ajuste.lineas.length * ajuste.tam * ajuste.interlineado;
+  let y = CAJA.y + (CAJA.alto - alto) / 2 + ajuste.tam;
+  ajuste.lineas.forEach(l => { ctx.fillText(l, CAJA.x, y); y += ajuste.tam * ajuste.interlineado; });
 }
