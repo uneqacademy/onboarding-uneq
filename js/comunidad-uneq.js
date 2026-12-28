@@ -267,6 +267,17 @@ export async function irAHitoDesdeNotificacion(hitoId, omitirCandado = true) {
 // en las funciones). Se llama al terminar de entrar a la app —con la sesión ya iniciada, pida
 // o no contraseña— y lleva directo a esa publicación. Devuelve true si había un enlace.
 export async function abrirHitoDeEnlace() {
+  // Enlace a una pestaña de la Comunidad (Presentación / Historias Reales), que es lo que se comparte desde ahí.
+  const pestana = /^#comunidad-(presentacion|historias)$/.exec(window.location.hash);
+  if (pestana) {
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+    showView('view-comunidad-uneq');
+    marcarNavActivo('comunidad-uneq');
+    const topbar = document.getElementById('topbar-title');
+    if (topbar) topbar.textContent = 'Comunidad UNEQ';
+    await irAComunidadUneq(pestana[1], false);
+    return true;
+  }
   const coincide = /^#(hito|pregunta)-([A-Za-z0-9_-]+)$/.exec(window.location.hash);
   if (!coincide) return false;
   // Se limpia el enlace para que recargar la app o volver a entrar más tarde no repita el salto.
@@ -502,7 +513,8 @@ function activarInteraccionSocial() {
 
     const btnCompartir = ev.target.closest('.btn-compartir-social');
     if (btnCompartir) {
-      const mensaje = encodeURIComponent(`¡Quiero compartir con ustedes! ${btnCompartir.dataset.titulo ? `"${btnCompartir.dataset.titulo}" en Universo UNEQ.` : ''}\n\nEntra a la Comunidad UNEQ en la app para verlo.`);
+      const pestana = (btnCompartir.dataset.basePath || '').includes('historiasReales') ? 'historias' : 'presentacion';
+      const mensaje = encodeURIComponent(`¡Quiero compartir con ustedes! ${btnCompartir.dataset.titulo ? `"${btnCompartir.dataset.titulo}" en Universo UNEQ.` : ''}\n\nEntra a la Comunidad UNEQ para verlo y dejarme un comentario:\n${URL_APP_ENLACES}#comunidad-${pestana}`);
       window.open(`https://wa.me/?text=${mensaje}`, '_blank');
       marcarCompartido(btnCompartir.dataset.basePath);
       return;
