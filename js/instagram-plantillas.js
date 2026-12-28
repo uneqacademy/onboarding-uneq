@@ -25,55 +25,141 @@ export function separarTitulo(texto) {
 // Las palabras escritas en MAYÚSCULAS dentro del cuerpo (la palabra clave a comentar) salen en negrita.
 export const esClave = (palabra) => { const l = palabra.replace(/[^A-Za-zÁÉÍÓÚÑÜáéíóúñü]/g, ''); return l.length >= 3 && l === l.toUpperCase(); };
 
-const fuente = (tam, peso, cursiva) => `${cursiva ? 'italic ' : ''}${peso} ${tam}px "Montserrat", system-ui, sans-serif`;
+const fuente = (tam, t) => `${t.cursiva ? 'italic ' : ''}${t.negrita ? 700 : 400} ${tam}px "${t.letra || 'Montserrat'}", system-ui, sans-serif`;
 
 export function cargarLetraPlantillas() {
   if (!document.fonts || !document.fonts.load) return Promise.resolve();
-  return Promise.all(['400', '700', 'italic 700'].map(p => document.fonts.load(`${p} 40px "Montserrat"`, 'AÁñ¿0').catch(() => null)));
+  return Promise.all(['Montserrat', 'Sora', 'Inter'].flatMap(f => ['400', '700', 'italic 400', 'italic 700']
+    .map(p => document.fonts.load(`${p} 40px "${f}"`, 'AÁñ¿0').catch(() => null))));
 }
 
-function lineas(ctx, texto, ancho, tam, peso, cursiva, claves) {
+// Cómo se ve el texto de cada lámina si la persona no le cambia nada.
+export function estiloTexto(plantilla, n, total) {
+  if (plantilla !== 'azul') return { mayus: true, negritaCuerpo: false, cursivaCuerpo: false, cursivaTitulo: false };
+  const portada = n === 0, cierre = total > 1 && n === total - 1, marco = tipoFoto(plantilla, n, total) === 'marco';
+  return { mayus: !cierre && !marco, negritaCuerpo: true, cursivaCuerpo: !portada, cursivaTitulo: cierre || marco };
+}
+
+// Qué foto pide cada lámina (null = lámina de solo texto).
+export function tipoFoto(plantilla, n, total) {
+  const cierre = total > 1 && n === total - 1;
+  if (plantilla === 'azul') return cierre ? 'centro' : n === 0 ? 'fondo' : n === total - 2 ? 'emocion' : 'marco';
+  if (cierre) return null;
+  return n === 1 ? 'imagen' : n === 0 || n % 2 === 1 ? 'persona' : null;
+}
+
+// Párrafos a partir del texto plano, con el estilo de la plantilla.
+export function parrafosDe(texto, plantilla, n, total) {
+  const { titulo, cuerpo } = separarTitulo(texto);
+  const e = estiloTexto(plantilla, n, total);
+  const palabras = (l) => l.split(/(\s+)/).map(t => ({ t, negrita: e.negritaCuerpo || esClave(t), cursiva: e.cursivaCuerpo }));
+  return [{ tramos: [{ t: titulo, negrita: true, cursiva: e.cursivaTitulo, mayus: e.mayus }] },
+    ...cuerpo.split(/\r?\n/).filter(Boolean).map(l => ({ tramos: palabras(l) }))];
+}
+
+// Parte los tramos de un párrafo en palabras (una palabra puede tener letras con distinto formato).
+function palabrasDe(tramos) {
+  const palabras = [];
+  let abierta = false;
+  tramos.forEach(tr => tr.t.split(/([ \t\n\r]+)/).forEach(pedazo => {
+    if (!pedazo) return;
+    if (/^[ \t\n\r]+$/.test(pedazo)) { abierta = false; return; }
+    if (!abierta) { palabras.push([]); abierta = true; }
+    palabras[palabras.length - 1].push({ ...tr, t: tr.mayus ? pedazo.toUpperCase() : pedazo });
+  }));
+  return palabras;
+}
+
+function lineas(ctx, parrafo, ancho, base) {
   const salida = [];
-  texto.split(/\r?\n/).forEach(parrafo => {
-    let linea = [], largo = 0;
-    parrafo.split(/\s+/).filter(Boolean).forEach(palabra => {
-      const p = claves && esClave(palabra) ? 700 : peso;
-      ctx.font = fuente(tam, p, cursiva);
-      const w = ctx.measureText(palabra).width, esp = ctx.measureText(' ').width;
-      if (linea.length && largo + esp + w > ancho) { salida.push({ linea, largo }); linea = []; largo = 0; }
-      largo += (linea.length ? esp : 0) + w;
-      linea.push({ palabra, peso: p, w, esp });
-    });
-    salida.push({ linea, largo });
+  let linea = [], largo = 0, alto = 0;
+  const cerrar = () => { salida.push({ linea, largo, alto: alto || base }); linea = []; largo = 0; alto = 0; };
+  palabrasDe(parrafo.tramos).forEach(segs => {
+    let w = 0, h = 0;
+    segs.forEach(g => { g.px = base * (g.tam || 1); ctx.font = fuente(g.px, g); g.w = ctx.measureText(g.t).width; w += g.w; h = Math.max(h, g.px); });
+    ctx.font = fuente(segs[0].px, segs[0]);
+    const esp = ctx.measureText(' ').width;
+    if (linea.length && largo + esp + w > ancho) cerrar();
+    largo += (linea.length ? esp : 0) + w;
+    alto = Math.max(alto, h);
+    linea.push({ segs, w, esp });
   });
+  cerrar();
   return salida;
 }
 
 // Título + cuerpo dentro de una caja: achica la letra hasta que todo quepa. Devuelve el rectángulo ocupado.
-function escribir(ctx, { titulo, cuerpo }, caja, o, color) {
+function escribir(ctx, parrafos, caja, o, color) {
   const a = o.ajuste;
-  let k = 1, t, c, alto, tt, tc;
+  let k = 1, bloques, alto;
   for (; ; k -= 0.04) {
-    tt = o.titulo * k; tc = o.cuerpo * k;
-    t = titulo ? lineas(ctx, o.mayus ? titulo.toUpperCase() : titulo, caja.w, tt * a.escala, 700, o.cursivaTitulo, false) : [];
-    c = cuerpo ? lineas(ctx, cuerpo, caja.w, tc * a.escala, o.peso, o.cursiva, true) : [];
-    alto = t.length * tt * a.escala * 1.17 + c.length * tc * a.escala * 1.2 + (t.length && c.length ? tc : 0);
+    bloques = parrafos.map((p, i) => ({ alinear: p.alinear || (o.centro ? 'center' : 'left'), inter: i ? 1.2 : 1.17, lineas: lineas(ctx, p, caja.w, (i ? o.cuerpo : o.titulo) * k * a.escala) }));
+    alto = bloques.reduce((t, b) => t + b.lineas.reduce((x, l) => x + l.alto * b.inter, 0), 0) + (bloques.length > 1 ? o.cuerpo * k : 0);
     if (alto <= caja.h || k < 0.5) break;
   }
-  tt *= a.escala; tc *= a.escala;
   const x0 = caja.x + a.tx;
   let y = caja.y + (caja.h - alto) / 2 + a.ty;
   const arriba = y;
-  ctx.fillStyle = color; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  const pintar = (bloque, tam, inter, cursiva) => bloque.forEach(({ linea, largo }) => {
-    let x = o.centro ? x0 + (caja.w - largo) / 2 : x0;
-    linea.forEach(p => { ctx.font = fuente(tam, p.peso, cursiva); ctx.fillText(p.palabra, x, y + tam * inter / 2); x += p.w + p.esp; });
-    y += tam * inter;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const palabras = [];   // dónde quedó cada palabra, para poder tocarla en la lámina
+  bloques.forEach((b, i) => {
+    if (i === 1) y += o.cuerpo * k;
+    b.lineas.forEach(({ linea, largo, alto: h }) => {
+      let x = b.alinear === 'center' ? x0 + (caja.w - largo) / 2 : b.alinear === 'right' ? x0 + caja.w - largo : x0;
+      const medio = y + h * b.inter / 2;
+      linea.forEach((p, j) => {
+        const siguiente = linea[j + 1];
+        palabras.push({ x, y, w: p.w, h: h * b.inter });
+        p.segs.forEach((g, s) => {
+          const extra = s === p.segs.length - 1 && siguiente ? p.esp : 0;
+          if (g.resalte) { ctx.fillStyle = g.resalte; ctx.fillRect(x, medio - g.px * 0.58, g.w + (siguiente && siguiente.segs[0].resalte ? extra : 0), g.px * 1.16); }
+          ctx.fillStyle = g.color || color; ctx.font = fuente(g.px, g); ctx.fillText(g.t, x, medio);
+          if (g.subrayado) ctx.fillRect(x, medio + g.px * 0.44, g.w + (siguiente && siguiente.segs[0].subrayado ? extra : 0), Math.max(2, g.px * 0.07));
+          x += g.w;
+        });
+        x += p.esp;
+      });
+      y += h * b.inter;
+    });
   });
-  pintar(t, tt, 1.17, o.cursivaTitulo);
-  if (t.length && c.length) y += tc / (a.escala || 1);
-  pintar(c, tc, 1.2, o.cursiva);
-  return { x: x0, y: arriba, w: caja.w, h: y - arriba };
+  return { x: x0, y: arriba, w: caja.w, h: y - arriba, palabras };
+}
+
+// Fotos de ejemplo (dibujadas): muestran dónde va cada foto y de qué tipo. NUNCA se descargan ni se publican.
+const ejemplos = {};
+export function fotoEjemplo(tipo) {
+  if (ejemplos[tipo]) return ejemplos[tipo];
+  const medidas = { persona: [620, 1100], centro: [800, 720], imagen: [580, 1350], fondo: [1080, 730], emocion: [1080, 730], marco: [707, 709] };
+  const [w, h] = medidas[tipo];
+  const cv = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const c = cv.getContext('2d');
+  const silueta = (x, abajo, e) => {
+    c.fillStyle = '#aab2c2';
+    c.beginPath(); c.arc(x, abajo - 560 * e, 105 * e, 0, 7); c.fill();
+    c.beginPath(); c.moveTo(x - 230 * e, abajo); c.quadraticCurveTo(x - 240 * e, abajo - 430 * e, x, abajo - 440 * e);
+    c.quadraticCurveTo(x + 240 * e, abajo - 430 * e, x + 230 * e, abajo); c.fill();
+  };
+  const paisaje = (x, y) => {
+    c.fillStyle = '#9aa3b5';
+    c.beginPath(); c.arc(x + 70, y - 80, 38, 0, 7); c.fill();
+    c.beginPath(); c.moveTo(x - 150, y + 60); c.lineTo(x - 40, y - 70); c.lineTo(x + 25, y + 5); c.lineTo(x + 70, y - 35); c.lineTo(x + 150, y + 60); c.fill();
+  };
+  const letrero = (x, y, textos) => {
+    c.font = 'bold 34px "Montserrat", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const ancho = Math.max(...textos.map(t => c.measureText(t).width)) + 48;
+    c.fillStyle = 'rgba(255,255,255,.94)'; c.fillRect(x - ancho / 2, y - 14 - textos.length * 22, ancho, textos.length * 44 + 28);
+    c.fillStyle = '#2f3852'; textos.forEach((t, i) => c.fillText(t, x, y + (i - (textos.length - 1) / 2) * 44));
+  };
+  if (tipo === 'persona') { silueta(w / 2, h, 1.35); letrero(w / 2, h - 300, ['TU FOTO', 'sin fondo (PNG)']); }
+  else if (tipo === 'centro') { silueta(w / 2 - 140, h, 1); silueta(w / 2 + 140, h, 1); letrero(w / 2, h - 180, ['TÚ (o tu equipo)', 'sin fondo (PNG)']); }
+  else {
+    c.fillStyle = '#d5d9e2'; c.fillRect(0, 0, w, h);
+    const x = tipo === 'imagen' ? 340 : w / 2, y = tipo === 'imagen' ? 640 : h / 2 + (tipo === 'marco' ? -40 : 30);
+    paisaje(x, y);
+    letrero(x, y + 160, { imagen: ['IMAGEN DE', 'tu idea'], fondo: ['FOTO DE TU TRABAJO'], emocion: ['FOTO QUE TRANSMITA', 'la emoción'], marco: ['FOTO DE APOYO', 'manos, escritorio…'] }[tipo]);
+  }
+  ejemplos[tipo] = { img: cv, recortada: tipo === 'persona' || tipo === 'centro' };
+  return ejemplos[tipo];
 }
 
 // Foto que llena un rectángulo (recorta lo que sobra); el zoom y el desplazamiento los pone la persona.
@@ -132,19 +218,36 @@ function fotoConEsquina(ctx, img, a) {
   ctx.restore();
 }
 
-function ponerLogo(ctx, logo, x, y, w, h, centrado) {
-  const e = Math.min(w / logo.width, h / logo.height);
-  ctx.drawImage(logo, centrado ? x + (w - logo.width * e) / 2 : x, y + (h - logo.height * e) / 2, logo.width * e, logo.height * e);
+// Dibuja el logo (o el recuadro «TU LOGO») y devuelve dónde quedó, para poder arrastrarlo.
+function ponerLogo(ctx, logo, [x, y, w, h], centrado, ajuste) {
+  const a = { x: 0, y: 0, z: 1, ...(ajuste || {}) };
+  const e = logo ? Math.min(w / logo.width, h / logo.height) : 1;
+  const lw = (logo ? logo.width * e : 220) * a.z, lh = (logo ? logo.height * e : 90) * a.z;
+  const lx = (centrado ? x + (w - lw) / 2 : x) + a.x, ly = y + (h - lh) / 2 + a.y;
+  if (logo) ctx.drawImage(logo, lx, ly, lw, lh);
+  else {
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillRect(lx, ly, lw, lh);
+    ctx.setLineDash([12, 8]); ctx.lineWidth = 3; ctx.strokeStyle = '#7b849a'; ctx.strokeRect(lx, ly, lw, lh);
+    ctx.fillStyle = '#2f3852'; ctx.font = `bold ${30 * a.z}px "Montserrat", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('TU LOGO', lx + lw / 2, ly + lh / 2);
+    ctx.restore();
+  }
+  return { x: lx, y: ly, w: lw, h: lh };
 }
 
-/* Dibuja una lámina (1080x1350). foto = { img, recortada } o null. Devuelve la caja del texto (para arrastrarlo). */
-export function dibujarPlantilla(ctx, { plantilla, texto, n, total, colores, foto, logo, ajuste }) {
+/* Dibuja una lámina (1080x1350).
+   foto: { img, recortada } = subida por la persona · null = sin foto · undefined = todavía no sube (con «ejemplo» se
+   muestra la de muestra). Devuelve las cajas del texto y del logo, para poder arrastrarlos. */
+export function dibujarPlantilla(ctx, { plantilla, texto, parrafos, n, total, colores, foto, logo, logoAjuste, ejemplo, ajuste }) {
   const base = PLANTILLAS_FOTO.find(p => p.id === plantilla) || PLANTILLAS_FOTO[0];
   const color = normalizarHex(colores && colores.texto, base.texto);
   const fondo = normalizarHex(colores && colores.fondo, base.fondo);
   const a = { ...AJUSTE_BASE, ...(ajuste || {}) };
-  const partes = separarTitulo(texto);
+  const escrito = parrafos && parrafos.length ? parrafos : parrafosDe(texto, base.id, n, total);
   const portada = n === 0, cierre = total > 1 && n === total - 1;
+  const tipo = tipoFoto(base.id, n, total);
+  if (foto === undefined) foto = ejemplo && tipo ? fotoEjemplo(tipo) : null;
   let caja, o;
 
   if (base.id === 'clara') {
@@ -152,10 +255,10 @@ export function dibujarPlantilla(ctx, { plantilla, texto, n, total, colores, fot
     if (foto && foto.recortada) recorte(ctx, foto.img, 790, 620, 1210, a);
     else if (foto) fundida(ctx, c => cubrir(c, foto.img, 500, 0, 580, ALTO, a), false, 500, 700);
     caja = foto ? { x: 110, y: 170, w: 480, h: 900 } : { x: 130, y: 190, w: 820, h: 860 };
-    o = { titulo: foto ? 63 : 72, cuerpo: foto ? 49 : 52, peso: 400, mayus: true, centro: !foto, ajuste: a };
+    o = { titulo: foto ? 63 : 72, cuerpo: foto ? 49 : 52, centro: !foto, ajuste: a };
   } else {
     cielo(ctx, fondo);
-    o = { titulo: portada ? 82 : 74, cuerpo: 54, peso: 700, mayus: !cierre, centro: true, ajuste: a, cursiva: !portada, cursivaTitulo: cierre };
+    o = { titulo: portada ? 82 : 74, cuerpo: 54, centro: true, ajuste: a };
     if (!foto) caja = { x: 110, y: 200, w: 860, h: 950 };
     else if (portada || cierre || n === total - 2) {
       if (foto.recortada) recorte(ctx, foto.img, 540, 800, 730, a);
@@ -164,14 +267,15 @@ export function dibujarPlantilla(ctx, { plantilla, texto, n, total, colores, fot
     } else {
       fotoConEsquina(ctx, foto.img, a);
       caja = { x: 150, y: 880, w: 780, h: 390 };
-      o = { ...o, titulo: 50, cuerpo: 48, mayus: false, cursivaTitulo: true };
+      o = { ...o, titulo: 50, cuerpo: 48 };
     }
   }
-  const rect = escribir(ctx, partes, caja, o, color);
-  if (logo) {
-    if (base.id === 'azul') { if (cierre) ponerLogo(ctx, logo, 830, 1170, 200, 90, true); }
-    else if (foto) ponerLogo(ctx, logo, 115, 1150, 260, 100, false);
-    else ponerLogo(ctx, logo, 400, 1150, 280, 100, true);
+  const rect = escribir(ctx, escrito, caja, o, color);
+  let cajaLogo = null;
+  if (logo || ejemplo) {
+    if (base.id === 'azul') { if (cierre) cajaLogo = ponerLogo(ctx, logo, [830, 1170, 200, 90], true, logoAjuste); }
+    else if (foto) cajaLogo = ponerLogo(ctx, logo, [115, 1150, 260, 100], false, logoAjuste);
+    else cajaLogo = ponerLogo(ctx, logo, [400, 1150, 280, 100], true, logoAjuste);
   }
-  return rect;
+  return { texto: rect, logo: cajaLogo, palabras: rect.palabras };
 }
