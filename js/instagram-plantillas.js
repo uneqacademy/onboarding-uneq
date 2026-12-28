@@ -101,6 +101,7 @@ function escribir(ctx, parrafos, caja, o, color) {
   let y = caja.y + (caja.h - alto) / 2 + a.ty;
   const arriba = y;
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const palabras = [];   // dónde quedó cada palabra, para poder tocarla en la lámina
   bloques.forEach((b, i) => {
     if (i === 1) y += o.cuerpo * k;
     b.lineas.forEach(({ linea, largo, alto: h }) => {
@@ -108,6 +109,7 @@ function escribir(ctx, parrafos, caja, o, color) {
       const medio = y + h * b.inter / 2;
       linea.forEach((p, j) => {
         const siguiente = linea[j + 1];
+        palabras.push({ x, y, w: p.w, h: h * b.inter });
         p.segs.forEach((g, s) => {
           const extra = s === p.segs.length - 1 && siguiente ? p.esp : 0;
           if (g.resalte) { ctx.fillStyle = g.resalte; ctx.fillRect(x, medio - g.px * 0.58, g.w + (siguiente && siguiente.segs[0].resalte ? extra : 0), g.px * 1.16); }
@@ -120,7 +122,7 @@ function escribir(ctx, parrafos, caja, o, color) {
       y += h * b.inter;
     });
   });
-  return { x: x0, y: arriba, w: caja.w, h: y - arriba };
+  return { x: x0, y: arriba, w: caja.w, h: y - arriba, palabras };
 }
 
 // Fotos de ejemplo (dibujadas): muestran dónde va cada foto y de qué tipo. NUNCA se descargan ni se publican.
@@ -275,5 +277,5 @@ export function dibujarPlantilla(ctx, { plantilla, texto, parrafos, n, total, co
     else if (foto) cajaLogo = ponerLogo(ctx, logo, [115, 1150, 260, 100], false, logoAjuste);
     else cajaLogo = ponerLogo(ctx, logo, [400, 1150, 280, 100], true, logoAjuste);
   }
-  return { texto: rect, logo: cajaLogo };
+  return { texto: rect, logo: cajaLogo, palabras: rect.palabras };
 }

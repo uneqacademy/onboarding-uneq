@@ -15,7 +15,7 @@ import { llamarInstagram } from './instagram-api.js';
 import { aInputLocal, deInputLocal, fechaLarga, partesChile, chileAMs } from './zona-chile.js';
 import { ANCHO, ALTO, PLANTILLAS, FUENTES, MARCA_BASE, normalizarHex, dibujarLamina } from './instagram-lamina.js';
 import { PLANTILLAS_FOTO, AJUSTE_BASE, cargarLetraPlantillas, dibujarPlantilla, separarTitulo, esClave, estiloTexto, tipoFoto, parrafosDe } from './instagram-plantillas.js';
-import { LETRAS, htmlInicial, leerFormato, conectarBarra } from './instagram-texto.js';
+import { LETRAS, htmlInicial, leerFormato, conectarBarra, rangosDePalabras } from './instagram-texto.js';
 
 const MAX_LAMINAS = 10;
 
@@ -89,6 +89,50 @@ function coloresGuardados() {
   try { return JSON.parse(localStorage.getItem('uneqPlantillasColores')) || {}; } catch (err) { return {}; }
 }
 
+// Qué plantilla usar: la última elegida en este navegador; la primera vez, la Clara. '' = eligió una sin fotos.
+function plantillaElegida() {
+  const v = localStorage.getItem('uneqPlantillaFoto');
+  return v === null ? 'clara' : v;
+}
+
+/* Vista previa de un carrusel generado, ya dibujado con la plantilla (con fotos y logo de ejemplo). */
+export async function vistaConPlantilla(tarjeta, pieza) {
+  const slides = [...tarjeta.querySelectorAll('.lab-ig__slide')];
+  const media = tarjeta.querySelector('.lab-ig__media');
+  if (!slides.length || !media) return;
+  const selector = document.createElement('div');
+  selector.className = 'ig-vista';
+  selector.innerHTML = 'Plantilla: ' + PLANTILLAS_FOTO.map(p => `<button type="button" data-vista="${p.id}">${p.id === 'clara' ? 'Clara' : 'Azul'}</button>`).join('');
+  media.before(selector);
+  const lienzos = slides.map((slide) => {
+    const c = Object.assign(document.createElement('canvas'), { width: ANCHO / 2, height: ALTO / 2 });
+    slide.classList.add('lab-ig__slide--plantilla');
+    slide.removeAttribute('style');
+    slide.replaceChildren(c);
+    return c;
+  });
+  const pintar = async () => {
+    const id = plantillaElegida() || 'clara';
+    selector.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vista === id)));
+    await cargarLetraPlantillas();
+    lienzos.forEach((c, n) => {
+      const ctx = c.getContext('2d');
+      ctx.setTransform(0.5, 0, 0, 0.5, 0, 0);
+      dibujarPlantilla(ctx, { plantilla: id, texto: String(pieza.laminas[n] || ''), n, total: lienzos.length, colores: coloresGuardados()[id], ejemplo: true });
+    });
+  };
+  selector.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-vista]');
+    if (!b) return;
+    localStorage.setItem('uneqPlantillaFoto', b.dataset.vista);
+    // Todos los carruseles de la pantalla cambian juntos.
+    document.dispatchEvent(new CustomEvent('uneq-plantilla'));
+  });
+  const alCambiar = () => { if (!tarjeta.isConnected) document.removeEventListener('uneq-plantilla', alCambiar); else pintar(); };
+  document.addEventListener('uneq-plantilla', alCambiar);
+  await pintar();
+}
+
 /* Abre el editor para una propuesta de carrusel: pieza = { laminas: [texto...], descripcion, titulo }. */
 export async function abrirDisenoCarrusel(pieza) {
   const u = auth.currentUser;
@@ -133,7 +177,7 @@ export async function abrirDisenoCarrusel(pieza) {
           <label title="Resaltar">Resaltar<input type="color" data-cmd="hiliteColor" value="#ffe066"></label>
           <select aria-label="Tipo de letra"><option value="">Letra…</option>${LETRAS.map(l => `<option>${l}</option>`).join('')}</select>
           <button type="button" data-cmd="removeFormat" title="Quitar el formato">Limpiar</button>
-          <small>Marca palabras en el cuadro de abajo. Si no marcas nada, cambia todo el texto de esa lámina.</small>
+          <small>Toca una palabra en la lámina (o marca varias en el cuadro de abajo) y cambia solo esas. Sin marcar nada, cambia todo el texto.</small>
         </div>
         <div class="ig-pasar hidden" data-solo-foto><button type="button" class="btn btn--ghost" data-pasar="-1">‹ Anterior</button><button type="button" class="btn btn--ghost" data-pasar="1">Siguiente ›</button></div>
         <div class="ig-modal__laminas" data-laminas></div>
@@ -311,18 +355,48 @@ export async function abrirDisenoCarrusel(pieza) {
 
   // Arrastrar (siempre activo): se mueve el logo, el texto o la foto según dónde se tome.
   const dentro = (p, k) => k && p.x >= k.x && p.x <= k.x + k.w && p.y >= k.y && p.y <= k.y + k.h;
+  function marcarPalabra(n, p) {
+    const i = (cajas[n].palabras || []).findIndex(k => dentro(p, k));
+    const rango = i >= 0 ? rangosDePalabras(editores[n])[i] : null;
+    if (!rango) return;
+    editores[n].focus({ preventScroll: true });
+    const s = document.getSelection();
+    s.removeAllRanges(); s.addRange(rango);
+  }
+  // La palabra marcada en el cuadro se señala también en la lámina.
+  const senalar = () => {
+    if (!fondo.isConnected) return document.removeEventListener('selectionchange', senalar);
+    const s = document.getSelection();
+    if (!fotoElegida() || !s.rangeCount) return;
+    const r = s.getRangeAt(0);
+    const n = editores.findIndex(e => e.contains(r.commonAncestorContainer));
+    if (n < 0) return;
+    dibujarUna(n);
+    if (r.collapsed) return;
+    const ctx = canvases[n].getContext('2d');
+    ctx.save(); ctx.strokeStyle = '#2f76ff'; ctx.lineWidth = 5;
+    rangosDePalabras(editores[n]).forEach((w, i) => {
+      const k = cajas[n].palabras[i];
+      if (k && r.compareBoundaryPoints(Range.END_TO_START, w) < 0 && r.compareBoundaryPoints(Range.START_TO_END, w) > 0) ctx.strokeRect(k.x - 6, k.y, k.w + 12, k.h);
+    });
+    ctx.restore();
+  };
+  document.addEventListener('selectionchange', senalar);
   canvases.forEach((c, n) => {
     let desde = null;
     const punto = (e) => { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) * ANCHO / r.width, y: (e.clientY - r.top) * ALTO / r.height }; };
     c.addEventListener('pointerdown', (e) => {
       if (ocupado || !fotoElegida() || !cajas[n]) return;
       const p = punto(e), hayFoto = fotos[n] || (fotos[n] === undefined && tipoFoto(fotoElegida().id, n, canvases.length));
-      desde = { ...p, que: dentro(p, cajas[n].logo) ? 'logo' : dentro(p, cajas[n].texto) || !hayFoto ? 'texto' : 'foto' };
+      desde = { ...p, inicio: p, movido: false, que: dentro(p, cajas[n].logo) ? 'logo' : dentro(p, cajas[n].texto) || !hayFoto ? 'texto' : 'foto' };
       c.setPointerCapture(e.pointerId);
     });
     c.addEventListener('pointermove', (e) => {
       if (!desde) return;
       const p = punto(e), dx = p.x - desde.x, dy = p.y - desde.y;
+      // Un toque no mueve nada: solo se considera arrastre si se desplaza un poco.
+      if (!desde.movido && Math.hypot(p.x - desde.inicio.x, p.y - desde.inicio.y) < 14) return;
+      desde.movido = true;
       if (desde.que === 'logo') { logoAjuste.x += dx; logoAjuste.y += dy; }
       else if (desde.que === 'texto') { ajustes[n].tx += dx; ajustes[n].ty += dy; }
       else { ajustes[n].fx += dx; ajustes[n].fy += dy; }
@@ -330,10 +404,18 @@ export async function abrirDisenoCarrusel(pieza) {
       dibujarUna(n);
     });
     // Al soltar el logo, las demás láminas lo muestran en el mismo lugar.
-    ['pointerup', 'pointercancel'].forEach(t => c.addEventListener(t, () => { const logoMovido = desde && desde.que === 'logo'; desde = null; if (logoMovido) dibujar(); }));
+    ['pointerup', 'pointercancel'].forEach(t => c.addEventListener(t, (e) => {
+      const toque = t === 'pointerup' && desde && !desde.movido ? desde.inicio : null;
+      const logoMovido = desde && desde.movido && desde.que === 'logo';
+      desde = null;
+      if (logoMovido) dibujar();
+      if (toque) marcarPalabra(n, toque);
+    }));
+    // Sin esto, el navegador quitaría la selección del cuadro al tocar la lámina.
+    c.addEventListener('mousedown', (e) => e.preventDefault());
   });
 
-  const ultima = localStorage.getItem('uneqPlantillaFoto');
+  const ultima = plantillaElegida();
   if (PLANTILLAS_FOTO.some(p => p.id === ultima)) $('[data-plantilla]').value = ultima;
   alCambiarPlantilla();
   await dibujar();

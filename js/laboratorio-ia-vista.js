@@ -12,7 +12,7 @@
    ============================================================ */
 
 import { escaparHtml } from './util-html.js';
-import { puedePublicarInstagram, abrirDisenoCarrusel, enCuentaCompartida } from './instagram-carrusel.js';
+import { puedePublicarInstagram, abrirDisenoCarrusel, enCuentaCompartida, vistaConPlantilla } from './instagram-carrusel.js';
 import { montarVideoReel } from './instagram-reel.js';
 
 const esc = escaparHtml;
@@ -512,6 +512,10 @@ function enlazarVista(cuerpo, piezas, genId) {
     const ant = h.querySelector('[data-prev]');
     if (sig) sig.addEventListener('click', () => ir(n + 1));
     if (ant) ant.addEventListener('click', () => ir(n - 1));
+  });
+  if (puedePublicarInstagram()) cuerpo.querySelectorAll('article.lab-ig').forEach(tarjeta => {
+    const pieza = piezas[Number(tarjeta.dataset.pieza)];
+    if (pieza) vistaConPlantilla(tarjeta, pieza).catch(err => console.error('Plantilla en la vista previa:', err));
   });
   cuerpo.querySelectorAll('.lab-ig__media').forEach(media => {
     const slides = media.querySelector('[data-slides]');

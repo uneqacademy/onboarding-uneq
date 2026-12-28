@@ -60,6 +60,30 @@ export function leerFormato(editor) {
   return parrafos.filter((p, i) => p.tramos.length || i > 0);
 }
 
+// Un rango del navegador por cada palabra del cuadro, en el mismo orden en que se dibujan en la lámina.
+export function rangosDePalabras(editor) {
+  const rangos = [];
+  let abierta = null;
+  const cortar = () => { abierta = null; };
+  const recorrer = (nodo) => nodo.childNodes.forEach(h => {
+    if (h.nodeType === 3) {
+      for (let i = 0; i < h.nodeValue.length; i++) {
+        if (/[ \t\n\r]/.test(h.nodeValue[i])) { cortar(); continue; }
+        if (!abierta) { abierta = document.createRange(); abierta.setStart(h, i); rangos.push(abierta); }
+        abierta.setEnd(h, i + 1);
+      }
+    } else if (h.nodeName === 'BR') cortar();
+    else if (h.nodeType === 1) {
+      const bloque = BLOQUES.test(h.nodeName);
+      if (bloque) cortar();
+      recorrer(h);
+      if (bloque) cortar();
+    }
+  });
+  recorrer(editor);
+  return rangos;
+}
+
 /* Conecta la barra de formato con los cuadros. Sin texto marcado, el formato se aplica a todo el cuadro. */
 export function conectarBarra(barra, editores) {
   let activo = editores[0], rango = null;
@@ -123,7 +147,7 @@ export function conectarBarra(barra, editores) {
     b.addEventListener('mousedown', (e) => e.preventDefault());   // no perder lo marcado
     b.addEventListener('click', () => aplicar(b.dataset.cmd, b.dataset.cmd === 'tamano' ? Number(b.dataset.valor) : undefined));
   });
-  barra.querySelectorAll('input[type=color]').forEach(i => i.addEventListener('input', () => aplicar(i.dataset.cmd, i.value)));
+  barra.querySelectorAll('input[type=color]').forEach(i => i.addEventListener('change', () => aplicar(i.dataset.cmd, i.value)));
   barra.querySelectorAll('select').forEach(sel => sel.addEventListener('change', () => { if (sel.value) aplicar('fontName', sel.value); sel.value = ''; }));
   return () => document.removeEventListener('selectionchange', guardar);
 }
