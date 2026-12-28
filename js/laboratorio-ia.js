@@ -627,7 +627,7 @@ function botonesEtapa(id, e) {
       ? '<button type="button" class="btn btn--primary" data-pagado-venta>Mis ángulos y contenidos</button>'
       : '<button type="button" class="btn btn--primary" data-organico-venta>Elegir y generar contenidos</button>'}</div>`;
   }
-  if (!modoUneq && (id === 'atraccion' || id === 'conexion')) {   // alumnos: primero los ángulos, luego los 3 contenidos
+  if (id === 'atraccion' || id === 'conexion') {   // alumnos y UNEQ: primero los ángulos, luego los 3 contenidos
     const c = (datos.angulosAC || {})[id] || { total: 0, aprobados: 0 };
     if (!c.total) return `<div class="lab-etapa__acciones"><button type="button" class="btn btn--primary" data-angulos-ac="${id}">Definir Ángulos</button></div>`;
     // Con ángulos: «Gestionar Ángulos» abre todo; «Generar Contenidos» crea 3 de un clic con lo último que se eligió.
@@ -1800,6 +1800,8 @@ async function generarEtapa(etapaId, btn, extra) {
     if (!confirm('Tienes cambios sin guardar en una propuesta. Si generas ahora se perderán. ¿Continuar?')) return;
     descartarEdiciones(raiz);
   }
+  // Atracción y Conexión con ángulos: igual que los alumnos, sin preguntas; el contenido es orgánico.
+  if (modoUneq && extra && extra.piezasAC) extra = { ...extra, tipo: 'organico' };
   if (modoUneq && !(extra && (extra.flujo || extra.ideas || extra.tipo))) {   // los flujos de mensajes no son ni orgánicos ni pagados
     const tipo = await preguntarTipoUneq();
     if (!tipo) return;
