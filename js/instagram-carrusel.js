@@ -14,7 +14,8 @@ import { getCurrentRole, esModoDemo } from './main.js';
 import { llamarInstagram } from './instagram-api.js';
 import { aInputLocal, deInputLocal, fechaLarga, partesChile, chileAMs } from './zona-chile.js';
 import { ANCHO, ALTO, PLANTILLAS, FUENTES, MARCA_BASE, normalizarHex, dibujarLamina } from './instagram-lamina.js';
-import { PLANTILLAS_FOTO, AJUSTE_BASE, cargarLetraPlantillas, dibujarPlantilla } from './instagram-plantillas.js';
+import { PLANTILLAS_FOTO, AJUSTE_BASE, cargarLetraPlantillas, dibujarPlantilla, separarTitulo, esClave, estiloTexto, tipoFoto, parrafosDe } from './instagram-plantillas.js';
+import { LETRAS, htmlInicial, leerFormato, conectarBarra } from './instagram-texto.js';
 
 const MAX_LAMINAS = 10;
 
@@ -116,9 +117,25 @@ export async function abrirDisenoCarrusel(pieza) {
         </div>
         <div class="ig-modal__foto hidden" data-solo-foto>
           <label class="btn btn--ghost">Subir mi logo<input type="file" accept="image/*" data-logo hidden></label>
-          <button type="button" class="btn btn--ghost" data-mover aria-pressed="false">Mover textos y fotos</button>
-          <p>La primera línea de cada lámina es el título. Agrega tus fotos abajo; si vienen sin fondo (PNG) se ven mejor.</p>
+          <span>Logo <button type="button" class="btn btn--ghost" data-logo-zoom="-0.1" aria-label="Logo más chico">−</button><button type="button" class="btn btn--ghost" data-logo-zoom="0.1" aria-label="Logo más grande">+</button></span>
+          <p>Las fotos y el logo grises son de ejemplo: no se publican. Arrastra con el dedo o el mouse el texto, la foto o el logo.</p>
         </div>
+        <div class="ig-barra hidden" data-solo-foto data-barra>
+          <button type="button" data-cmd="bold" title="Negrita"><b>N</b></button>
+          <button type="button" data-cmd="italic" title="Cursiva"><i>K</i></button>
+          <button type="button" data-cmd="underline" title="Subrayado"><u>S</u></button>
+          <button type="button" data-cmd="tamano" data-valor="0.87" title="Letra más chica">A−</button>
+          <button type="button" data-cmd="tamano" data-valor="1.15" title="Letra más grande">A+</button>
+          <button type="button" data-cmd="justifyLeft" title="Alinear a la izquierda">⇤ Izq.</button>
+          <button type="button" data-cmd="justifyCenter" title="Centrar">Centro</button>
+          <button type="button" data-cmd="justifyRight" title="Alinear a la derecha">Der. ⇥</button>
+          <label title="Color de la letra">Color<input type="color" data-cmd="foreColor" value="#1c4190"></label>
+          <label title="Resaltar">Resaltar<input type="color" data-cmd="hiliteColor" value="#ffe066"></label>
+          <select aria-label="Tipo de letra"><option value="">Letra…</option>${LETRAS.map(l => `<option>${l}</option>`).join('')}</select>
+          <button type="button" data-cmd="removeFormat" title="Quitar el formato">Limpiar</button>
+          <small>Marca palabras en el cuadro de abajo. Si no marcas nada, cambia todo el texto de esa lámina.</small>
+        </div>
+        <div class="ig-pasar hidden" data-solo-foto><button type="button" class="btn btn--ghost" data-pasar="-1">‹ Anterior</button><button type="button" class="btn btn--ghost" data-pasar="1">Siguiente ›</button></div>
         <div class="ig-modal__laminas" data-laminas></div>
         <label class="ig-modal__etq">Texto de la publicación (lo que aparece bajo el carrusel)
           <textarea data-caption rows="6" maxlength="2200"></textarea></label>
@@ -150,7 +167,7 @@ export async function abrirDisenoCarrusel(pieza) {
   $('[data-caption]').value = String(pieza.descripcion || '');
 
   // Una lámina = una tarjeta con su vista previa (canvas) y su texto editable
-  const canvases = [], areas = [];
+  const canvases = [], areas = [], editores = [];
   textos.forEach((t, n) => {
     const tarjeta = document.createElement('div');
     tarjeta.className = 'ig-lam';
@@ -164,18 +181,27 @@ export async function abrirDisenoCarrusel(pieza) {
     herr.dataset.soloFoto = '';
     herr.innerHTML = `<label class="btn btn--ghost">Foto<input type="file" accept="image/*" data-foto hidden></label>
       <button type="button" class="btn btn--ghost" data-quitar title="Quitar la foto">Quitar</button>
-      <span>Letra <button type="button" class="btn btn--ghost" data-letra="-0.08" aria-label="Letra más chica">−</button><button type="button" class="btn btn--ghost" data-letra="0.08" aria-label="Letra más grande">+</button></span>
       <span>Foto <button type="button" class="btn btn--ghost" data-zoom="-0.08" aria-label="Foto más chica">−</button><button type="button" class="btn btn--ghost" data-zoom="0.08" aria-label="Foto más grande">+</button></span>`;
-    tarjeta.append(c, herr, ta);
+    ta.dataset.soloSimple = '';
+    const ed = document.createElement('div');
+    ed.className = 'ig-rico hidden';
+    ed.dataset.soloFoto = '';
+    ed.contentEditable = 'true';
+    ed.setAttribute('role', 'textbox');
+    ed.setAttribute('aria-multiline', 'true');
+    ed.setAttribute('aria-label', `Texto de la lámina ${n + 1}`);
+    tarjeta.append(c, herr, ta, ed);
     contLaminas.appendChild(tarjeta);
-    canvases.push(c); areas.push(ta);
+    canvases.push(c); areas.push(ta); editores.push(ed);
   });
 
   // Las plantillas con fotos guardan sus colores y su elección en este navegador; la marca de siempre no se toca.
   const fotoElegida = () => PLANTILLAS_FOTO.find(p => p.id === $('[data-plantilla]').value) || null;
   const colores = coloresGuardados();
-  const fotos = textos.map(() => null), ajustes = textos.map(() => ({ ...AJUSTE_BASE })), cajas = [];
-  let logo = null, moviendo = false;
+  const fotos = textos.map(() => undefined), ajustes = textos.map(() => ({ ...AJUSTE_BASE })), cajas = [];
+  let logo = null;
+  const logoAjuste = { x: 0, y: 0, z: 1 }, escrito = textos.map(() => null);   // texto plano con el que se armó cada cuadro
+  document.execCommand('defaultParagraphSeparator', false, 'p');
   const simple = { plantilla: marca.plantilla, color1: marca.color1, color2: marca.color2 };
 
   const marcaActual = () => {
@@ -187,22 +213,59 @@ export async function abrirDisenoCarrusel(pieza) {
   };
   const coloresDe = (p) => ({ texto: p.texto, fondo: p.fondo, ...colores[p.id] });
 
+  const textoDe = (n) => (fotoElegida() ? editores[n].innerText : areas[n].value).trim();
+  const hayVacias = () => areas.some((a, n) => !textoDe(n));
+  // Láminas que piden foto y todavía muestran la de ejemplo (esa no se publica).
+  const avisoEjemplos = () => {
+    const p = fotoElegida();
+    if (!p) return '';
+    const sin = canvases.filter((c, n) => fotos[n] === undefined && tipoFoto(p.id, n, canvases.length)).length;
+    return (sin ? ` OJO: ${sin} lámina(s) no tienen tu foto; saldrán sin foto.` : '') + (logo ? '' : ' No subiste logo: saldrá sin logo.');
+  };
+  // Lo que se descarga o publica: la lámina sin las fotos ni el logo de ejemplo.
+  const final = (n) => {
+    if (!fotoElegida()) return canvases[n];
+    const c = Object.assign(document.createElement('canvas'), { width: ANCHO, height: ALTO });
+    pintarFoto(c.getContext('2d'), n, false);
+    return c;
+  };
+  const pintarFoto = (ctx, n, ejemplo) => dibujarPlantilla(ctx, {
+    plantilla: fotoElegida().id, texto: areas[n].value, parrafos: leerFormato(editores[n]), n, total: canvases.length,
+    colores: coloresDe(fotoElegida()), foto: fotos[n], logo: logo && logo.img, logoAjuste, ejemplo, ajuste: ajustes[n]
+  });
+  // El cuadro editable se ve con los mismos colores y estilo que la lámina.
+  function prepararEditores(p) {
+    editores.forEach((ed, n) => {
+      const e = estiloTexto(p.id, n, canvases.length);
+      ed.className = 'ig-rico' + (e.mayus ? ' ig-rico--mayus' : '') + (e.negritaCuerpo ? ' ig-rico--negrita' : '') + (e.cursivaCuerpo ? ' ig-rico--cursiva' : '') + (e.cursivaTitulo ? ' ig-rico--cursivat' : '');
+      ed.style.color = coloresDe(p).texto;
+      ed.style.background = coloresDe(p).fondo;
+      if (escrito[n] !== areas[n].value) { ed.innerHTML = htmlInicial(separarTitulo(areas[n].value), esClave); escrito[n] = areas[n].value; }
+    });
+  }
+
   // Muestra los controles de la plantilla elegida y pone sus colores.
   function alCambiarPlantilla() {
     const p = fotoElegida();
+    // Al volver a una plantilla sin fotos, el texto editado pasa al cuadro simple.
+    if (!p) editores.forEach((ed, n) => {
+      if (escrito[n] !== null && ed.innerText.trim()) { areas[n].value = ed.innerText.replace(/\n{2,}/g, '\n').trim(); escrito[n] = areas[n].value; }
+    });
     fondo.querySelectorAll('[data-solo-foto]').forEach(el => el.classList.toggle('hidden', !p));
     fondo.querySelectorAll('[data-solo-simple]').forEach(el => el.classList.toggle('hidden', !!p));
+    contLaminas.classList.toggle('ig-modal__laminas--foto', !!p);
     $('[data-etq1]').textContent = p ? 'Color del texto' : 'Color 1';
     $('[data-etq2]').textContent = p ? 'Color del fondo' : 'Color 2';
     $('[data-color1]').value = p ? coloresDe(p).texto : simple.color1;
     $('[data-color2]').value = p ? coloresDe(p).fondo : simple.color2;
     localStorage.setItem('uneqPlantillaFoto', p ? p.id : '');
+    if (p) prepararEditores(p);
   }
 
   function dibujarUna(n, m) {
     const ctx = canvases[n].getContext('2d');
     const p = fotoElegida();
-    if (p) cajas[n] = dibujarPlantilla(ctx, { plantilla: p.id, texto: areas[n].value, n, total: canvases.length, colores: coloresDe(p), foto: fotos[n], logo: logo && logo.img, ajuste: ajustes[n] });
+    if (p) cajas[n] = pintarFoto(ctx, n, true);
     else dibujarLamina(ctx, { texto: areas[n].value, n, total: canvases.length, marca: m, plantilla: m.plantilla });
   }
   async function dibujar() {
@@ -220,11 +283,16 @@ export async function abrirDisenoCarrusel(pieza) {
     if (p) {
       colores[p.id] = { texto: $('[data-color1]').value, fondo: $('[data-color2]').value };
       localStorage.setItem('uneqPlantillasColores', JSON.stringify(colores));
+      prepararEditores(p);
     } else programarGuardadoMarca();
     dibujar();
   }));
   fondo.querySelectorAll('[data-fuente],[data-usuario]').forEach(el => el.addEventListener('input', () => { dibujar(); programarGuardadoMarca(); }));
   areas.forEach(ta => ta.addEventListener('input', dibujar));
+  editores.forEach((ed, n) => ed.addEventListener('input', () => dibujarUna(n)));
+  const soltarBarra = conectarBarra($('[data-barra]'), editores);
+  fondo.querySelectorAll('[data-pasar]').forEach(b => b.addEventListener('click', () => contLaminas.scrollBy({ left: Number(b.dataset.pasar) * 254, behavior: 'smooth' })));
+  fondo.querySelectorAll('[data-logo-zoom]').forEach(b => b.addEventListener('click', () => { logoAjuste.z = Math.min(2.5, Math.max(0.4, logoAjuste.z + Number(b.dataset.logoZoom))); dibujar(); }));
 
   // Fotos, logo, tamaños
   const abrirImagen = async (input, guardar) => {
@@ -238,36 +306,31 @@ export async function abrirDisenoCarrusel(pieza) {
   contLaminas.querySelectorAll('.ig-lam').forEach((tarjeta, n) => {
     tarjeta.querySelector('[data-foto]').addEventListener('change', (e) => abrirImagen(e.target, (i) => { fotos[n] = i; Object.assign(ajustes[n], { fx: 0, fy: 0, zoom: 1 }); }));
     tarjeta.querySelector('[data-quitar]').addEventListener('click', () => { fotos[n] = null; dibujar(); });
-    tarjeta.querySelectorAll('[data-letra]').forEach(b => b.addEventListener('click', () => { ajustes[n].escala = Math.min(1.5, Math.max(0.6, ajustes[n].escala + Number(b.dataset.letra))); dibujar(); }));
     tarjeta.querySelectorAll('[data-zoom]').forEach(b => b.addEventListener('click', () => { ajustes[n].zoom = Math.min(3, Math.max(0.4, ajustes[n].zoom + Number(b.dataset.zoom))); dibujar(); }));
   });
 
-  // Arrastrar: si se toma sobre el texto se mueve el texto; en cualquier otra parte, la foto.
-  $('[data-mover]').addEventListener('click', (e) => {
-    moviendo = !moviendo;
-    e.target.textContent = moviendo ? 'Listo, dejar de mover' : 'Mover textos y fotos';
-    e.target.setAttribute('aria-pressed', String(moviendo));
-    contLaminas.classList.toggle('ig-modal__laminas--mover', moviendo);
-  });
+  // Arrastrar (siempre activo): se mueve el logo, el texto o la foto según dónde se tome.
+  const dentro = (p, k) => k && p.x >= k.x && p.x <= k.x + k.w && p.y >= k.y && p.y <= k.y + k.h;
   canvases.forEach((c, n) => {
     let desde = null;
     const punto = (e) => { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) * ANCHO / r.width, y: (e.clientY - r.top) * ALTO / r.height }; };
     c.addEventListener('pointerdown', (e) => {
-      if (!moviendo || ocupado || !fotoElegida()) return;
-      const p = punto(e), k = cajas[n];
-      const enTexto = k && p.x >= k.x && p.x <= k.x + k.w && p.y >= k.y && p.y <= k.y + k.h;
-      desde = { ...p, claves: enTexto || !fotos[n] ? ['tx', 'ty'] : ['fx', 'fy'] };
+      if (ocupado || !fotoElegida() || !cajas[n]) return;
+      const p = punto(e), hayFoto = fotos[n] || (fotos[n] === undefined && tipoFoto(fotoElegida().id, n, canvases.length));
+      desde = { ...p, que: dentro(p, cajas[n].logo) ? 'logo' : dentro(p, cajas[n].texto) || !hayFoto ? 'texto' : 'foto' };
       c.setPointerCapture(e.pointerId);
     });
     c.addEventListener('pointermove', (e) => {
       if (!desde) return;
-      const p = punto(e);
-      ajustes[n][desde.claves[0]] += p.x - desde.x;
-      ajustes[n][desde.claves[1]] += p.y - desde.y;
+      const p = punto(e), dx = p.x - desde.x, dy = p.y - desde.y;
+      if (desde.que === 'logo') { logoAjuste.x += dx; logoAjuste.y += dy; }
+      else if (desde.que === 'texto') { ajustes[n].tx += dx; ajustes[n].ty += dy; }
+      else { ajustes[n].fx += dx; ajustes[n].fy += dy; }
       Object.assign(desde, p);
       dibujarUna(n);
     });
-    ['pointerup', 'pointercancel'].forEach(t => c.addEventListener(t, () => { desde = null; }));
+    // Al soltar el logo, las demás láminas lo muestran en el mismo lugar.
+    ['pointerup', 'pointercancel'].forEach(t => c.addEventListener(t, () => { const logoMovido = desde && desde.que === 'logo'; desde = null; if (logoMovido) dibujar(); }));
   });
 
   const ultima = localStorage.getItem('uneqPlantillaFoto');
@@ -276,7 +339,7 @@ export async function abrirDisenoCarrusel(pieza) {
   await dibujar();
 
   const mostrar = (texto, error) => { estado.textContent = texto || ''; estado.className = 'ig-modal__estado' + (error ? ' ig-modal__estado--error' : ''); };
-  const cerrar = () => { if (ocupado) return; clearTimeout(guardarTimer); fondo.remove(); document.body.classList.remove('ig-modal-abierto'); };
+  const cerrar = () => { if (ocupado) return; soltarBarra(); clearTimeout(guardarTimer); fondo.remove(); document.body.classList.remove('ig-modal-abierto'); };
   $('[data-cerrar]').addEventListener('click', cerrar);
   fondo.addEventListener('mousedown', e => { if (e.target === fondo) cerrar(); });
 
@@ -285,14 +348,14 @@ export async function abrirDisenoCarrusel(pieza) {
     mostrar('Preparando imágenes…');
     try {
       for (let n = 0; n < canvases.length; n++) {
-        const blob = await canvasABlob(canvases[n]);
+        const blob = await canvasABlob(final(n));
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob); a.download = `carrusel-${String(n + 1).padStart(2, '0')}.jpg`;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 4000);
         await new Promise(r => setTimeout(r, 350));
       }
-      mostrar('Listo: se descargaron las imágenes.');
+      mostrar('Listo: se descargaron las imágenes.' + avisoEjemplos());
     } catch (err) { mostrar((err && err.message) || 'No se pudieron descargar.', true); }
   });
 
@@ -303,13 +366,13 @@ export async function abrirDisenoCarrusel(pieza) {
     const textoProgramar = () => {
       const ms = deInputLocal(cuando.value);
       $('[data-programar-texto]').textContent = Number.isFinite(ms)
-        ? `Se publicarán ${canvases.length} láminas en @${estadoIg ? estadoIg.username : ''} el ${fechaLarga(ms)} (hora de Chile). Podrás cambiarla o eliminarla desde la pestaña Calendario. ¿Programar?`
+        ? `Se publicarán ${canvases.length} láminas en @${estadoIg ? estadoIg.username : ''} el ${fechaLarga(ms)} (hora de Chile). Podrás cambiarla o eliminarla desde la pestaña Calendario.${avisoEjemplos()} ¿Programar?`
         : 'Elige el día y la hora.';
     };
     cuando.addEventListener('input', textoProgramar);
     botonProgramar.addEventListener('click', () => {
       if (!estadoIg) { mostrar('Primero conecta tu Instagram en el panel de arriba del Laboratorio.', true); return; }
-      if (areas.some(a => !a.value.trim())) { mostrar('Ninguna lámina puede quedar vacía.', true); return; }
+      if (hayVacias()) { mostrar('Ninguna lámina puede quedar vacía.', true); return; }
       mostrar('');
       const manana = partesChile(Date.now() + 24 * 3600 * 1000);
       cuando.min = aInputLocal(Date.now() + 5 * 60000);
@@ -325,17 +388,18 @@ export async function abrirDisenoCarrusel(pieza) {
       if (!Number.isFinite(para) || para < Date.now() + 5 * 60000) { mostrar('Elige una hora al menos 5 minutos más adelante.', true); return; }
       ocupado = true;
       fondo.querySelectorAll('button, textarea, input, select').forEach(el => { el.disabled = true; });
+      fondo.classList.add('ig-modal--ocupado');
       const subidos = [];
       try {
         const pubId = String(Date.now());
         for (let n = 0; n < canvases.length; n++) {
           mostrar(`Guardando lámina ${n + 1} de ${canvases.length}…`);
           const r = storageRef(storage, `instagram-programadas/${u.uid}/${pubId}/${String(n + 1).padStart(2, '0')}.jpg`);
-          await uploadBytes(r, await canvasABlob(canvases[n]), { contentType: 'image/jpeg' });
+          await uploadBytes(r, await canvasABlob(final(n)), { contentType: 'image/jpeg' });
           subidos.push(r);
         }
         mostrar('Programando…');
-        await llamarInstagram('programarCarrusel', { id: pubId, laminas: canvases.length, caption: $('[data-caption]').value, titulo: String(pieza.titulo || areas[0].value || ''), para }, 90000);
+        await llamarInstagram('programarCarrusel', { id: pubId, laminas: canvases.length, caption: $('[data-caption]').value, titulo: String(pieza.titulo || textoDe(0) || ''), para }, 90000);
         ocupado = false;
         $('[data-programacion]').classList.add('hidden');
         estado.className = 'ig-modal__estado';
@@ -351,6 +415,7 @@ export async function abrirDisenoCarrusel(pieza) {
         subidos.forEach(r => deleteObject(r).catch(() => {}));
         ocupado = false;
         fondo.querySelectorAll('button, textarea, input, select').forEach(el => { el.disabled = false; });
+      fondo.classList.remove('ig-modal--ocupado');
         mostrar((err && err.message) || 'No se pudo programar. Intenta de nuevo.', true);
       }
     });
@@ -359,9 +424,9 @@ export async function abrirDisenoCarrusel(pieza) {
   // Publicar: primero se pide confirmación explícita
   $('[data-publicar]').addEventListener('click', () => {
     if (!estadoIg) { mostrar(cuenta ? 'Primero conecta la cuenta de Instagram de UNEQ en la Configuración del Laboratorio UNEQ.' : 'Primero conecta tu Instagram en el panel de arriba del Laboratorio.', true); return; }
-    if (areas.some(a => !a.value.trim())) { mostrar('Ninguna lámina puede quedar vacía.', true); return; }
+    if (hayVacias()) { mostrar('Ninguna lámina puede quedar vacía.', true); return; }
     mostrar('');
-    $('[data-confirmar-texto]').textContent = `Se publicarán ${canvases.length} láminas en @${estadoIg.username} con el texto que ves. Después podrás borrarlas solo desde Instagram. ¿Publicar ahora?`;
+    $('[data-confirmar-texto]').textContent = `Se publicarán ${canvases.length} láminas en @${estadoIg.username} con el texto que ves. Después podrás borrarlas solo desde Instagram.${avisoEjemplos()} ¿Publicar ahora?`;
     $('[data-acciones]').classList.add('hidden');
     $('[data-confirmar]').classList.remove('hidden');
   });
@@ -371,6 +436,7 @@ export async function abrirDisenoCarrusel(pieza) {
     if (ocupado) return;
     ocupado = true;
     fondo.querySelectorAll('button, textarea, input, select').forEach(el => { el.disabled = true; });
+    fondo.classList.add('ig-modal--ocupado');
     const subidos = [];
     try {
       const pubId = String(Date.now());
@@ -378,7 +444,7 @@ export async function abrirDisenoCarrusel(pieza) {
       for (let n = 0; n < canvases.length; n++) {
         mostrar(`Subiendo lámina ${n + 1} de ${canvases.length}…`);
         const r = storageRef(storage, `instagram-temp/${u.uid}/${pubId}/${String(n + 1).padStart(2, '0')}.jpg`);
-        await uploadBytes(r, await canvasABlob(canvases[n]), { contentType: 'image/jpeg' });
+        await uploadBytes(r, await canvasABlob(final(n)), { contentType: 'image/jpeg' });
         subidos.push(r);
         urls.push(await getDownloadURL(r));
       }
@@ -406,6 +472,7 @@ export async function abrirDisenoCarrusel(pieza) {
       subidos.forEach(r => deleteObject(r).catch(() => {}));
       ocupado = false;
       fondo.querySelectorAll('button, textarea, input, select').forEach(el => { el.disabled = false; });
+      fondo.classList.remove('ig-modal--ocupado');
       $('[data-confirmar]').classList.add('hidden');
       $('[data-acciones]').classList.remove('hidden');
       mostrar((err && err.message) || 'No se pudo publicar. Intenta de nuevo.', true);
