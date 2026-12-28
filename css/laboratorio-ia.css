@@ -987,5 +987,4 @@
 .lab-paleta__color { display: inline-flex; align-items: center; gap: 2px; }
 .lab-paleta__color label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
 .lab-paleta__color input[type=color] { width: 40px; height: 34px; padding: 2px; border: 1px solid var(--color-border); border-radius: 8px; background: #fff; cursor: pointer; }
-.lab-paleta__codigo { width: 92px; height: 34px; padding: 4px 8px; font-size: 13px; text-transform: uppercase; border: 1px solid var(--color-border); border-radius: 8px; background: #fff; color: #111; }
 .lab-paleta__color button { border: 0; background: none; color: inherit; font-size: 18px; line-height: 1; cursor: pointer; padding: 4px 6px; }
