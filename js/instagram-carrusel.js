@@ -93,9 +93,9 @@ function coloresGuardados() {
 }
 
 // La marca de la persona, con su paleta por encima si eligió una.
-async function marcaConPaleta(claveIg, usuarioIg, cuenta) {
+async function marcaConPaleta(claveIg, usuarioIg) {
   const marca = await leerMarca(claveIg, usuarioIg);
-  const [tono1, tono2] = cuenta ? [] : paletaActual();
+  const [tono1, tono2] = paletaActual();   // en el Laboratorio UNEQ es la paleta de UNEQ
   if (tono1) Object.assign(marca, { color1: tono1, color2: tono2 || tono1 });
   return marca;
 }
@@ -129,7 +129,7 @@ export async function vistaConPlantilla(tarjeta, pieza, origen) {
       return;
     }
     const estadoIg = await leerEstadoIg(claveIg);
-    const marca = await marcaConPaleta(claveIg, estadoIg && estadoIg.username, cuenta);
+    const marca = await marcaConPaleta(claveIg, estadoIg && estadoIg.username);
     await cargarFuente(FUENTES[marca.fuente]);
     lienzos.forEach((c, n) => {
       const ctx = c.getContext('2d');
@@ -153,7 +153,7 @@ export async function abrirDisenoCarrusel(pieza, opciones = {}) {
   const cuenta = cuentaCompartida;                 // '' = su propia cuenta; 'uneq' = la cuenta compartida del equipo
   const claveIg = cuenta || u.uid;
   const estadoIg = await leerEstadoIg(claveIg);
-  const marca = await marcaConPaleta(claveIg, estadoIg && estadoIg.username, cuenta);
+  const marca = await marcaConPaleta(claveIg, estadoIg && estadoIg.username);
   let guardarTimer = null, ocupado = false, modificado = false;
   const clave = claveDiseno(claveIg, opciones.origen);
   const guardado = await leerDiseno(clave);
