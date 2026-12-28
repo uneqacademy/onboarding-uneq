@@ -1237,7 +1237,7 @@ export async function cargarBoxAlumno() {
   const LIMITES_BOX_POR_PROGRAMA = {
     open: { total: 3, porMentor: 1 },
     begin: { total: 5, porMentor: 1 },
-    next: { total: 8, porMentor: 3 },
+    next: { total: 8, porMentor: 2 },
     exit: { total: 8, porMentor: 3 }
   };
   const limite = LIMITES_BOX_POR_PROGRAMA[programaBox] || LIMITES_BOX_POR_PROGRAMA.next;
