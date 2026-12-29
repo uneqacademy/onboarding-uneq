@@ -13,6 +13,7 @@
    corresponde. Todo texto que viene de la base o de la IA se escapa.
    ============================================================ */
 
+import { conectarGastoIA } from './gasto-ia.js';
 import { montarActivos } from './activos-uneq.js';
 import { db, auth, app } from './firebase-config.js';
 import { escaparHtml } from './util-html.js';
@@ -1657,7 +1658,6 @@ function htmlEtapas() {
             <div class="lab-etapa__num">${n + 1}</div>
             <strong>${esc(e.nombre)}</strong>
             <p class="text-soft">${esc(e.descripcion)}</p>
-            <div class="lab-chips">${e.formatos.map(f => `<span class="lab-chip">${esc((datos.formatos[f] || {}).nombre || f)}</span>`).join('')}</div>
             ${!abierta ? `<p class="lab-etapa__estado">🔒 ${esc(textoEstadoEtapa(id))}</p>` : botonesEtapa(id, e)}
           </div>`;
         }).join('')}
@@ -1963,6 +1963,7 @@ function faseDe(ciclo) {
 }
 
 async function cargarComoStaff(role) {
+  rolStaff = role;
   const el = rootEl();
   el.innerHTML = '<p class="text-soft">Cargando alumnos…</p>';
   try {
@@ -1990,9 +1991,12 @@ async function cargarComoStaff(role) {
   }
 }
 
+let rolStaff = '';
+
 function pintarStaff() {
   const el = rootEl();
   el.innerHTML = `
+    ${rolStaff === 'director' ? '<details class="lab-gasto panel solo-director-pleno" id="lab-gasto"><summary>Gasto de la IA</summary><div id="gasto-ia-cuerpo"></div></details>' : ''}
     <div class="lab-staff">
       <aside class="lab-staff__lista panel">
         <input type="search" id="lab-buscar" placeholder="Buscar alumno…" autocomplete="off">
@@ -2013,6 +2017,7 @@ function pintarStaff() {
   };
   document.getElementById('lab-buscar').addEventListener('input', pintarLista);
   pintarLista();
+  conectarGastoIA(document.getElementById('lab-gasto'));
 }
 
 async function verAlumno(alumnoId) {

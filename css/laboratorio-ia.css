@@ -995,3 +995,14 @@
 .lab-idea-fila label { display: flex; flex-direction: column; gap: 4px; margin: 0; font-size: 12px; flex: 1 1 130px; }
 .lab-idea-fila label:first-of-type { flex: 2 1 210px; }
 .lab-idea-fila select { width: 100%; }
+
+/* Gasto de la IA (Director Académico), arriba de la lista de alumnos. */
+.lab-gasto { margin-bottom: 16px; padding: 14px 18px; }
+.lab-gasto > summary { cursor: pointer; font-weight: 700; font-size: 16px; }
+.lab-gasto #gasto-ia-cuerpo { margin-top: 14px; }
+#view-laboratorio-ia .lab-gasto { background: var(--lab-panel); border-color: var(--lab-borde); color: var(--lab-texto); }
+#view-laboratorio-ia .lab-gasto :is(summary, h4, label, td, th, div) { color: var(--lab-texto); }
+#view-laboratorio-ia .lab-gasto .text-soft { color: var(--lab-suave); }
+#view-laboratorio-ia .lab-gasto :is(select, input) { background: rgba(5, 10, 28, 0.8); color: var(--lab-texto); border: 1px solid var(--lab-borde); color-scheme: dark; }
+#view-laboratorio-ia .lab-gasto .btn--ghost { color: var(--lab-texto); border-color: var(--lab-borde); background: transparent; }
+#view-laboratorio-ia .lab-gasto :is(td, th) { border-color: var(--lab-borde); background: transparent; padding: 6px 8px; }
