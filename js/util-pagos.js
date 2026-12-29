@@ -43,6 +43,23 @@ export function cuotaVencida(cuota) {
   return cuota.fecha <= hoyISO();
 }
 
+// Días de atraso desde que una cuota sin pagar llegó a su vencimiento. «Bloqueado Por Pago» aparece solo
+// cuando la cuota pendiente más atrasada lleva esta cantidad de días (o más) sin pagarse.
+export const DIAS_PARA_BLOQUEO_PAGO = 15;
+
+// Días de atraso de la cuota sin pagar más antigua del acuerdo (0 si no hay ninguna vencida).
+export function diasDeAtraso(acuerdo, hoy = hoyISO()) {
+  const dia = 86400000;
+  const hoyMs = Date.parse(hoy + 'T00:00:00Z');
+  let max = 0;
+  Object.values((acuerdo && acuerdo.cuotas) || {}).forEach((c) => {
+    if (!c || c.estado === 'pagada' || !c.fecha) return;
+    const d = Math.floor((hoyMs - Date.parse(c.fecha + 'T00:00:00Z')) / dia);
+    if (d > max) max = d;
+  });
+  return max;
+}
+
 // Todo lo que la matriz y la ficha necesitan saber de un acuerdo.
 export function resumenAcuerdo(acuerdo) {
   const a = acuerdo || {};
