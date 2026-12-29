@@ -46,6 +46,9 @@ html body .ig-panel.ig-panel .btn.btn--ghost:hover { background: rgba(255,255,25
 .baul-opcion span { font-size: 13px; color: #9fb2e6; }
 .baul-opcion--auto { background: linear-gradient(135deg, #2f76ff, #b52ad0); border-color: transparent; font-weight: 700; }
 
+.lab-idea-fila label.lab-idea-historia.hidden { display: none; }
+.lab-idea-fila label.lab-idea-historia { flex-basis: 100%; }
+
 /* Ángulo 0 «Mi historia». */
 .lab-ac__cero.lab-ac__cero { width: 100%; margin-bottom: 10px; }
 .lab-ac__cero:disabled { opacity: .55; cursor: not-allowed; }
