@@ -28,6 +28,7 @@ export async function montarBio(el, botonCabecera) {
             <button type="button" class="btn btn--ghost" data-editar>${editando ? 'Cancelar' : 'Editar'}</button>`}
           ${editando ? '' : '<button type="button" class="btn btn--ghost" data-copiar>Copiar</button>'}
         </div>
+        <p class="ig-bio__enlace">🔗 <strong>Agrega tu link en Instagram:</strong> sin él, tu invitación no lleva a ninguna parte. Entra a «Editar perfil» → «Enlaces» → «Agregar enlace externo».</p>
         ${bio.aprobada ? '<p class="ig-bio__nota">Para usarla: en Instagram, «Editar perfil» → «Biografía», y pégala.</p>' : ''}
         ${aviso ? `<p class="lab-error">${esc(aviso)}</p>` : ''}
       </div>`;
