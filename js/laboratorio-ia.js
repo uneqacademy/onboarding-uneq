@@ -42,7 +42,8 @@ const estrategiaServidor = httpsCallable(functions, 'laboratorioEstrategia', { t
 // Modo UNEQ: el mismo Laboratorio, pero para la marca (Laboratorio UNEQ). Todas las llamadas al servidor llevan `uneq: true`.
 // El Alumno Demo no tiene tope diario.
 const textoContador = () => datos.esDemo ? `Generaciones de hoy: ${datos.usosHoy} (Demo sin límite)` : `Generaciones de hoy: ${datos.usosHoy}/${datos.limiteDia}`;
-const marcarPagadas = (g) => (g.tipoContenido === 'pagado' ? (g.piezas || []).map(p => ({ ...p, pagada: true })) : g.piezas || []);
+// Cada contenido lleva su etapa y si es pagado (lo usa «Copiar Prompt»). Se anota sobre el mismo objeto para no perder ediciones.
+const marcarPagadas = (g) => (g.piezas || []).map(p => (p ? Object.assign(p, { etapaGen: g.etapa || '', pagada: g.tipoContenido === 'pagado' }) : p));
 let modoUneq = false;
 const conFase = (pedido) => {
   if (modoUneq) return { ...pedido, uneq: true };

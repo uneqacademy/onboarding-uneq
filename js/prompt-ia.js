@@ -22,8 +22,48 @@ function fotos(conImagenes, unidad) {
     : '- SIN fotos ni personas: usa fondos de color, formas simples y, si ayuda, íconos sencillos. El protagonista es el texto.';
 }
 
+/* Para qué sirve el contenido según su etapa: la IA lo usa para decidir jerarquía, tono visual y peso del llamado a la acción. */
+const ETAPAS = {
+  atraccion: {
+    nombre: 'Atracción',
+    objetivo: 'Que personas que todavía no me conocen se detengan, se identifiquen y me sigan. Todavía NO se vende nada.',
+    diseno: 'Máximo contraste y curiosidad: el gancho es lo primero que se ve. Nada que parezca publicidad, precio ni oferta.'
+  },
+  conexion: {
+    nombre: 'Conexión',
+    objetivo: 'Construir vínculo y confianza: que me conozcan, sientan que los entiendo y lleguen hasta el final. Todavía NO se vende.',
+    diseno: 'Cálido, cercano y humano: tonos amables, mucho aire y lectura tranquila. Nada agresivo ni de oferta.'
+  },
+  encuentro: {
+    nombre: 'Encuentro',
+    objetivo: 'Que la persona dé el paso de acercarse: comentar, escribir, registrarse o unirse, según lo que pida el llamado a la acción. Se da valor, sin cerrar una venta.',
+    diseno: 'Tiene que sentirse como una invitación clara: el llamado a la acción destaca y se entiende qué hacer en un segundo.'
+  },
+  venta: {
+    nombre: 'Venta',
+    objetivo: 'Que la persona decida comprar: claridad sobre la propuesta, confianza y un llamado directo a la acción.',
+    diseno: 'Ordenado y seguro: la propuesta se entiende de inmediato y el botón es muy visible. Sin urgencia, precios ni resultados que no estén en los textos.'
+  }
+};
+
+function objetivo(pieza) {
+  const e = ETAPAS[pieza.etapaGen];
+  const pagado = pieza.pagada || !!pieza.anuncio;
+  const lineas = [
+    e ? `- Etapa: ${e.nombre}.` : '',
+    pagado ? '- Tipo: ANUNCIO PAGADO para Meta Ads (Facebook e Instagram).' : '- Tipo: publicación orgánica de Instagram.',
+    e ? `- Objetivo: ${e.objetivo}` : '',
+    limpio(pieza.titulo) ? `- Idea central (no la escribas en la imagen): ${limpio(pieza.titulo)}` : '',
+    e ? `- Cómo debe verse para lograrlo: ${e.diseno}` : '',
+    pagado ? '- Como anuncio: debe detener el dedo en menos de un segundo, con un solo mensaje principal, poco texto a la vista y el llamado a la acción evidente. Respeta las políticas de publicidad de Meta: nada de «antes y después», promesas exageradas, botones o notificaciones falsas, ni frases que señalen atributos personales de quien mira.' : ''
+  ].filter(Boolean);
+  const texto = limpio(pagado ? pieza.anuncio : pieza.descripcion);
+  if (texto) lineas.push(`- Contexto: este es el texto que acompañará a la imagen. Úsalo solo para entender el tono; NO lo escribas en la imagen:\n"""\n${texto}\n"""`);
+  return `OBJETIVO DE ESTE CONTENIDO\n${lineas.join('\n')}`;
+}
+
 const BASE = `MEDIDAS Y FORMATO
-- Tamaño exacto: 1080 × 1350 píxeles (vertical, 4:5, para publicación de Instagram). JPG o PNG.
+- Tamaño exacto: 1080 × 1350 píxeles (vertical, 4:5, para Instagram). JPG o PNG.
 - Deja un margen libre de al menos 90 píxeles en todos los bordes.`;
 
 const ESTILO = `ESTILO
@@ -38,6 +78,8 @@ export function promptCarrusel(pieza, { paleta = [], conImagenes = false } = {})
   const laminas = (pieza.laminas || []).map(limpio);
   const n = laminas.length;
   return `Actúa como un diseñador experto en carruseles de Instagram. Crea las imágenes finales de un carrusel de ${n} láminas.
+
+${objetivo(pieza)}
 
 ${BASE}
 - Entrega ${n} imágenes SEPARADAS (una por lámina), no una sola imagen con todas juntas. Numéralas 01, 02, 03… en ese orden.
@@ -63,7 +105,9 @@ Genera las ${n} láminas una por una, en orden. Antes de entregar cada una, revi
 export function promptImagen(pieza, { paleta = [], conImagenes = false } = {}) {
   const partes = [['Título (lo más grande)', pieza.titular], ['Texto de apoyo', pieza.apoyo], ['Dato secundario', pieza.sesion], ['Botón o llamado a la acción (dentro de un botón destacado)', pieza.boton]]
     .filter(([, t]) => limpio(t));
-  return `Actúa como un diseñador experto en publicaciones de Instagram. Crea UNA imagen estática final.
+  return `Actúa como un diseñador experto en publicaciones de Instagram. Crea UNA imagen estática final${pieza.pagada || pieza.anuncio ? ' para un anuncio' : ''}.
+
+${objetivo(pieza)}
 
 ${BASE}
 

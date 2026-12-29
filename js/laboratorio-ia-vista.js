@@ -138,15 +138,14 @@ async function copiarAlPortapapeles(texto) {
 // Con el editor de Instagram, ese botón reemplaza a «Editar» y a los de copiar.
 const conEditorInstagram = (p) => p.tipo === 'carrusel' && (p.laminas || []).length >= 2 && puedePublicarInstagram();
 
-// «Copiar Prompt» y la subida del diseño final: solo en contenidos orgánicos (no en los pagados).
+// «Copiar Prompt» va en orgánicos y pagados; subir el diseño final, solo en orgánicos (los pagados se suben en Meta Ads).
 const esOrganica = (p) => !p.pagada && !p.anuncio;
 function htmlPrompt(p, i) {
-  if (!esOrganica(p)) return '';
   return `<div class="lab-prompt">
       <label class="lab-prompt__fotos"><input type="checkbox" data-prompt-fotos> Lo quiero con mis fotos</label>
       <button type="button" class="btn btn--ghost lab-btn-copiar" data-prompt data-pieza="${i}">Copiar Prompt</button>
-      <p class="text-soft lab-prompt__nota">Pégalo en ChatGPT, Gemini u otra IA para crear el diseño. Si marcaste las fotos, adjúntalas en el mismo mensaje.</p>
-    </div>${puedePublicarInstagram() && !enCuentaCompartida() ? `<div data-ig-finales data-pieza="${i}"></div>` : ''}`;
+      <p class="text-soft lab-prompt__nota">Pégalo en ChatGPT, Gemini u otra IA para crear el diseño. Si marcaste las fotos, adjúntalas en el mismo mensaje.${esOrganica(p) ? '' : ' Después sube el diseño en Meta Ads.'}</p>
+    </div>${esOrganica(p) && puedePublicarInstagram() && !enCuentaCompartida() ? `<div data-ig-finales data-pieza="${i}"></div>` : ''}`;
 }
 
 function htmlCarrusel(p, i) {
