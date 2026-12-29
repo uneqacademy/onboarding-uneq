@@ -28,6 +28,7 @@ import { conectarVideoReels } from './video-reel.js';
 import { usarCuentaInstagram } from './instagram-carrusel.js';
 import { montarPestanasLab, ocultarPestanasLab } from './instagram-calendario.js';
 import { elegirHistoria } from './baul-historias.js';
+import { baulApi } from './baul-api.js';
 import { getFaseDemo, getH2F4Demo, getH4F4Demo } from './demo.js';
 import { htmlPiezas, conectarPiezas, fijarContextoVista, fijarWhatsappVenta, fijarImagenesVista, enlazarAcordeon, cerrarOtrasPeticiones, hayEdicionesSinGuardar, descartarEdiciones } from './laboratorio-ia-vista.js';
 
@@ -857,7 +858,9 @@ async function generarRapidoAC(etapa, btn) {
       return;
     }
     const permitidos = (datos.etapas[etapa] || {}).formatos || ['reel'];
-    const piezasAC = planPiezasAC(aprobados, g ? g.sel : [], g ? g.formatos : [], permitidos);
+    const usaCero = conAnguloCero(etapa) && !!g && g.sel.includes(ID_ANGULO_CERO);
+    if (usaCero) await revisarBaul();
+    const piezasAC = planPiezasAC(aprobados, g ? g.sel : [], g ? g.formatos : [], permitidos, usaCero && hayHistorias ? [ANGULO_CERO] : []);
     if (!piezasAC.length) {
       datos.angulosAC = { ...(datos.angulosAC || {}), [etapa]: { total: (r.data.angulos || []).length, aprobados: 0 } };
       refrescarTarjetaAC(etapa);
@@ -911,10 +914,11 @@ const NOMBRES_FORMATO_OPEN = { reel: 'Reel', carrusel: 'Carrusel', imagen: 'Imag
 const formatosOpen = tipo => ((datos.formatosEncuentroOpen || {})[tipo === 'pagado' ? 'pagado' : 'organico']) || ['reel'];
 const formatosAleatorios = permitidos => [0, 1, 2].map(() => permitidos[Math.floor(Math.random() * permitidos.length)]);
 // Los 3 contenidos (formato + ángulo) según lo elegido: ninguno = últimos 3 aprobados; uno = 3 de ese; 2 o 3 = 1 por ángulo.
-function planPiezasAC(aprobados, sel, formatos, permitidos) {
-  if (!aprobados.length) return [];
-  const elegidos = (sel || []).map(id => aprobados.find(a => a.id === id)).filter(Boolean).slice(0, 3);
-  const usados = elegidos.length ? elegidos : aprobados.slice(-3);
+function planPiezasAC(aprobados, sel, formatos, permitidos, extras = []) {
+  const disponibles = [...extras, ...aprobados];
+  const elegidos = (sel || []).map(id => disponibles.find(a => a.id === id)).filter(Boolean).slice(0, 3);
+  const usados = elegidos.length ? elegidos : aprobados.slice(-3);   // el ángulo 0 solo entra si se elige
+  if (!usados.length) return [];
   const fs3 = [0, 1, 2].map(i => (permitidos.includes((formatos || [])[i]) ? formatos[i] : permitidos[0]));
   return [0, 1, 2].map(i => ({ formato: fs3[i], angulo: (elegidos.length === 1 ? elegidos[0] : usados[i % usados.length]).id }));
 }
@@ -975,14 +979,24 @@ function pintarOpcionesAC() {
   const open = esEncuentroOpen();
   const permitidos = open ? formatosOpen(selAC.tipo) : ((datos.etapas[etapaPanel] || {}).formatos || ['reel']);
   const nombreFormato = f => (open ? NOMBRES_FORMATO_OPEN[f] : (datos.formatos[f] || {}).nombre) || f;
-  selAC.sel = selAC.sel.filter(id => aprobados.some(a => a.id === id)).slice(0, maxAngulosAC());
+  const hayCero = conAnguloCero(etapaPanel);
+  if (hayCero && hayHistorias === null) revisarBaul().then(() => { if (esAC()) pintarOpcionesAC(); });
+  const disponibles = hayCero && hayHistorias !== false ? [ANGULO_CERO, ...aprobados] : aprobados;
+  selAC.sel = selAC.sel.filter(id => disponibles.some(a => a.id === id)).slice(0, maxAngulosAC());
   // Ninguno elegido = los últimos 3 aprobados. Uno = 3 contenidos de ese ángulo. Dos o tres = 1 por ángulo.
-  const elegidos = selAC.sel.map(id => aprobados.find(a => a.id === id));
+  const elegidos = selAC.sel.map(id => disponibles.find(a => a.id === id));
   const usados = elegidos.length ? elegidos : aprobados.slice(-3);
   const anguloDe = i => (elegidos.length === 1 ? elegidos[0] : usados[i % usados.length]);
   selAC.formatos = selAC.formatos.map(f => (permitidos.includes(f) ? f : permitidos[0]));
   guardarSeleccionAC(etapaPanel);
-  const puede = aprobados.length > 0;
+  // Con el ángulo 0 elegido se puede crear aunque todavía no haya ángulos aprobados (espera a saber si hay historias).
+  const puede = usados.length > 0 && (hayHistorias === true || !selAC.sel.includes(ID_ANGULO_CERO));
+  const ceroPuesto = selAC.sel.includes(ID_ANGULO_CERO);
+  const htmlCero = !hayCero ? '' : `
+    <button type="button" class="lab-ac__op lab-ac__cero ${ceroPuesto ? 'lab-ac__op--sel' : ''}" data-ac-cero aria-pressed="${ceroPuesto}" ${hayHistorias ? '' : 'disabled'}>
+      <span class="lab-ac__op-t"><strong>Ángulo 0:</strong> Mi historia 📖</span>
+      <span class="lab-ac__op-f">${ceroPuesto ? '✓ ' : ''}${hayHistorias ? 'Desde tu Baúl' : hayHistorias === false ? 'Agrega una historia en tu Baúl para activarlo' : 'Revisando tu Baúl…'}</span>
+    </button>`;
   const varios = permitidos.length > 1;
   const tieneReel = permitidos.includes('reel'), tieneCarrusel = permitidos.includes('carrusel');
   const palabraOpen = ((datos.estrategiaOpen || {}).palabra) || '';
@@ -1034,7 +1048,8 @@ function pintarOpcionesAC() {
 
   cont.innerHTML = `
     <h5>¿Con qué ángulo?</h5>
-    ${puede ? `
+    ${htmlCero}
+    ${aprobados.length || elegidos.length ? `
       <button type="button" class="btn btn--ghost lab-ac__abrir" data-ac-abrir aria-expanded="${selAC.abierto}">${selAC.abierto ? 'Cerrar la lista ▴' : 'Elegir ángulos ▾'}</button>
       ${selAC.abierto ? `
         <div class="lab-ac__picker">
@@ -1069,6 +1084,12 @@ function pintarOpcionesAC() {
     ${puede ? '' : '<p class="text-soft lab-pagado__nota">El botón se activa cuando tengas al menos un ángulo aprobado.</p>'}
     <button type="button" class="btn btn--primary lab-ac__generar" id="lab-ac-generar" data-generar-pagado ${puede && total > 0 && total <= MAX_PIEZAS_UNEQ_AC ? '' : 'disabled'}>Generar contenidos</button>`;
 
+  cont.querySelector('[data-ac-cero]')?.addEventListener('click', () => {
+    if (selAC.sel.includes(ID_ANGULO_CERO)) { selAC.sel = selAC.sel.filter(x => x !== ID_ANGULO_CERO); selAC.aviso = ''; }
+    else if (selAC.sel.length >= maxAngulosAC()) selAC.aviso = `Puedes elegir hasta ${maxAngulosAC()} ángulos. Quita uno de abajo para elegir otro.`;
+    else { selAC.sel.push(ID_ANGULO_CERO); selAC.aviso = ''; }
+    pintarOpcionesAC();
+  });
   const abrir = cont.querySelector('[data-ac-abrir]');
   if (abrir) abrir.addEventListener('click', () => { selAC.abierto = !selAC.abierto; selAC.aviso = ''; pintarOpcionesAC(); });
   const buscar = cont.querySelector('[data-ac-buscar]');
@@ -1842,7 +1863,20 @@ const nombreTipoUneq = (t) => (modoUneq ? ({ organico: ' · Orgánico', pagado: 
 function llevaHistoria(extra) {
   if (!extra) return false;
   const piezas = extra.piezasAC || extra.piezasOpen || (((datos.recetas || {})[extra.receta] || {}).piezas) || [];
-  return Object.values(piezas).some(p => p && (p.formato === 'historia' || p.formatoId === 'historia'));
+  return Object.values(piezas).some(p => p && (p.formato === 'historia' || p.formatoId === 'historia' || p.angulo === ID_ANGULO_CERO));
+}
+
+/* Ángulo 0 «Mi historia» (Atracción y Conexión, solo Alumno Demo): no se guarda con los demás ángulos; existe en pantalla
+   mientras haya historias en el Baúl y nunca se elige solo. */
+const ID_ANGULO_CERO = 'historia';
+const ANGULO_CERO = { id: ID_ANGULO_CERO, numero: 0, titulo: 'Mi historia', aprobado: true };
+const conAnguloCero = (etapa) => !modoUneq && esModoDemo() && (etapa === 'atraccion' || etapa === 'conexion');
+let hayHistorias = null;   // null = todavía no se sabe
+document.addEventListener('lab:baul', () => { hayHistorias = null; });
+
+async function revisarBaul() {
+  try { hayHistorias = ((await baulApi('listar')).historias || []).length > 0; }
+  catch (err) { console.error('Baúl:', err); hayHistorias = false; }
 }
 
 document.addEventListener('lab:credito', () => {   // la Bio también gasta una generación

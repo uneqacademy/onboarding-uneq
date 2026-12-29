@@ -57,6 +57,7 @@ export async function montarBaul(el) {
       const r = await baulApi('guardar', { id: editando || '', titulo: form.titulo.value, texto: form.texto.value });
       historias = editando ? historias.map(h => (h.id === editando ? r.historia : h)) : [r.historia, ...historias];
       editando = null; aviso = ''; pintar();
+      document.dispatchEvent(new CustomEvent('lab:baul'));
     } catch (err) {   // sin repintar: así no se pierde lo escrito
       boton.disabled = false; boton.textContent = 'Guardar historia';
       let p = form.querySelector('.lab-error');
@@ -68,7 +69,7 @@ export async function montarBaul(el) {
   async function borrar(id, boton) {
     if (!confirm('¿Borrar esta historia? No se puede recuperar.')) return;
     boton.disabled = true;
-    try { await baulApi('borrar', { id }); historias = historias.filter(h => h.id !== id); aviso = ''; }
+    try { await baulApi('borrar', { id }); historias = historias.filter(h => h.id !== id); aviso = ''; document.dispatchEvent(new CustomEvent('lab:baul')); }
     catch (err) { aviso = mensajeBaul(err, 'No se pudo borrar. Intenta de nuevo.'); }
     pintar();
   }
