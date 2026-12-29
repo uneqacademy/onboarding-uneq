@@ -23,6 +23,7 @@ import { abrirSubirSesion, abrirSesionComoDireccion, pintarPortadaSesiones } fro
 import { getCurrentRole, setNav } from './main.js';
 import { actualizarCampanaEquipo } from './notificaciones-equipo.js';
 import { programaLabel, estadoGeneral } from './ciclos.js';
+import { diasDeAtraso } from './util-pagos.js';
 import { textoPrograma, etiquetaProgramaHtml } from './etiqueta-programa.js';
 
 export const PLACEHOLDER_FOTO_PERFIL = 'data:image/svg+xml;utf8,' + encodeURIComponent(
@@ -682,14 +683,16 @@ export async function cargarAlumnosMentor() {
   const tbody = document.getElementById('tabla-matriz-mentor');
   if (!tbody) return;
 
-  const [alumnosSnap, ciclosSnap, usuariosSnap] = await Promise.all([
+  const [alumnosSnap, ciclosSnap, usuariosSnap, acuerdosSnap] = await Promise.all([
     get(ref(db, 'alumnos')),
     get(ref(db, 'ciclos')),
-    get(ref(db, 'usuarios'))
+    get(ref(db, 'usuarios')),
+    get(ref(db, 'acuerdosPago')).catch(() => null) // solo para el estado «Bloqueado Por Pago»
   ]);
   const alumnos = alumnosSnap.exists() ? alumnosSnap.val() : {};
   const ciclos = ciclosSnap.exists() ? ciclosSnap.val() : {};
   const usuarios = usuariosSnap.exists() ? usuariosSnap.val() : {};
+  const acuerdos = acuerdosSnap && acuerdosSnap.exists() ? acuerdosSnap.val() : {};
 
   // Igual que en las otras tablas — 2 personas que comparten el mismo
   // ciclo ("socias") aparecen como 1 sola fila con nombre combinado,
@@ -710,7 +713,7 @@ export async function cargarAlumnosMentor() {
         .map(a => `${a.nombre || ''} ${a.apellido || ''}`.trim())
         .filter(Boolean)
         .join(' y ') || '(sin nombre)';
-      return { alumno, ciclo, nombreCompleto, coachNombre };
+      return { alumno, ciclo, nombreCompleto, coachNombre, estado: estadoGeneral(ciclo, diasDeAtraso(acuerdos[alumno.cicloActualId])) };
     })
     .filter(Boolean);
 
@@ -738,10 +741,10 @@ function renderMatrizMentor() {
         if (faseActual !== filtroFase) return false;
       }
       if (filtroCoach && !item.coachNombre.toLowerCase().includes(filtroCoach)) return false;
-      if (filtroEstado && estadoGeneral(item.ciclo).clave !== filtroEstado) return false;
+      if (filtroEstado && item.estado.clave !== filtroEstado) return false;
       return true;
     })
-    .forEach(({ alumno, ciclo, nombreCompleto, coachNombre }) => {
+    .forEach(({ alumno, ciclo, nombreCompleto, coachNombre, estado }) => {
       const fase = FASE_LABELS[ciclo.faseMetodologia] || 'Sin definir';
       const tr = document.createElement('tr');
       tr.innerHTML = `
@@ -750,7 +753,7 @@ function renderMatrizMentor() {
         <td>${textoPrograma(programaLabel(ciclo.programa), ciclo)}</td>
         <td>${fase}</td>
         <td>${escaparHtml(coachNombre)}</td>
-        <td><span class="badge ${estadoGeneral(ciclo).clase}">${escaparHtml(estadoGeneral(ciclo).texto)}</span></td>
+        <td><span class="badge ${estado.clase}">${escaparHtml(estado.texto)}</span></td>
         <td><button class="btn btn--ghost btn-ver-mas-alumno" style="font-size:11px; padding:4px 8px;">Ver más</button></td>`;
       tbody.appendChild(tr);
 

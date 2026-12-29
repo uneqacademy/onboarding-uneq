@@ -26,6 +26,7 @@ import { cargarTestParaCiclo } from './test.js';
 import { cargarAcuerdoParaCiclo } from './pagos.js';
 import { cargarBitacoraParaCiclo } from './bitacora.js';
 import { generarPdfAcuerdo } from './pdf-acuerdo.js';
+import { diasDeAtraso } from './util-pagos.js';
 import './respaldo.js';
 import { cargarMiEvaluacionCoach } from './coaches.js';
 import { cargarDashboardMentor, cargarAlumnosMentor, cargarPerfilMentor, cargarMentoriasView, cargarBoxMentor } from './mentores.js';
@@ -114,6 +115,10 @@ function formatFecha(fechaStr) {
   const fecha = new Date(fechaStr + 'T00:00:00');
   return new Intl.DateTimeFormat('es-CL', { day: '2-digit', month: 'short', year: 'numeric' }).format(fecha);
 }
+
+// Días de atraso por ciclo (de acuerdosPago), para el estado «Bloqueado Por Pago». Se llena al cargar las listas y la ficha.
+let atrasosPorCiclo = {};
+const atrasoDeCiclo = (cicloId) => (cicloId && atrasosPorCiclo[cicloId]) || 0;
 
 function claseBadgeEstadoAlumno(estado) {
   if (estado === 'en_proceso_matricula') return 'badge--pendiente';
@@ -448,7 +453,7 @@ function crearFilaAlumno(alumnoId, alumno, ciclo, columnas, acuerdo, nombreOverr
 
   let html = `<td><img src="${escaparHtml(alumno.fotoUrl || PLACEHOLDER_FOTO)}" alt="" style="width:28px; height:28px; border-radius:50%; object-fit:cover; vertical-align:middle; margin-right:8px;">${escaparHtml(nombreCompleto)}</td>`;
   if (columnas.coach) html += `<td>${escaparHtml(coachNombre)}</td>`;
-  const estadoGen = estadoGeneral(ciclo);
+  const estadoGen = estadoGeneral(ciclo, atrasoDeCiclo(alumno.cicloActualId));
   html += `<td>${programa}</td><td><span class="badge ${estadoGen.clase}">${escaparHtml(estadoGen.texto)}</span>${indicadorDiasEnEstado(ciclo)}</td>`;
   if (columnas.onboarding) html += celdaOnboardingAlumno(alumno);
   if (columnas.fase) {
@@ -494,7 +499,7 @@ function pasaFiltrosDirector(alumno, ciclo, prefijo) {
 
   if (fCoach && (!ciclo || ciclo.coachId !== fCoach)) return false;
   if (fPrograma && (!ciclo || ciclo.programa !== fPrograma)) return false;
-  if (fEstado && (!ciclo || estadoGeneral(ciclo).clave !== fEstado)) return false;
+  if (fEstado && (!ciclo || estadoGeneral(ciclo, atrasoDeCiclo(alumno.cicloActualId)).clave !== fEstado)) return false;
   if (fNombre) {
     const nombreCompleto = `${alumno.nombre || ''} ${alumno.apellido || ''}`.toLowerCase();
     if (!nombreCompleto.includes(fNombre)) return false;
@@ -505,12 +510,17 @@ function pasaFiltrosDirector(alumno, ciclo, prefijo) {
 export async function cargarListasAlumnos() {
   const role = getCurrentRole();
   const promesas = [get(ref(db, 'alumnos')), get(ref(db, 'ciclos'))];
-  if (role === 'director' && !esSubdirectora()) promesas.push(get(ref(db, 'acuerdosPago')));
+  // Los acuerdos se leen siempre (para «Bloqueado Por Pago»); los montos de ventas solo los usa el Director pleno.
+  const puedeVerMontos = role === 'director' && !esSubdirectora();
+  promesas.push(get(ref(db, 'acuerdosPago')).catch(() => null));
 
   const [alumnosSnap, ciclosSnap, acuerdosSnap] = await Promise.all(promesas);
   const alumnos = alumnosSnap.exists() ? alumnosSnap.val() : {};
   const ciclos = ciclosSnap.exists() ? ciclosSnap.val() : {};
-  const acuerdos = (acuerdosSnap && acuerdosSnap.exists()) ? acuerdosSnap.val() : {};
+  const todosAcuerdos = (acuerdosSnap && acuerdosSnap.exists()) ? acuerdosSnap.val() : {};
+  atrasosPorCiclo = {};
+  Object.entries(todosAcuerdos).forEach(([cicloId, ac]) => { atrasosPorCiclo[cicloId] = diasDeAtraso(ac); });
+  const acuerdos = puedeVerMontos ? todosAcuerdos : {};
   const uid = auth.currentUser ? auth.currentUser.uid : null;
 
   // --- Si soy coach, reviso si tengo el flag de Coach de Cabecera (BEGIN):
@@ -853,7 +863,11 @@ async function abrirFicha(alumnoId) {
     : '—';
 
   const badge = document.getElementById('ficha-badge-estado');
-  const estadoFicha = estadoGeneral(ciclo);
+  let atrasoFicha = 0;
+  if (ciclo && alumno.cicloActualId) {
+    try { atrasoFicha = diasDeAtraso((await get(ref(db, `acuerdosPago/${alumno.cicloActualId}`))).val()); } catch (e) { atrasoFicha = atrasoDeCiclo(alumno.cicloActualId); }
+  }
+  const estadoFicha = estadoGeneral(ciclo, atrasoFicha);
   badge.textContent = ciclo && ciclo.estadoAlumno === 'en_proceso_matricula' ? labelEstadoAlumno('en_proceso_matricula') : estadoFicha.texto;
   badge.className = 'badge ' + estadoFicha.clase;
 
@@ -940,7 +954,6 @@ async function abrirFicha(alumnoId) {
   document.getElementById('ficha-stepper').innerHTML = renderStepper(estadoProceso);
 
   document.getElementById('panel-marcar-egresado').classList.toggle('hidden', !(role === 'director' && estadoAlumnoActual === 'activo'));
-  actualizarPanelBloqueoPago(ciclo, role);
   actualizarPanelCongelar(ciclo, role);
   document.getElementById('panel-nuevo-ciclo').classList.toggle('hidden', !(role === 'director' && estadoAlumnoActual === 'egresado'));
   if (role === 'director' && estadoAlumnoActual === 'egresado') {
@@ -1740,40 +1753,6 @@ if (btnReactivar) {
       errorEl.classList.remove('hidden');
     } finally {
       btnReactivar.disabled = false;
-    }
-  });
-}
-
-/* --- Bloqueado Por Pago: marca que el Director pone o quita a un alumno activo (solo informa en las listas) --- */
-function actualizarPanelBloqueoPago(ciclo, role) {
-  const panel = document.getElementById('panel-bloqueo-pago');
-  if (!panel) return;
-  const visible = role === 'director' && !!ciclo && ciclo.estadoAlumno === 'activo';
-  panel.classList.toggle('hidden', !visible);
-  if (!visible) return;
-  const bloqueado = ciclo.bloqueadoPorPago === true;
-  document.getElementById('bloqueo-pago-titulo').textContent = bloqueado ? 'Este alumno está marcado como «Bloqueado Por Pago»' : 'Marcar como «Bloqueado Por Pago»';
-  document.getElementById('bloqueo-pago-texto').textContent = bloqueado
-    ? 'Así lo ven en las listas el copiloto y los mentores. Cuando regularice su pago, quita la marca y vuelve a verse «Activo».'
-    : 'Para cuando un alumno tiene pagos pendientes. Es solo una marca visible en las listas (no cambia lo que el alumno puede ver).';
-  const btn = document.getElementById('btn-bloqueo-pago');
-  btn.textContent = bloqueado ? 'Quitar bloqueo' : 'Marcar bloqueado';
-  btn.className = 'btn ' + (bloqueado ? 'btn--primary' : 'btn--danger');
-}
-
-const btnBloqueoPago = document.getElementById('btn-bloqueo-pago');
-if (btnBloqueoPago) {
-  btnBloqueoPago.addEventListener('click', async () => {
-    if (!currentCicloId) return;
-    const snap = await get(ref(db, `ciclos/${currentCicloId}/bloqueadoPorPago`));
-    const ahora = snap.val() === true;
-    btnBloqueoPago.disabled = true;
-    try {
-      await update(ref(db, `ciclos/${currentCicloId}`), { bloqueadoPorPago: ahora ? null : true });
-      await abrirFicha(currentAlumnoId);
-      await cargarListasAlumnos();
-    } finally {
-      btnBloqueoPago.disabled = false;
     }
   });
 }
