@@ -94,3 +94,23 @@ html body .ig-panel .btn:disabled, html body .ig-modal .btn:disabled { opacity: 
 .selcolor__botones { display: flex; gap: 8px; justify-content: flex-end; }
 .selcolor__botones button { padding: 9px 18px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, .25); background: transparent; color: #fff; font-weight: 600; cursor: pointer; }
 .selcolor__botones .selcolor__listo { background: #4f6bed; border-color: #4f6bed; }
+
+/* Copiar Prompt y diseño final propio (carruseles e imágenes orgánicas). */
+.lab-prompt { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; padding: 0 12px; }
+.lab-prompt__fotos { display: flex; gap: 6px; align-items: center; margin: 0; font-size: 13px; }
+.lab-prompt__fotos input { width: auto; }
+.lab-prompt__nota { flex-basis: 100%; margin: 0; font-size: 12px; }
+.lab-ig [data-ig-finales] { padding: 0 12px 12px; }
+.ig-mio--final .lab-imagen__marco { padding: 0; position: relative; }
+.ig-mio--final .lab-imagen__marco::before { display: none; }
+.ig-mio--final .lab-imagen__marco > .ig-mio__foto { position: absolute; inset: 0; }
+.ig-mio__foto { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.ig-mio__orden { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
+.ig-mio__orden figure { margin: 0; flex: 0 0 84px; }
+.ig-mio__orden img { width: 84px; height: 105px; object-fit: cover; border-radius: 8px; display: block; }
+.ig-mio__orden figcaption { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+.ig-mio__orden button { border: 1px solid currentColor; background: transparent; color: inherit; border-radius: 6px; width: 28px; height: 28px; cursor: pointer; }
+.ig-mio__orden button:disabled { opacity: 0.3; }
+.lab-imagen .lab-prompt { padding: 0; }
+.lab-prompt__fotos input { width: 16px; height: 16px; padding: 0; appearance: auto; -webkit-appearance: checkbox; accent-color: #1c4190; }
+.ig-mio--final .lab-copiar-fila:has([data-ig-publicar].hidden) { display: none; }
