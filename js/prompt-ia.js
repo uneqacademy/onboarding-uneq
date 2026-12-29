@@ -87,7 +87,14 @@ SÉ CREATIVO (esto es lo más importante)
 - Prohibido: fondo liso de un solo color con el texto centrado y un ícono de línea pequeño.
 - Inspírate en lo que hace que un carrusel se comparta y se guarde: gancho gigante, contraste fuerte, jerarquía clara, sorpresa visual y ganas de ver la siguiente.
 - En cada texto destaca de 1 a 3 palabras o la frase más fuerte: con un color de contraste, más tamaño, destacador, círculo o flecha. Puedes cortar las líneas como más impacte, sin cambiar las palabras.
-- Cada elemento visual debe reforzar lo que dice ese texto (una metáfora concreta del tema), no ser un adorno genérico.
+
+ELECCIÓN DE LAS IMÁGENES DE APOYO (sé muy riguroso, tan importante como el diseño)
+- Antes de diseñar, identifica en cada texto la situación, emoción o idea concreta que transmite, y elige la imagen que la MUESTRE: una escena, acción u objeto del mundo de la persona a quien le habla.
+- Piensa al menos 3 opciones y usa la más directa y reconocible.
+- Prueba obligatoria: tapa el texto. ¿La imagen por sí sola hace pensar en ese mismo mensaje? Si serviría igual para otro tema, descártala.
+- Prohibido el adorno genérico o de asociación lejana (plantas, tazas, ampolletas, cohetes, dianas, engranajes, apretones de manos…), salvo que el texto hable de eso.
+- Ejemplo: para «la rutina te supera» se muestra la rutina encima (ropa acumulada, platos, reloj, lista interminable), no una taza con una planta.
+- Si ninguna imagen calza de verdad, no la pongas: resuélvelo con tipografía, color y formas.
 
 LEGIBILIDAD
 - Se tiene que leer en un teléfono: texto secundario de al menos 36 px y nada importante tapado.
@@ -158,7 +165,7 @@ COMPOSICIÓN
 - El título tiene que frenar el dedo: es lo más grande (mínimo 110 px), con su palabra clave destacada.
 - Orden de lectura: título, texto de apoyo y llamado a la acción.
 - El llamado a la acción va muy destacado, más que cualquier otro elemento después del título.
-${limpio(pieza.boton) ? `\n${CTA.replace('que se vea primero, incluso mirando la imagen en miniatura', 'que salte a la vista junto con el título, incluso en miniatura').replace('¿lo primero que veo es el llamado a la acción?', '¿el llamado a la acción salta a la vista?')}\n` : ''}${limpio(pieza.ideaVisual) ? `\nIDEA VISUAL (orientación, no la escribas en la imagen)\n${limpio(pieza.ideaVisual)}${conImagenes ? '' : ' (adáptala sin usar fotos ni personas)'}\n` : ''}
+${limpio(pieza.boton) ? `\n${CTA.replace('que se vea primero, incluso mirando la imagen en miniatura', 'que salte a la vista junto con el título, incluso en miniatura').replace('¿lo primero que veo es el llamado a la acción?', '¿el llamado a la acción salta a la vista?')}\n` : ''}${limpio(pieza.ideaVisual) ? `\nIDEA VISUAL (orientación, no la escribas en la imagen; si no cumple la elección rigurosa de imágenes, propón una mejor)\n${limpio(pieza.ideaVisual)}${conImagenes ? '' : ' (adáptala sin usar fotos ni personas)'}\n` : ''}
 TEXTOS
 ${TEXTOS}
 
