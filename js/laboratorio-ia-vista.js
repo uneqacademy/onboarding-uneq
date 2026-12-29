@@ -144,7 +144,7 @@ function htmlPrompt(p, i) {
   return `<div class="lab-prompt">
       <label class="lab-prompt__fotos"><input type="checkbox" data-prompt-fotos> Lo quiero con mis fotos</label>
       <button type="button" class="btn btn--ghost lab-btn-copiar" data-prompt data-pieza="${i}">Copiar Prompt</button>
-      <p class="text-soft lab-prompt__nota">Pégalo en ChatGPT, Gemini u otra IA para crear el diseño. Si marcaste las fotos, adjúntalas en el mismo mensaje.${esOrganica(p) ? '' : ' Después sube el diseño en Meta Ads.'}</p>
+      <p class="text-soft lab-prompt__nota">Pégalo en ChatGPT, Gemini u otra IA para crear el diseño. Cada copia propone un estilo distinto. Si marcaste las fotos, adjúntalas en el mismo mensaje.${esOrganica(p) ? '' : ' Después sube el diseño en Meta Ads.'}</p>
     </div>${esOrganica(p) && puedePublicarInstagram() && !enCuentaCompartida() ? `<div data-ig-finales data-pieza="${i}"></div>` : ''}`;
 }
 

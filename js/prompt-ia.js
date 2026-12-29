@@ -7,10 +7,12 @@ const limpio = (t) => String(t || '').trim();
 
 function colores(paleta) {
   const lista = (paleta || []).filter(Boolean);
-  if (!lista.length) return '- No tengo colores definidos: elige una paleta sobria y elegante de máximo 3 colores y úsala igual en todo.';
-  const usos = ['color principal (fondos y títulos)', 'color para destacar (palabras clave, botón y detalles)', 'color de apoyo (detalles secundarios)'];
+  if (!lista.length) return '- No tengo colores definidos: elige una paleta moderna y MUY contrastada (un color de fondo intenso, uno vibrante para destacar y blanco o casi negro para el texto) y úsala en todo.';
+  const usos = ['color principal (fondos y bloques)', 'color para destacar (palabras clave, llamado a la acción y detalles)', 'color de apoyo (formas y detalles secundarios)'];
   return lista.map((c, i) => `- ${c.toUpperCase()}: ${usos[i]}.`).join('\n')
-    + '\n- Usa esos códigos exactos. Puedes sumar solo blanco y un tono casi negro para que el texto se lea bien.';
+    + '\n- Usa esos códigos exactos como protagonistas. Puedes sumar blanco y un tono casi negro'
+    + (lista.length < 3 ? ', y un solo color vibrante que contraste para destacar palabras.' : '.')
+    + '\n- Juega con el contraste: alterna fondos claros y oscuros de la misma paleta.';
 }
 
 function fotos(conImagenes, unidad) {
@@ -19,7 +21,7 @@ function fotos(conImagenes, unidad) {
 - No cambies mi rostro, mi cuerpo ni mis productos. No inventes personas. Recorta sin cortar caras.
 - Pon el texto en zonas limpias o sobre una capa suave para que se lea; nunca encima de la cara.
 - Si todavía no ves mis fotos adjuntas, pídemelas antes de diseñar.`
-    : '- SIN fotos ni personas: usa fondos de color, formas simples y, si ayuda, íconos sencillos. El protagonista es el texto.';
+    : '- SIN fotos mías ni personas reales: crea tú los elementos visuales (objetos, ilustraciones, texturas y formas) que cuenten la idea.';
 }
 
 /* Para qué sirve el contenido según su etapa: la IA lo usa para decidir jerarquía, tono visual y peso del llamado a la acción. */
@@ -32,7 +34,7 @@ const ETAPAS = {
   conexion: {
     nombre: 'Conexión',
     objetivo: 'Construir vínculo y confianza: que me conozcan, sientan que los entiendo y lleguen hasta el final. Todavía NO se vende.',
-    diseno: 'Cálido, cercano y humano: tonos amables, mucho aire y lectura tranquila. Nada agresivo ni de oferta.'
+    diseno: 'Cálido, cercano y humano: escenas y objetos del día a día que hagan sentir «eso me pasa». Nada agresivo ni de oferta.'
   },
   encuentro: {
     nombre: 'Encuentro',
@@ -66,18 +68,37 @@ const BASE = `MEDIDAS Y FORMATO
 - Tamaño exacto: 1080 × 1350 píxeles (vertical, 4:5, para Instagram). JPG o PNG.
 - Deja un margen libre de al menos 90 píxeles en todos los bordes.`;
 
-const ESTILO = `ESTILO
-- Diseño limpio, moderno y profesional, con mucho espacio libre.
-- Letra sin adornos y muy legible en un teléfono. Título grande (mínimo 70 px) y texto secundario de al menos 36 px.
-- Alto contraste entre el texto y el fondo.
-- No agregues logos inventados, marcas de agua ni textos que yo no te haya dado. Si adjunto mi logo, ponlo pequeño en una esquina.`;
+// Estilos que se van turnando: cada vez que se copia el prompt, propone uno distinto.
+export const ESTILOS = [
+  { nombre: 'Letras gigantes', guia: 'La tipografía es la protagonista: palabras enormes que llegan a los bordes, mezcla de letra muy gruesa con una serif en cursiva, bloques de color sólido detrás de las frases clave y cambios fuertes de tamaño.' },
+  { nombre: 'Revista editorial', guia: 'Como una portada de revista de moda o negocios: titulares serif grandes y elegantes, composición asimétrica en columnas, textura de papel o grano, líneas finas y un objeto protagonista recortado que se sale del marco.' },
+  { nombre: 'Collage de recortes', guia: 'Collage moderno: recortes de papel rasgado, cinta adhesiva, sombras reales, objetos recortados con borde blanco, garabatos, flechas y círculos dibujados a mano sobre las palabras importantes.' },
+  { nombre: 'Objetos 3D', guia: 'Objetos 3D brillantes y bien iluminados que representan cada idea (grandes, con sombra y profundidad), fondos con degradados suaves y texto muy grueso que interactúa con los objetos: algunos pasan por delante y otros por detrás.' },
+  { nombre: 'Cuaderno y destacador', guia: 'Como los apuntes de alguien que sabe: papel o cuadrícula, notas adhesivas, palabras pasadas con destacador, subrayados a mano, tachados, flechas y pequeños dibujos que explican la idea.' }
+];
+let turno = Math.floor(Math.random() * ESTILOS.length);
+const siguienteEstilo = () => ESTILOS[turno++ % ESTILOS.length];
+
+const estilo = (e) => `DIRECCIÓN CREATIVA: ${e.nombre}
+${e.guia}
+
+SÉ CREATIVO (esto es lo más importante)
+- Quiero un diseño que parezca hecho por un estudio creativo para una cuenta grande, NO una plantilla básica.
+- Prohibido: fondo liso de un solo color con el texto centrado y un ícono de línea pequeño.
+- Inspírate en lo que hace que un carrusel se comparta y se guarde: gancho gigante, contraste fuerte, jerarquía clara, sorpresa visual y ganas de ver la siguiente.
+- En cada texto destaca de 1 a 3 palabras o la frase más fuerte: con un color de contraste, más tamaño, destacador, círculo o flecha. Puedes cortar las líneas como más impacte, sin cambiar las palabras.
+- Cada elemento visual debe reforzar lo que dice ese texto (una metáfora concreta del tema), no ser un adorno genérico.
+
+LEGIBILIDAD
+- Se tiene que leer en un teléfono: texto secundario de al menos 36 px y nada importante tapado.
+- No agregues logos inventados, marcas de agua ni palabras que yo no te haya dado. Si adjunto mi logo, ponlo pequeño en una esquina.`;
 
 const TEXTOS = 'Copia los textos EXACTAMENTE como están entre las marcas <<< >>>: mismas palabras, tildes, signos y emojis. No los traduzcas, resumas ni corrijas. No escribas las marcas en la imagen.';
 
 export function promptCarrusel(pieza, { paleta = [], conImagenes = false } = {}) {
   const laminas = (pieza.laminas || []).map(limpio);
   const n = laminas.length;
-  return `Actúa como un diseñador experto en carruseles de Instagram. Crea las imágenes finales de un carrusel de ${n} láminas.
+  return `Actúa como director creativo de carruseles virales de Instagram. Diseña las imágenes finales de un carrusel de ${n} láminas, moderno, atrevido y con mucha personalidad.
 
 ${objetivo(pieza)}
 
@@ -90,9 +111,14 @@ ${colores(paleta)}
 IMÁGENES
 ${fotos(conImagenes, 'lámina')}
 
-${ESTILO}
-- Todas las láminas deben verse como una misma serie: mismos colores, letra y posiciones.
-- La lámina 1 es la portada: debe detener el dedo, con el texto muy grande. En las láminas 1 a ${n - 1} pon una señal discreta para deslizar (→). La lámina ${n} es el cierre y su llamado a la acción debe destacar.
+${estilo(siguienteEstilo())}
+
+RITMO DEL CARRUSEL
+- Se nota que es una misma serie (colores y letra), pero cada lámina cambia de composición: no repitas la misma distribución dos veces seguidas.
+- Haz que algún elemento continúe de una lámina a la siguiente, para invitar a deslizar.
+- Lámina 1 (portada): tiene que frenar el dedo. La palabra o idea más fuerte, gigante (mínimo 130 px), con el elemento visual más potente.
+- De la lámina 1 a la ${n - 1}: una señal de deslizar (flecha) creativa y la numeración.
+- Lámina ${n} (cierre): es el llamado a la acción y debe ser imposible no verlo: enorme, dentro de un bloque o botón del color que más contraste, con flechas o elementos que apunten a él. Si pide comentar, escribir o responder una palabra, ESA palabra es lo más grande de la lámina.
 
 TEXTOS
 ${TEXTOS}
@@ -105,7 +131,7 @@ Genera las ${n} láminas una por una, en orden. Antes de entregar cada una, revi
 export function promptImagen(pieza, { paleta = [], conImagenes = false } = {}) {
   const partes = [['Título (lo más grande)', pieza.titular], ['Texto de apoyo', pieza.apoyo], ['Dato secundario', pieza.sesion], ['Botón o llamado a la acción (dentro de un botón destacado)', pieza.boton]]
     .filter(([, t]) => limpio(t));
-  return `Actúa como un diseñador experto en publicaciones de Instagram. Crea UNA imagen estática final${pieza.pagada || pieza.anuncio ? ' para un anuncio' : ''}.
+  return `Actúa como director creativo de piezas virales de Instagram. Diseña UNA imagen estática final${pieza.pagada || pieza.anuncio ? ' para un anuncio' : ''}, moderna, atrevida y con mucha personalidad.
 
 ${objetivo(pieza)}
 
@@ -117,8 +143,12 @@ ${colores(paleta)}
 IMÁGENES
 ${fotos(conImagenes, 'imagen')}
 
-${ESTILO}
+${estilo(siguienteEstilo())}
+
+COMPOSICIÓN
+- El título tiene que frenar el dedo: es lo más grande (mínimo 110 px), con su palabra clave destacada.
 - Orden de lectura: título, texto de apoyo y llamado a la acción.
+- El llamado a la acción va muy destacado, en un bloque o botón del color que más contraste.
 ${limpio(pieza.ideaVisual) ? `\nIDEA VISUAL (orientación, no la escribas en la imagen)\n${limpio(pieza.ideaVisual)}${conImagenes ? '' : ' (adáptala sin usar fotos ni personas)'}\n` : ''}
 TEXTOS
 ${TEXTOS}
