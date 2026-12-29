@@ -96,11 +96,6 @@ html body .ig-panel .btn:disabled, html body .ig-modal .btn:disabled { opacity: 
 .selcolor__botones .selcolor__listo { background: #4f6bed; border-color: #4f6bed; }
 
 /* Copiar Prompt y diseño final propio (carruseles e imágenes orgánicas). */
-.lab-prompt { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; padding: 0 12px; }
-.lab-prompt__fotos { display: flex; gap: 6px; align-items: center; margin: 0; font-size: 13px; }
-.lab-prompt__fotos input { width: auto; }
-.lab-prompt__nota { flex-basis: 100%; margin: 0; font-size: 12px; }
-.lab-ig [data-ig-finales] { padding: 0 12px 12px; }
 .ig-mio--final .lab-imagen__marco { padding: 0; position: relative; }
 .ig-mio--final .lab-imagen__marco::before { display: none; }
 .ig-mio--final .lab-imagen__marco > .ig-mio__foto { position: absolute; inset: 0; }
@@ -111,9 +106,25 @@ html body .ig-panel .btn:disabled, html body .ig-modal .btn:disabled { opacity: 
 .ig-mio__orden figcaption { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
 .ig-mio__orden button { border: 1px solid currentColor; background: transparent; color: inherit; border-radius: 6px; width: 28px; height: 28px; cursor: pointer; }
 .ig-mio__orden button:disabled { opacity: 0.3; }
-.lab-imagen .lab-prompt { padding: 0; }
-.lab-prompt__fotos input { width: 16px; height: 16px; padding: 0; appearance: auto; -webkit-appearance: checkbox; accent-color: #1c4190; }
 .ig-mio--final .lab-copiar-fila:has([data-ig-publicar].hidden) { display: none; }
 
 /* Avisos al ordenar las láminas propias. */
 .ig-mio__avisos { margin: 0; padding: 8px 10px 8px 26px; font-size: 12.5px; border-radius: 8px; background: #fff6e0; color: #7a4b00; border: 1px solid #f0d490; }
+
+/* Pasos «crea tu diseño» y «súbelo»: con aire, texto oscuro y botones a lo ancho. */
+.lab-prompt, .lab-subida { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin: 0; padding: 16px; border-top: 1px solid #e5e9f2; background: #fff; text-align: left; }
+.lab-imagen .lab-prompt, .lab-imagen .lab-subida { padding: 16px 0 0; margin-top: 12px; }
+:is(#view-laboratorio-ia, body) :is(.lab-prompt, .lab-subida) .lab-paso__titulo { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 700; color: #16203a; }
+.lab-paso__titulo span { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: #1c4190; color: #fff; font-size: 12.5px; flex-shrink: 0; }
+:is(#view-laboratorio-ia, body) :is(.lab-prompt, .lab-subida) .lab-paso__ayuda, :is(#view-laboratorio-ia, body) .ig-mio .ig-mio__nota { margin: 0; font-size: 13.5px; line-height: 1.5; color: #475067; }
+:is(#view-laboratorio-ia, body) .lab-prompt .lab-prompt__fotos { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0; padding: 11px 12px; border: 1px solid #d5dcea; border-radius: 10px; font-size: 14px; font-weight: 600; color: #16203a; cursor: pointer; }
+.lab-prompt__fotos small { flex-basis: 100%; padding-left: 26px; font-size: 12.5px; font-weight: 400; color: #5b6478; }
+.lab-prompt__fotos input { width: 18px; height: 18px; margin: 0; padding: 0; appearance: auto; -webkit-appearance: checkbox; accent-color: #1c4190; color-scheme: light; }
+.lab-subida [data-ig-finales] { margin: 0; padding: 0; }
+.ig-mio { gap: 10px; }
+.ig-mio__cuerpo { display: flex; flex-direction: column; gap: 10px; }
+.ig-mio__botones { gap: 10px; }
+:is(#view-laboratorio-ia, body) :is(.lab-prompt, .ig-mio) .btn.lab-btn-copiar { flex: 1 1 110px; justify-content: center; text-align: center; font-size: 14px; font-weight: 700; padding: 12px 14px; border-radius: 10px; }
+:is(#view-laboratorio-ia, body) .ig-mio__botones .btn--primary.lab-btn-copiar { flex-basis: 100%; }
+:is(#view-laboratorio-ia, body) .lab-prompt .btn.lab-btn-copiar { flex: 0 0 auto; width: 100%; border: 2px solid #1c4190; background: #fff; color: #1c4190; }
+:is(#view-laboratorio-ia, body) .lab-prompt .btn.lab-btn-copiar:hover { background: #eef4ff; }
