@@ -22,7 +22,7 @@ export const ACCIONES_PUNTOS = [
   { clave: 'presentacion', etiqueta: 'Presentación aprobada', puntos: 30, tope: 0, topeEditable: false },
   { clave: 'historia', etiqueta: 'Publicar una Historia real', puntos: 30, tope: 0, topeEditable: true },
   { clave: 'preguntaComunidad', etiqueta: 'Publicar una Pregunta de la Comunidad', puntos: 10, tope: 3, topeEditable: true },
-  { clave: 'preguntaBox', etiqueta: 'Hacer una pregunta al BOX', puntos: 5, tope: 3, topeEditable: true },
+  { clave: 'preguntaBox', etiqueta: 'Hacer una pregunta al BOX', puntos: 5, tope: 3, topeEditable: true, hasta: '2026-12' },
   { clave: 'comentario', etiqueta: 'Comentar en una publicación de otro alumno', puntos: 3, tope: 5, topeEditable: true },
   { clave: 'reaccionRecibida', etiqueta: 'Recibir un ❤️ en tu publicación', puntos: 1, tope: 10, topeEditable: true },
   { clave: 'comentarioRecibido', etiqueta: 'Recibir un comentario en tu publicación', puntos: 2, tope: 10, topeEditable: true },
