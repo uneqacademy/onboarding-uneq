@@ -15,7 +15,7 @@ import {
   ref as storageRef, uploadBytes, getDownloadURL
 } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-storage.js";
 import {
-  PROGRAMAS, VITALICIO, precioContinuidadClp, dentroDeContinuidad, cargarPreciosProgramas, tipoCambioConfigurado, calcularFechaEgreso, programaLabel, estadoProcesoLabel, diasEnEstadoProceso, estaEstancado, DIAS_ALERTA_POR_ESTADO,
+  PROGRAMAS, VITALICIO, precioContinuidadClp, dentroDeContinuidad, cargarPreciosProgramas, tipoCambioConfigurado, calcularFechaEgreso, programaLabel, estadoProcesoLabel, estadoGeneral, diasEnEstadoProceso, estaEstancado, DIAS_ALERTA_POR_ESTADO,
   crearCiclo, iniciarOnboardingSiCorresponde, generarAcuerdoYEnviarRevision,
   marcarEnviadoParaFirma, marcarFirmaProcesada, toggleCandado, renderStepper, renderAcciones
 } from './ciclos.js';
@@ -448,8 +448,8 @@ function crearFilaAlumno(alumnoId, alumno, ciclo, columnas, acuerdo, nombreOverr
 
   let html = `<td><img src="${escaparHtml(alumno.fotoUrl || PLACEHOLDER_FOTO)}" alt="" style="width:28px; height:28px; border-radius:50%; object-fit:cover; vertical-align:middle; margin-right:8px;">${escaparHtml(nombreCompleto)}</td>`;
   if (columnas.coach) html += `<td>${escaparHtml(coachNombre)}</td>`;
-  html += `<td>${programa}</td><td>${estadoProceso}${indicadorDiasEnEstado(ciclo)}</td>`;
-  html += `<td><span class="badge ${claseBadgeEstadoAlumno(estadoAlumno)}">${labelEstadoAlumno(estadoAlumno)}</span></td>`;
+  const estadoGen = estadoGeneral(ciclo);
+  html += `<td>${programa}</td><td><span class="badge ${estadoGen.clase}">${escaparHtml(estadoGen.texto)}</span>${indicadorDiasEnEstado(ciclo)}</td>`;
   if (columnas.onboarding) html += celdaOnboardingAlumno(alumno);
   if (columnas.fase) {
     html += `<td>${ciclo ? faseMetodologiaLabel(ciclo.faseMetodologia) : '—'}</td>`;
@@ -494,7 +494,7 @@ function pasaFiltrosDirector(alumno, ciclo, prefijo) {
 
   if (fCoach && (!ciclo || ciclo.coachId !== fCoach)) return false;
   if (fPrograma && (!ciclo || ciclo.programa !== fPrograma)) return false;
-  if (fEstado && (!ciclo || ciclo.estadoAlumno !== fEstado)) return false;
+  if (fEstado && (!ciclo || estadoGeneral(ciclo).clave !== fEstado)) return false;
   if (fNombre) {
     const nombreCompleto = `${alumno.nombre || ''} ${alumno.apellido || ''}`.toLowerCase();
     if (!nombreCompleto.includes(fNombre)) return false;
@@ -853,9 +853,9 @@ async function abrirFicha(alumnoId) {
     : '—';
 
   const badge = document.getElementById('ficha-badge-estado');
-  const estadoAlumno = ciclo ? ciclo.estadoAlumno : 'activo';
-  badge.textContent = labelEstadoAlumno(estadoAlumno);
-  badge.className = 'badge ' + claseBadgeEstadoAlumno(estadoAlumno);
+  const estadoFicha = estadoGeneral(ciclo);
+  badge.textContent = ciclo && ciclo.estadoAlumno === 'en_proceso_matricula' ? labelEstadoAlumno('en_proceso_matricula') : estadoFicha.texto;
+  badge.className = 'badge ' + estadoFicha.clase;
 
   document.getElementById('datos-foto-preview').src = alumno.fotoUrl || PLACEHOLDER_FOTO;
   document.getElementById('datos-nombre').value = alumno.nombre || '';
@@ -940,6 +940,7 @@ async function abrirFicha(alumnoId) {
   document.getElementById('ficha-stepper').innerHTML = renderStepper(estadoProceso);
 
   document.getElementById('panel-marcar-egresado').classList.toggle('hidden', !(role === 'director' && estadoAlumnoActual === 'activo'));
+  actualizarPanelBloqueoPago(ciclo, role);
   actualizarPanelCongelar(ciclo, role);
   document.getElementById('panel-nuevo-ciclo').classList.toggle('hidden', !(role === 'director' && estadoAlumnoActual === 'egresado'));
   if (role === 'director' && estadoAlumnoActual === 'egresado') {
@@ -1739,6 +1740,40 @@ if (btnReactivar) {
       errorEl.classList.remove('hidden');
     } finally {
       btnReactivar.disabled = false;
+    }
+  });
+}
+
+/* --- Bloqueado Por Pago: marca que el Director pone o quita a un alumno activo (solo informa en las listas) --- */
+function actualizarPanelBloqueoPago(ciclo, role) {
+  const panel = document.getElementById('panel-bloqueo-pago');
+  if (!panel) return;
+  const visible = role === 'director' && !!ciclo && ciclo.estadoAlumno === 'activo';
+  panel.classList.toggle('hidden', !visible);
+  if (!visible) return;
+  const bloqueado = ciclo.bloqueadoPorPago === true;
+  document.getElementById('bloqueo-pago-titulo').textContent = bloqueado ? 'Este alumno está marcado como «Bloqueado Por Pago»' : 'Marcar como «Bloqueado Por Pago»';
+  document.getElementById('bloqueo-pago-texto').textContent = bloqueado
+    ? 'Así lo ven en las listas el copiloto y los mentores. Cuando regularice su pago, quita la marca y vuelve a verse «Activo».'
+    : 'Para cuando un alumno tiene pagos pendientes. Es solo una marca visible en las listas (no cambia lo que el alumno puede ver).';
+  const btn = document.getElementById('btn-bloqueo-pago');
+  btn.textContent = bloqueado ? 'Quitar bloqueo' : 'Marcar bloqueado';
+  btn.className = 'btn ' + (bloqueado ? 'btn--primary' : 'btn--danger');
+}
+
+const btnBloqueoPago = document.getElementById('btn-bloqueo-pago');
+if (btnBloqueoPago) {
+  btnBloqueoPago.addEventListener('click', async () => {
+    if (!currentCicloId) return;
+    const snap = await get(ref(db, `ciclos/${currentCicloId}/bloqueadoPorPago`));
+    const ahora = snap.val() === true;
+    btnBloqueoPago.disabled = true;
+    try {
+      await update(ref(db, `ciclos/${currentCicloId}`), { bloqueadoPorPago: ahora ? null : true });
+      await abrirFicha(currentAlumnoId);
+      await cargarListasAlumnos();
+    } finally {
+      btnBloqueoPago.disabled = false;
     }
   });
 }

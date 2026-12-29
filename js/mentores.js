@@ -22,7 +22,7 @@ import { aplicarClampTexto } from './texto-clamp.js';
 import { abrirSubirSesion, abrirSesionComoDireccion, pintarPortadaSesiones } from './sesion-mentor.js';
 import { getCurrentRole, setNav } from './main.js';
 import { actualizarCampanaEquipo } from './notificaciones-equipo.js';
-import { programaLabel } from './ciclos.js';
+import { programaLabel, estadoGeneral } from './ciclos.js';
 import { textoPrograma, etiquetaProgramaHtml } from './etiqueta-programa.js';
 
 export const PLACEHOLDER_FOTO_PERFIL = 'data:image/svg+xml;utf8,' + encodeURIComponent(
@@ -699,7 +699,7 @@ export async function cargarAlumnosMentor() {
     .map(([alumnoId, alumno]) => {
       if (alumno.esDemo) return null; // el Alumno Demo nunca cuenta ni aparece (igual que en el director)
       const ciclo = alumno.cicloActualId ? ciclos[alumno.cicloActualId] : null;
-      if (!ciclo || ciclo.estadoAlumno !== 'activo') return null;
+      if (!ciclo || !['activo', 'pausado', 'egresado'].includes(ciclo.estadoAlumno)) return null;
       const claveGrupo = alumno.cicloActualId || alumnoId;
       if (gruposVistos.has(claveGrupo)) return null;
       gruposVistos.add(claveGrupo);
@@ -725,6 +725,7 @@ function renderMatrizMentor() {
   const filtroPrograma = document.getElementById('filtro-mentor-programa')?.value || '';
   const filtroFase = document.getElementById('filtro-mentor-fase')?.value || '';
   const filtroCoach = (document.getElementById('filtro-mentor-coach')?.value || '').toLowerCase();
+  const filtroEstado = document.getElementById('filtro-mentor-estado')?.value || '';
 
   tbody.innerHTML = '';
 
@@ -737,6 +738,7 @@ function renderMatrizMentor() {
         if (faseActual !== filtroFase) return false;
       }
       if (filtroCoach && !item.coachNombre.toLowerCase().includes(filtroCoach)) return false;
+      if (filtroEstado && estadoGeneral(item.ciclo).clave !== filtroEstado) return false;
       return true;
     })
     .forEach(({ alumno, ciclo, nombreCompleto, coachNombre }) => {
@@ -748,7 +750,7 @@ function renderMatrizMentor() {
         <td>${textoPrograma(programaLabel(ciclo.programa), ciclo)}</td>
         <td>${fase}</td>
         <td>${escaparHtml(coachNombre)}</td>
-        <td><span class="badge badge--activo">Activo</span></td>
+        <td><span class="badge ${estadoGeneral(ciclo).clase}">${escaparHtml(estadoGeneral(ciclo).texto)}</span></td>
         <td><button class="btn btn--ghost btn-ver-mas-alumno" style="font-size:11px; padding:4px 8px;">Ver más</button></td>`;
       tbody.appendChild(tr);
 
@@ -766,7 +768,7 @@ function renderMatrizMentor() {
   const el = document.getElementById(id);
   if (el) el.addEventListener('input', renderMatrizMentor);
 });
-['filtro-mentor-programa', 'filtro-mentor-fase'].forEach(id => {
+['filtro-mentor-programa', 'filtro-mentor-fase', 'filtro-mentor-estado'].forEach(id => {
   const el = document.getElementById(id);
   if (el) el.addEventListener('change', renderMatrizMentor);
 });
