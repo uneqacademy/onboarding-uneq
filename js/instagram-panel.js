@@ -2,7 +2,7 @@
    instagram-panel.js — panel "Instagram" dentro del Laboratorio IA y del Laboratorio UNEQ
    ============================================================
    Laboratorio IA (fase de prueba): solo lo ve el equipo (director, copiloto) y el Alumno Demo. Permite conectar la cuenta de
-   Instagram por el inicio de sesión de Meta, ver cuál está conectada, publicar UNA imagen de prueba y desconectar.
+   Instagram por el inicio de sesión de Meta, ver cuál está conectada y desconectarla.
    Laboratorio UNEQ: el mismo panel, pero para la cuenta COMPARTIDA del equipo (@somosuneq): se conecta una vez y todas las
    personas con acceso publican en ella. Quién puede verlo lo decide quien lo abre (laboratorio-uneq.js).
    El acceso a Instagram vive en el servidor; aquí solo se ve el estado (instagramEstado/{uid} o instagramEstado/uneq). */
@@ -12,7 +12,6 @@ import { ref, get } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-da
 import { escaparHtml } from './util-html.js';
 import { getCurrentRole, esModoDemo } from './main.js';
 import { llamarInstagram, urlInicioSesion, direccionDeRetorno, CUENTA_UNEQ } from './instagram-api.js';
-import { abrirDisenoCarrusel, CARRUSEL_EJEMPLO } from './instagram-carrusel.js';
 import { montarBio } from './bio-instagram.js';
 
 // Dónde se dibuja y de quién es la conexión. Por defecto: el panel del Laboratorio IA y la cuenta propia de la persona.
@@ -73,22 +72,9 @@ function pintar(estado, aviso) {
         ${conBio ? '<div class="ig-cuenta__bio"><button type="button" class="btn btn--primary" id="ig-bio-generar">Generar mi Bio</button><small>Usa 1 crédito</small></div>' : ''}
       </div>
       ${conBio ? '<div id="ig-bio"></div>' : ''}
-      <details class="ig-opciones"><summary>Opciones de la conexión</summary>
-        <p class="ig-panel__texto">${compartida
-          ? 'Todo el equipo con acceso publica en esta cuenta. Solo se publica lo que alguien revisa y confirma. No leemos mensajes.'
-          : 'Solo publicamos en tu cuenta lo que tú revisas y confirmas. No leemos tus mensajes.'}</p>
-        <div class="ig-panel__acciones">
-          ${compartida ? '' : `<button type="button" class="btn btn--ghost" id="ig-ejemplo">Probar con un carrusel de ejemplo</button>
-          <button type="button" class="btn btn--ghost" id="ig-probar">Publicar imagen de prueba</button>`}
-          <button type="button" class="btn btn--ghost" id="ig-desconectar">Desconectar</button>
-        </div>
-      </details>${nota}</div>`;
+      <div class="ig-panel__acciones ig-panel__pie"><button type="button" class="btn btn--ghost" id="ig-desconectar">Desconectar</button></div>${nota}</div>`;
     if (estado.foto) ponerFoto(el.querySelector('[data-ig-foto]'), estado.foto);
     if (conBio) montarBio(document.getElementById('ig-bio'), document.getElementById('ig-bio-generar'));
-    const ejemplo = document.getElementById('ig-ejemplo');
-    if (ejemplo) ejemplo.addEventListener('click', () => abrirDisenoCarrusel(CARRUSEL_EJEMPLO));
-    const probar = document.getElementById('ig-probar');
-    if (probar) probar.addEventListener('click', publicarPrueba);
     document.getElementById('ig-desconectar').addEventListener('click', desconectar);
   } else {
     const sinRetorno = !direccionDeRetorno();
@@ -105,17 +91,6 @@ function pintar(estado, aviso) {
 }
 
 function bloquear(si) { raiz().querySelectorAll('button').forEach(b => { b.disabled = si; }); }
-
-async function publicarPrueba() {
-  if (!confirm('Se publicará UNA imagen de prueba, con el texto "Prueba de conexión de Universo UNEQ", en tu Instagram. ¿Continuar? Después puedes borrarla desde Instagram.')) return;
-  bloquear(true);
-  try {
-    const r = await llamarInstagram('publicarPrueba', extra());
-    pintar({ conectado: true, username: (await usuarioActual()) }, r.permalink ? `Publicado: ${r.permalink}` : 'Publicado en tu Instagram.');
-  } catch (err) {
-    pintar({ conectado: true, username: (await usuarioActual()) }, (err && err.message) || 'No se pudo publicar.');
-  }
-}
 
 async function desconectar() {
   const pregunta = esCompartida()

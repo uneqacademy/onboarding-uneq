@@ -12,9 +12,7 @@
 .ig-cuenta__bio small { color: #9fb2e6; font-size: 12px; }
 html body .ig-panel.ig-panel .btn.btn--ghost { background: rgba(255,255,255,.06) !important; color: #eaf1ff !important; border: 1px solid rgba(160,190,255,.45) !important; }
 html body .ig-panel.ig-panel .btn.btn--ghost:hover { background: rgba(255,255,255,.14) !important; }
-.ig-opciones { margin-top: 12px; }
-.ig-opciones summary { cursor: pointer; font-size: 13px; color: #9fb2e6; }
-.ig-opciones .ig-panel__acciones { margin-top: 10px; }
+.ig-panel__pie { justify-content: flex-end; margin-top: 12px; }
 
 .ig-bio { margin-top: 14px; padding: 14px 16px; border-radius: 12px; background: rgba(5,10,32,.55); border: 1px solid rgba(140,175,255,.25); }
 .ig-bio__cab { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; color: #fff; }
