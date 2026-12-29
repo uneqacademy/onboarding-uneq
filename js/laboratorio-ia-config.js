@@ -43,11 +43,11 @@ const NOMBRES_PROMPT = {
   angulosConexion: ['Conexión: cómo crear los ángulos', 'Cómo debe pensar la IA los ángulos de Conexión para los alumnos: enfoques que construyen vínculo y confianza. Cada alumno los revisa y aprueba antes de generar contenidos.'],
   openAngulos: ['OPEN · cómo crear los ángulos (contenido pagado)', 'Cómo debe pensar la IA los ángulos de OPEN: enfoques para que las personas quieran sumarse a la comunidad de WhatsApp.'],
   ideasGrupo: ['OPEN · ideas para el grupo: directrices técnicas', 'Directrices que se suman a cada tipo de idea (encuestas, preguntas abiertas, videos, audios y textos) que se crean para mantener la conexión y la interacción en el grupo. Cuántas se crean de cada tipo y cómo se escriben se define más arriba. Admite {palabra}, {grupo} y {puente}.'],
-  ideasGrupoCerrado: ['OPEN · ideas para el grupo: el grupo está cerrado', 'Explica a la IA que el grupo de WhatsApp está cerrado (solo escribe el experto) y cuál es el llamado a la acción: una reacción con emoji («Déjame un 💛 si…»), nunca comentar. Se aplica a todas las ideas salvo «Abrir el grupo por un tiempo», donde sí se invita a escribir.'],
+  ideasGrupoCerrado: ['OPEN · ideas para el grupo: el grupo está cerrado', 'Explica a la IA que el grupo de WhatsApp está cerrado (solo escribe el experto) y cuál es el llamado a la acción: una reacción con emoji («Déjame un 💛 si…»), nunca comentar. Se aplica a todas las ideas salvo «Invitación Apertura Grupo», donde sí se invita a escribir.'],
   ideasMedioTexto: ['OPEN · ideas para el grupo: formato Texto', 'Cómo debe escribirse una idea cuando la persona elige Textos.'],
   ideasMedioVideo: ['OPEN · ideas para el grupo: formato Video', 'Cómo deben ser el guion y el texto que acompaña al video cuando la persona elige Videos (largo del guion, texto corto y preciso).'],
   ideasMedioAudio: ['OPEN · ideas para el grupo: formato Audio', 'Cómo deben ser el guion y el texto que acompaña al audio cuando la persona elige Audios.'],
-  ideasMedioVariado: ['OPEN · ideas para el grupo: formatos variados', 'Cómo debe mezclar la IA texto, video y audio cuando la persona elige formatos variados con un solo tipo de idea. (En «Mezclado» el formato se reparte solo.)'],
+  ideasMedioEncuesta: ['OPEN · ideas para el grupo: formato Encuesta', 'Cómo debe escribirse una idea cuando la persona elige Encuesta (pregunta y opciones).'],
   flujoEncuentro: ['Flujos de Encuentro: directrices técnicas', 'Directrices técnicas y objetivos de los flujos de mensajes para el grupo ANTES de la SDV (conectar, recordar fecha y hora, aumentar la asistencia en vivo). Se suman a las directrices de cada flujo y a lo que defines en cada mensaje.'],
   flujoVenta: ['Flujos de Venta: directrices técnicas', 'Directrices técnicas y objetivos de los flujos de mensajes para el grupo DESPUÉS de la SDV (comunicar la oferta que se creó en vivo). Se suman a las directrices de cada flujo y a lo que defines en cada mensaje.'],
   ventaGeneral: ['Venta: reglas para todo contenido', 'Se suma a TODO lo que se genere en Venta, sea orgánico o pagado: cómo usar el nombre, la promesa y el precio del producto. Admite {palabra}, {link} y {wa}. Los llamados a la acción por destino (DM, WhatsApp, página de venta) los arma la app.'],
@@ -71,7 +71,7 @@ Object.entries(NOMBRES_FORMATO_PROMPT).forEach(([f, n]) => ['organico', 'pagado'
 const GRUPOS_PROMPT = [
   { titulo: 'Instrucciones generales de la IA', ayuda: 'Valen para todas las etapas del funnel.', claves: ['sistema', 'generacion', 'ganchos', 'vozApp', 'formatoTexto', 'bienvenida', 'fichaBorrador', 'emoji0', 'emoji1', 'emoji2', 'emoji3', 'emoji4'] },
   { titulo: 'Flujos de mensajes para el grupo', ayuda: 'Directrices técnicas de los flujos de Encuentro (antes de la SDV) y de Venta (después de la SDV). Los flujos mismos se definen más arriba.', claves: ['flujoEncuentro', 'flujoVenta'] },
-  { titulo: 'Programa OPEN: Encuentro (comunidad de WhatsApp)', ayuda: 'Solo para alumnos del programa OPEN: Encuentro lleva a una comunidad gratuita de WhatsApp y no hay Venta ni flujos.', claves: ['openGeneral', 'openAngulos', 'ideasGrupo', 'ideasGrupoCerrado', 'ideasMedioTexto', 'ideasMedioVideo', 'ideasMedioAudio', 'ideasMedioVariado'] },
+  { titulo: 'Programa OPEN: Encuentro (comunidad de WhatsApp)', ayuda: 'Solo para alumnos del programa OPEN: Encuentro lleva a una comunidad gratuita de WhatsApp y no hay Venta ni flujos.', claves: ['openGeneral', 'openAngulos', 'ideasGrupo', 'ideasGrupoCerrado', 'ideasMedioTexto', 'ideasMedioVideo', 'ideasMedioAudio', 'ideasMedioEncuesta'] },
 ];
 const ETIQUETAS_FICHA = { fase1: 'Ficha 1', fase2: 'Ficha 2', fase3: 'Ficha 3', fase4: 'Ficha 4 (SDV)' };
 
@@ -405,7 +405,7 @@ function pintar() {
     </div>
 
     <div class="labcfg-sub">Programa OPEN: ideas de contenido para el grupo de WhatsApp</div>
-    <p class="text-soft" style="font-size:12.5px; margin:0 0 8px;">En OPEN, el alumno tiene un botón «Ideas para tu grupo»: elige un tipo de idea (o mezclado: 1 de cada tipo) y el formato (textos, videos, audios o variados; las encuestas no lo llevan). Aquí defines cuántas ideas se crean por clic cuando elige un solo tipo (0 apaga ese tipo) y cómo debe escribirlas la IA. Los videos y audios traen guion y un texto corto; nunca llevan hashtags. Los enlaces, días y horas salen como marcas ([LINK DEL RECURSO], [DÍA]…) para que el alumno las complete. Admiten {palabra}, {grupo} y {puente}.</p>
+    <p class="text-soft" style="font-size:12.5px; margin:0 0 8px;">En OPEN, el alumno tiene el botón «Ideas de Mensajes al Grupo»: crea 3 mensajes y en cada uno elige el tipo de contenido (o Aleatorio) y el formato (Texto, Video, Audio o Encuesta). Aquí defines cómo debe escribir la IA cada tipo (con 0 en «Ideas por clic» ese tipo se apaga). Los videos y audios traen guion y un texto corto; nunca llevan hashtags. Los enlaces, días y horas salen como marcas ([LINK DEL RECURSO], [DÍA]…) para que el alumno las complete. Admiten {palabra}, {grupo} y {puente}.</p>
     ${Object.entries(cfg.ideas || {}).map(([id, i]) => `
       <div class="labcfg-bloque" data-id-idea="${esc(id)}">
         <div class="labcfg-fila">
@@ -456,7 +456,7 @@ function pintar() {
       <div class="labcfg-fila" style="margin-top:8px;">
         <div class="field" style="margin:0;"><label>Contenido (Encuentro y Venta)</label><select id="labcfg-vp-tipo"><option value="organico">Orgánico</option><option value="pagado">Pagado</option></select></div>
         <div class="field" style="margin:0;"><label>Técnica (solo Encuentro, sin OPEN)</label><select id="labcfg-vp-tecnica"><option value="web">SDV con Registro WEB y luego a Grupo</option><option value="puente">SDV con Página Puente y luego a Grupo</option><option value="directo">SDV Directo a Grupo</option></select></div>
-        <div class="field" style="margin:0;"><label>Formato de las ideas (solo OPEN)</label><select id="labcfg-vp-medio"><option value="variado">Formatos variados</option><option value="texto">Textos</option><option value="video">Videos</option><option value="audio">Audios</option></select></div>
+        <div class="field" style="margin:0;"><label>Formato de las ideas (solo OPEN)</label><select id="labcfg-vp-medio"><option value="texto">Texto</option><option value="video">Video</option><option value="audio">Audio</option><option value="encuesta">Encuesta</option></select></div>
         <div class="field" style="margin:0;"><label>Cómo llegan al grupo (solo OPEN pagado)</label><select id="labcfg-vp-destino"><option value="grupo">Directo al grupo</option><option value="puente">A través de una página puente</option></select></div>
         <span></span>
       </div>

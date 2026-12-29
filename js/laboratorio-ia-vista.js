@@ -298,7 +298,7 @@ function htmlChat(p, i) {
 // Idea de contenido para el grupo de WhatsApp (programa OPEN): encuesta, pregunta abierta, video, audio o texto.
 // Se guarda en descripcion (el mensaje listo para publicar), apoyo (para qué sirve) y, en video y audio, guion.
 const NOMBRES_IDEA = { encuesta: 'Encuesta', video: 'Video', audio: 'Audio', texto: 'Texto' };
-const CATEGORIAS_IDEA = { venta_intencion: 'Mensaje de intención', venta_encuesta: 'Encuesta o pregunta', venta_apertura: 'Apertura de conversación privada', encuesta: 'Encuesta', pregunta: 'Pregunta abierta', interaccion: 'Interacción general', abrir: 'Abrir el grupo por un tiempo', contenido: 'Invitación a un contenido en redes sociales', recurso: 'Invitación a descargar un recurso o ver un video' };
+const CATEGORIAS_IDEA = { externo: 'Dirigir a contenido externo', live: 'Invitación a un live', preguntas: 'Preguntas', historia: 'Historia', reaccion: 'Interacción / Reacción', apertura: 'Invitación Apertura Grupo', venta_intencion: 'Mensaje de intención', venta_encuesta: 'Encuesta o pregunta', venta_apertura: 'Apertura de conversación privada', encuesta: 'Encuesta', pregunta: 'Pregunta abierta', interaccion: 'Interacción general', abrir: 'Abrir el grupo por un tiempo', contenido: 'Invitación a un contenido en redes sociales', recurso: 'Invitación a descargar un recurso o ver un video' };
 const ICONOS_IDEA = { encuesta: '📊', pregunta: '💬', video: '🎥', audio: '🎙️', texto: '✍️' };
 
 function htmlIdea(p, i) {

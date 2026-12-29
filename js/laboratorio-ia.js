@@ -605,8 +605,8 @@ function botonesEtapa(id, e) {
   }
   if (datos.programa === 'open' && id === 'encuentro') {   // Encuentro en OPEN: invitar a la comunidad de WhatsApp; primero los ángulos, luego los 3 contenidos
     const c = (datos.angulosAC || {}).encuentro || { total: 0, aprobados: 0 };
-    if (!c.total) return `<div class="lab-etapa__acciones"><button type="button" class="btn btn--primary" data-angulos-ac="encuentro">Definir Ángulos</button></div>`;
-    const btnIdeas = (datos.ideas || []).length ? '<button type="button" class="btn btn--ghost" data-ideas-open>Mensajes para la comunidad</button>' : '';
+    const btnIdeas = (datos.ideas || []).length ? '<button type="button" class="btn btn--ghost" data-ideas-open>Ideas de Mensajes al Grupo</button>' : '';
+    if (!c.total) return `<div class="lab-etapa__acciones"><button type="button" class="btn btn--primary" data-angulos-ac="encuentro">Definir Ángulos</button>${btnIdeas}</div>`;
     return `<div class="lab-etapa__acciones lab-etapa__acciones--ac">
       <button type="button" class="btn btn--ghost" data-angulos-ac="encuentro">Gestionar Ángulos y Formatos</button>
       <button type="button" class="btn btn--primary" data-generar-rapido="encuentro" ${c.aprobados ? '' : 'disabled'}>Generar Contenidos</button>
@@ -1424,54 +1424,51 @@ function abrirVentaOpen() {
   cont.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
-let ideaTiposElegidos = [];   // el tipo de cada uno de los 3 mensajes (por defecto, mezclados al azar)
-let ideaMedioElegido = 'variado';
-
-const mezclarTiposIdeas = (tipos) => {
-  const ids = tipos.map(t => t.id).sort(() => Math.random() - 0.5);
-  return [0, 1, 2].map(i => ids[i % ids.length]);
-};
+const claveIdeas = () => `uneq_lab_ideas_grupo_${alumnoIdActual || 'x'}`;
+// La encuesta solo existe para las preguntas.
+const formatosDe = (tipo, medios) => Object.entries(medios).filter(([k]) => k !== 'encuesta' || tipo === 'preguntas');
+// Lo último que eligió para cada uno de los 3 mensajes (por defecto: aleatorio, en texto).
+function ideasGuardadas(tipos, medios) {
+  let v = [];
+  try { v = JSON.parse(localStorage.getItem(claveIdeas())) || []; } catch (e) { /* sin almacenamiento */ }
+  return [0, 1, 2].map(i => ({
+    tipo: v[i] && tipos.some(t => t.id === v[i].tipo) ? v[i].tipo : 'aleatorio',
+    medio: v[i] && formatosDe(v[i].tipo, medios).some(([k]) => k === v[i].medio) ? v[i].medio : 'texto'
+  }));
+}
 
 function abrirIdeas() {
   const cont = document.getElementById('lab-pagado');
   if (!cont) return;
   if (!alternarPanel('ideas-open')) return;
   const tipos = datos.ideas || [];
-  const medios = datos.mediosIdeas || { texto: 'Textos', video: 'Videos', audio: 'Audios', variado: 'Formatos variados' };
-  if (ideaTiposElegidos.length !== 3 || ideaTiposElegidos.some(id => !tipos.some(t => t.id === id))) ideaTiposElegidos = mezclarTiposIdeas(tipos);
-  const pintar = () => {
-    cont.innerHTML = `
+  const medios = datos.mediosIdeas || { texto: 'Texto', video: 'Video', audio: 'Audio', encuesta: 'Encuesta' };
+  const mensajes = ideasGuardadas(tipos, medios);
+  const opciones = (lista, elegido) => lista.map(([k, n]) => `<option value="${esc(k)}" ${elegido === k ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  cont.innerHTML = `
     <div class="lab-estrategia lab-pagado">
-      <h4>Mensajes para la comunidad</h4>
-      <p class="text-soft">Cada clic crea 3 mensajes para compartir en tu comunidad de WhatsApp y mantener la conexión y la interacción. Salen mezclados, o eliges de qué tipo quieres cada uno.</p>
-      <h5>¿Qué mensajes quieres?</h5>
-      <div class="lab-acciones-pieza lab-ac__presets">
-        <button type="button" class="btn btn--ghost" data-idea-preset="mezclar">Mezclar al azar</button>
-        <button type="button" class="btn btn--ghost" data-idea-preset="todos">El mismo tipo para los 3</button>
-      </div>
-      <div class="lab-ac__slots">${[0, 1, 2].map(i => `<div class="lab-ac__slot">
+      <h4>Ideas de Mensajes al Grupo</h4>
+      <p class="text-soft">Cada clic crea 3 mensajes para nutrir a las personas que van entrando a tu grupo de WhatsApp. Elige el tipo de contenido y el formato de cada uno. Gasta 1 generación.</p>
+      <div class="lab-ac__slots">${mensajes.map((m, i) => `<div class="lab-ac__slot lab-idea-fila">
         <span class="lab-ac__num">Mensaje ${i + 1}</span>
-        <select data-idea-tipo="${i}">${tipos.map(t => `<option value="${esc(t.id)}" ${ideaTiposElegidos[i] === t.id ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('')}</select>
+        <label>Tipo de contenido<select data-idea-tipo="${i}">${opciones([['aleatorio', 'Aleatorio'], ...tipos.map(t => [t.id, t.nombre])], m.tipo)}</select></label>
+        <label>Formato<select data-idea-medio="${i}">${opciones(formatosDe(m.tipo, medios), m.medio)}</select></label>
       </div>`).join('')}</div>
-      <div id="lab-idea-medio-caja" class="${ideaTiposElegidos.every(id => id === 'encuesta') ? 'hidden' : ''}">
-        <h5>¿En qué formato?</h5>
-        ${Object.entries(medios).map(([k, n]) => `<label class="lab-estrategia__opcion"><input type="radio" name="lab-idea-medio" value="${esc(k)}" ${ideaMedioElegido === k ? 'checked' : ''}> ${esc(n)}</label>`).join('')}
-        <p class="text-soft lab-pagado__nota">Los videos y los audios traen el guion y un texto corto que los acompaña. Las encuestas siempre son encuestas.</p>
-      </div>
-      <div class="lab-acciones-pieza"><button type="button" class="btn btn--primary" id="lab-ideas-generar" data-generar-pagado>Generar mensajes</button>${BOTON_CERRAR_PANEL}</div>
+      <div class="lab-acciones-pieza"><button type="button" class="btn btn--primary" id="lab-ideas-generar" data-generar-pagado>Generar contenidos</button>${BOTON_CERRAR_PANEL}</div>
     </div>`;
-    conectarCerrarPanel(cont);
-    cont.querySelectorAll('[data-idea-preset]').forEach(b => b.addEventListener('click', () => {
-      ideaTiposElegidos = b.dataset.ideaPreset === 'mezclar' ? mezclarTiposIdeas(tipos) : [ideaTiposElegidos[0], ideaTiposElegidos[0], ideaTiposElegidos[0]];
-      pintar();
-    }));
-    cont.querySelectorAll('[data-idea-tipo]').forEach(s => s.addEventListener('change', () => { ideaTiposElegidos[Number(s.dataset.ideaTipo)] = s.value; pintar(); }));
-    cont.querySelectorAll('input[name="lab-idea-medio"]').forEach(x => x.addEventListener('change', () => { ideaMedioElegido = x.value; }));
-    cont.querySelector('#lab-ideas-generar').addEventListener('click', (ev) => {
-      generarEtapa('encuentro', ev.currentTarget, { ideas: true, tiposIdea: [...ideaTiposElegidos], medio: ideaMedioElegido });
-    });
-  };
-  pintar();
+  conectarCerrarPanel(cont);
+  const guardar = () => { try { localStorage.setItem(claveIdeas(), JSON.stringify(mensajes)); } catch (e) { /* opcional */ } };
+  cont.querySelectorAll('[data-idea-tipo]').forEach(s => s.addEventListener('change', () => {
+    const i = Number(s.dataset.ideaTipo), m = mensajes[i];
+    m.tipo = s.value;
+    if (!formatosDe(m.tipo, medios).some(([k]) => k === m.medio)) m.medio = 'texto';
+    cont.querySelector(`[data-idea-medio="${i}"]`).innerHTML = opciones(formatosDe(m.tipo, medios), m.medio);
+    guardar();
+  }));
+  cont.querySelectorAll('[data-idea-medio]').forEach(s => s.addEventListener('change', () => { mensajes[Number(s.dataset.ideaMedio)].medio = s.value; guardar(); }));
+  cont.querySelector('#lab-ideas-generar').addEventListener('click', (ev) => {
+    generarEtapa('encuentro', ev.currentTarget, { ideas: true, mensajes: mensajes.map(m => ({ ...m })) });
+  });
   cont.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
