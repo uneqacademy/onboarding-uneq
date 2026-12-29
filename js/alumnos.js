@@ -19,7 +19,7 @@ import {
   crearCiclo, iniciarOnboardingSiCorresponde, generarAcuerdoYEnviarRevision,
   marcarEnviadoParaFirma, marcarFirmaProcesada, toggleCandado, renderStepper, renderAcciones
 } from './ciclos.js';
-import { getFaseDemo, setFaseDemo, getH2F4Demo, setH2F4Demo, getH4F4Demo, setH4F4Demo } from './demo.js';
+import { getFaseDemo, setFaseDemo, getH2F4Demo, setH2F4Demo, getH4F4Demo, setH4F4Demo, setProgramaDemo } from './demo.js';
 import { guardarSub, borrarSub, registrarRestauradores } from './main.js';
 import { showView, marcarNavActivo, setNav, setCandado, aplicarBloqueoCamposFicha, getCurrentRole, getCurrentUserNombre, getCurrentRolesDisponibles, applyRole, esSubdirectora } from './main.js';
 import { cargarTestParaCiclo } from './test.js';
@@ -1976,6 +1976,7 @@ let demoIdActual = null;   // id del Alumno Demo mientras se está en modo demo
 const rolRealDemo = () => (estadoDirectorAntesDeDemo ? estadoDirectorAntesDeDemo.rol : getCurrentRole());
 
 function mostrarBannerModoDemo(programa) {
+  setProgramaDemo(programa);
   let banner = document.getElementById('banner-modo-demo');
   if (!banner) {
     banner = document.createElement('div');

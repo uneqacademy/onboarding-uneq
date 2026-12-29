@@ -29,7 +29,7 @@ import { usarCuentaInstagram } from './instagram-carrusel.js';
 import { montarPestanasLab, ocultarPestanasLab } from './instagram-calendario.js';
 import { elegirHistoria } from './baul-historias.js';
 import { baulApi } from './baul-api.js';
-import { getFaseDemo, getH2F4Demo, getH4F4Demo } from './demo.js';
+import { getFaseDemo, getH2F4Demo, getH4F4Demo, getProgramaDemo } from './demo.js';
 import { htmlPiezas, conectarPiezas, fijarContextoVista, fijarWhatsappVenta, fijarImagenesVista, enlazarAcordeon, cerrarOtrasPeticiones, hayEdicionesSinGuardar, descartarEdiciones } from './laboratorio-ia-vista.js';
 
 const functions = getFunctions(app);
@@ -50,7 +50,8 @@ let modoUneq = false;
 const conFase = (pedido) => {
   if (modoUneq) return { ...pedido, uneq: true };
   if (!esModoDemo()) return pedido;
-  const programa = datos && datos.programa;
+  // El programa es el de la barra del Demo: `datos` puede estar vacío o ser del programa anterior.
+  const programa = getProgramaDemo() || (datos && datos.programa);
   const h = getH2F4Demo(programa);
   const h4 = programa === 'open' ? getH4F4Demo() : { activo: false };
   return { ...pedido, faseDemo: getFaseDemo(), ...(h.activo ? { h2f4Demo: h.texto } : {}), ...(h4.activo ? { h4f4Demo: h4.texto } : {}) };
@@ -2006,7 +2007,11 @@ async function duenoDelLaboratorio(alumnoId) {
   } catch (err) { return alumnoId; }
 }
 
+// Si se piden dos cargas seguidas (al cambiar filtros del Demo), solo vale la última: una respuesta atrasada no la pisa.
+let turnoCarga = 0;
+
 async function cargarComoAlumno() {
+  const turno = ++turnoCarga;
   const el = rootEl();
   el.innerHTML = '<div class="lab-cargando"><span class="lab-spinner"></span> Abriendo tu Laboratorio…</div>';
   try {
@@ -2014,13 +2019,16 @@ async function cargarComoAlumno() {
     alumnoIdActual = mapa.exists() ? String(mapa.val()) : null;
     alumnoIdActual = await duenoDelLaboratorio(alumnoIdActual);
     const r = await abrirLaboratorio(conFase({}));
+    if (turno !== turnoCarga) return;
     datos = r.data;
     const perfil = datos.perfil || {};
     fijarContextoVista({ nombre: perfil.nombre || datos.primerNombre || '', fotoUrl: perfil.fotoUrl || '', perfil: () => ({ id: alumnoIdActual, fichas: datos && datos.fichas }) });
     fijarWhatsappVenta((datos.estrategiaVenta || {}).whatsapp);
     await cargarImagenesVista();
+    if (turno !== turnoCarga) return;
     pintarAlumno();
   } catch (err) {
+    if (turno !== turnoCarga) return;
     el.innerHTML = `<div class="panel"><p class="lab-error">${esc(mensajeError(err, 'No se pudo abrir el Laboratorio. Intenta de nuevo.'))}</p></div>`;
   }
 }

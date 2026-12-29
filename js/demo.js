@@ -94,6 +94,11 @@ export function setH4F4Demo(v) {
 }
 
 export const getFaseDemo = () => faseDemoSel;
+
+// Programa del Alumno Demo que se está viendo (lo fija la barra del Demo).
+let programaDemoSel = '';
+export const getProgramaDemo = () => programaDemoSel;
+export function setProgramaDemo(p) { programaDemoSel = String(p || ''); }
 export function setFaseDemo(n) {
   faseDemoSel = Math.min(5, Math.max(0, Number(n) || 0));
   try { sessionStorage.setItem(CLAVE_FASE_DEMO, String(faseDemoSel)); } catch (e) { /* sin almacenamiento */ }
