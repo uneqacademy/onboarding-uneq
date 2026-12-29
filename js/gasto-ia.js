@@ -73,11 +73,12 @@ function pintar(r) {
       <div class="text-soft" style="font-size:12.5px;">Gasto total · ${fechaCorta(r.desde === '2000-01-01' ? (r.primerDia || r.hasta) : r.desde)} al ${fechaCorta(r.hasta)}</div>
       <div style="font-size:30px; font-weight:700;">${dinero(r.total.usd)}</div>
       <div class="text-soft" style="font-size:12.5px;">${r.total.usos} usos de la IA · ${r.personas.length} personas</div>
+      ${r.total.estimado > 0 ? `<div class="text-soft" style="font-size:12.5px;">De este total, ${dinero(r.total.estimado)} es estimado (antes del ${fechaCorta(r.contadoDesde)}).</div>` : ''}
     </div>
     ${r.personas.length ? tabla('<th style="text-align:left;">Persona</th><th style="text-align:left;">Programa</th><th style="text-align:left;">Usos</th><th style="text-align:left;">Gasto</th>', r.personas.map(p => `<tr><td>${esc(p.nombre)}</td><td>${esc(String(p.programa || '').toUpperCase())}</td><td>${p.usos}</td><td>${dinero(p.usd)}</td></tr>`).join('')) : '<p class="text-soft">No hay gasto anotado en estas fechas.</p>'}
     <h4 style="margin:18px 0 6px;">Cierre por mes</h4>
     ${r.meses.length ? tabla('<th style="text-align:left;">Mes</th><th style="text-align:left;">Gasto total</th>', r.meses.map(m => `<tr><td>${esc(nombreMes(m.mes))}${m.mes === hoyChile().slice(0, 7) ? ' (en curso)' : ''}</td><td>${dinero(m.usd)}</td></tr>`).join('')) : '<p class="text-soft">Todavía no hay meses anotados.</p>'}
-    <p class="text-soft" style="font-size:12px; margin-top:10px;">${r.primerDia ? 'Se cuenta desde el ' + fechaCorta(r.primerDia) + '. ' : ''}Es una estimación en dólares con el precio público de Google y solo incluye el Laboratorio IA; la factura de Google puede variar un poco.</p>`;
+    <p class="text-soft" style="font-size:12px; margin-top:10px;">${r.contadoDesde ? 'Se mide desde el ' + fechaCorta(r.contadoDesde) + '; lo anterior se estima según las veces que cada persona usó la IA. ' : ''}Es una estimación en dólares con el precio público de Google y solo incluye el Laboratorio IA; la factura de Google puede variar un poco.</p>`;
   conectar();
 }
 
