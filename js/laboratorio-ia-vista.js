@@ -272,7 +272,7 @@ function htmlImagen(p, i) {
         <div class="lab-reelcard__bloque">
           <div class="lab-reelcard__etiqueta">Texto de la imagen</div>
           <div class="lab-reelcard__guion">${esc(textoImagen(p))}</div>
-          ${botonCopiar('imagen', i, 'Copiar texto de la imagen')}
+          ${esOrganica(p) ? botonCopiar('imagen', i, 'Copiar texto de la imagen') : ''}
         </div>
         ${p.ideaVisual ? `
         <div class="lab-reelcard__bloque">
