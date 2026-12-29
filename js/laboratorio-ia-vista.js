@@ -404,7 +404,7 @@ function htmlCuerpoVista(p, i, op) {
 
 function htmlPieza(p, i, op) {
   const titulo = p.tipo
-    ? `<div class="lab-propuesta__titulo">${esc(p.titulo)}${p.angulo ? ` <span class="lab-propuesta__angulo">Ángulo ${esc(p.angulo)}</span>` : ''}${p.formato === 'email' && p.orden ? ` <span class="lab-propuesta__angulo">Email ${esc(p.orden)}</span>` : ''}${p.formato !== 'email' && p.audiencia ? ` <span class="lab-propuesta__angulo">${esc(p.audiencia)}</span>` : ''}${p.editadoEn ? ' <span class="lab-propuesta__editado">Editado</span>' : ''}${p.aprobada ? ' <span class="lab-propuesta__aprobado">Aprobado ✓</span>' : ''}</div>`
+    ? `<div class="lab-propuesta__titulo">${esc(p.titulo)}${p.angulo || p.angulo === 0 ? ` <span class="lab-propuesta__angulo">Ángulo ${esc(p.angulo)}${p.angulo === 0 ? ' · Mi historia' : ''}</span>` : ''}${p.formato === 'email' && p.orden ? ` <span class="lab-propuesta__angulo">Email ${esc(p.orden)}</span>` : ''}${p.formato !== 'email' && p.audiencia ? ` <span class="lab-propuesta__angulo">${esc(p.audiencia)}</span>` : ''}${p.editadoEn ? ' <span class="lab-propuesta__editado">Editado</span>' : ''}${p.aprobada ? ' <span class="lab-propuesta__aprobado">Aprobado ✓</span>' : ''}</div>`
     : '';
   return `<div class="lab-propuesta" data-i="${i}">${titulo}<div class="lab-propuesta__cuerpo">${htmlCuerpoVista(p, i, op)}</div></div>`;
 }
