@@ -27,6 +27,7 @@ import { cargarPanelInstagram } from './instagram-panel.js';
 import { conectarVideoReels } from './video-reel.js';
 import { usarCuentaInstagram } from './instagram-carrusel.js';
 import { montarPestanasLab, ocultarPestanasLab } from './instagram-calendario.js';
+import { elegirHistoria } from './baul-historias.js';
 import { getFaseDemo, getH2F4Demo, getH4F4Demo } from './demo.js';
 import { htmlPiezas, conectarPiezas, fijarContextoVista, fijarWhatsappVenta, fijarImagenesVista, enlazarAcordeon, cerrarOtrasPeticiones, hayEdicionesSinGuardar, descartarEdiciones } from './laboratorio-ia-vista.js';
 
@@ -1837,6 +1838,20 @@ function preguntarTipoUneq() {
 
 const nombreTipoUneq = (t) => (modoUneq ? ({ organico: ' · Orgánico', pagado: ' · Pagado' }[t] || '') : '');
 
+// ¿Lo que se va a crear incluye el formato Historia? (plan de Atracción/Conexión/OPEN o la receta elegida)
+function llevaHistoria(extra) {
+  if (!extra) return false;
+  const piezas = extra.piezasAC || extra.piezasOpen || (((datos.recetas || {})[extra.receta] || {}).piezas) || [];
+  return Object.values(piezas).some(p => p && (p.formato === 'historia' || p.formatoId === 'historia'));
+}
+
+document.addEventListener('lab:credito', () => {   // la Bio también gasta una generación
+  if (!datos) return;
+  datos.usosHoy += 1;
+  const contador = document.getElementById('lab-contador');
+  if (contador) contador.textContent = textoContador();
+});
+
 async function generarEtapa(etapaId, btn, extra) {
   const raiz = rootEl();
   if (hayEdicionesSinGuardar(raiz)) {
@@ -1849,6 +1864,12 @@ async function generarEtapa(etapaId, btn, extra) {
     const tipo = await preguntarTipoUneq();
     if (!tipo) return;
     extra = { ...(extra || {}), tipo };
+  }
+  // Alumno Demo: si va a salir un contenido tipo Historia, puede elegir una de su Baúl.
+  if (!modoUneq && esModoDemo() && llevaHistoria(extra)) {
+    const historiaId = await elegirHistoria();
+    if (historiaId === null) return;
+    if (historiaId) extra = { ...extra, historiaId };
   }
   const resultado = document.getElementById('lab-resultado');
   if (extra && (extra.piezasAC || extra.planAC || extra.piezasOpen || extra.medios)) cerrarPaneles();   // Atracción y Conexión: al generar se limpia la pantalla (los ángulos se abren de nuevo con «Gestionar Ángulos»)

@@ -13,6 +13,7 @@ import { escaparHtml } from './util-html.js';
 import { getCurrentRole, esModoDemo } from './main.js';
 import { llamarInstagram, urlInicioSesion, direccionDeRetorno, CUENTA_UNEQ } from './instagram-api.js';
 import { abrirDisenoCarrusel, CARRUSEL_EJEMPLO } from './instagram-carrusel.js';
+import { montarBio } from './bio-instagram.js';
 
 // Dónde se dibuja y de quién es la conexión. Por defecto: el panel del Laboratorio IA y la cuenta propia de la persona.
 let cfg = { raizId: 'lab-instagram', cuenta: '' };
@@ -38,6 +39,24 @@ export async function cargarPanelInstagram(opciones) {
     if (v && v.conectado) estado = v;
   } catch (err) { console.error('Instagram: no se pudo leer el estado:', err); }
   pintar(estado);
+  if (estado.conectado && !esCompartida() && esModoDemo()) traerFoto();
+}
+
+// La foto de perfil se pide al servidor cada vez: las direcciones de Meta vencen.
+async function traerFoto() {
+  try {
+    const r = await llamarInstagram('perfil', {}, 40000);
+    const hueco = raiz() && raiz().querySelector('[data-ig-foto]');
+    if (hueco && r.foto) ponerFoto(hueco, r.foto);
+  } catch (err) { console.error('Instagram: no se pudo traer la foto:', err); }
+}
+
+function ponerFoto(hueco, url) {
+  const img = new Image();
+  img.alt = 'Tu foto de perfil';
+  img.referrerPolicy = 'no-referrer';
+  img.onload = () => hueco.replaceChildren(img);
+  img.src = url;
 }
 
 function pintar(estado, aviso) {
@@ -45,16 +64,27 @@ function pintar(estado, aviso) {
   const nota = aviso ? `<p class="ig-aviso">${escaparHtml(aviso)}</p>` : '';
   const compartida = esCompartida();
   if (estado.conectado) {
+    const conBio = !compartida && esModoDemo();
+    const usuario = String(estado.username || '');
     el.innerHTML = `<div class="ig-panel">
-      <div class="ig-panel__titulo">${compartida ? 'Instagram de UNEQ conectado' : 'Instagram conectado'}: <strong>@${escaparHtml(estado.username || '')}</strong></div>
-      <p class="ig-panel__texto">${compartida
-        ? 'Todo el equipo con acceso publica en esta cuenta. Solo se publica lo que alguien revisa y confirma. No leemos mensajes.'
-        : 'Solo publicamos en tu cuenta lo que tú revisas y confirmas. No leemos tus mensajes.'}</p>
-      <div class="ig-panel__acciones">
-        ${compartida ? '' : `<button type="button" class="btn btn--primary" id="ig-ejemplo">Probar con un carrusel de ejemplo</button>
-        <button type="button" class="btn btn--ghost" id="ig-probar">Publicar imagen de prueba</button>`}
-        <button type="button" class="btn btn--ghost" id="ig-desconectar">Desconectar</button>
-      </div>${nota}</div>`;
+      <div class="ig-cuenta">
+        <div class="ig-cuenta__foto" data-ig-foto><span>${escaparHtml(usuario.slice(0, 1).toUpperCase())}</span></div>
+        <div class="ig-cuenta__texto">${compartida ? 'El equipo está conectado como' : 'Estás conectado como'}<strong>@${escaparHtml(usuario)}</strong></div>
+        ${conBio ? '<div class="ig-cuenta__bio"><button type="button" class="btn btn--primary" id="ig-bio-generar">Generar mi Bio</button><small>Usa 1 crédito</small></div>' : ''}
+      </div>
+      ${conBio ? '<div id="ig-bio"></div>' : ''}
+      <details class="ig-opciones"><summary>Opciones de la conexión</summary>
+        <p class="ig-panel__texto">${compartida
+          ? 'Todo el equipo con acceso publica en esta cuenta. Solo se publica lo que alguien revisa y confirma. No leemos mensajes.'
+          : 'Solo publicamos en tu cuenta lo que tú revisas y confirmas. No leemos tus mensajes.'}</p>
+        <div class="ig-panel__acciones">
+          ${compartida ? '' : `<button type="button" class="btn btn--ghost" id="ig-ejemplo">Probar con un carrusel de ejemplo</button>
+          <button type="button" class="btn btn--ghost" id="ig-probar">Publicar imagen de prueba</button>`}
+          <button type="button" class="btn btn--ghost" id="ig-desconectar">Desconectar</button>
+        </div>
+      </details>${nota}</div>`;
+    if (estado.foto) ponerFoto(el.querySelector('[data-ig-foto]'), estado.foto);
+    if (conBio) montarBio(document.getElementById('ig-bio'), document.getElementById('ig-bio-generar'));
     const ejemplo = document.getElementById('ig-ejemplo');
     if (ejemplo) ejemplo.addEventListener('click', () => abrirDisenoCarrusel(CARRUSEL_EJEMPLO));
     const probar = document.getElementById('ig-probar');
