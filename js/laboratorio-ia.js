@@ -1425,13 +1425,15 @@ function abrirVentaOpen() {
 }
 
 const claveIdeas = () => `uneq_lab_ideas_grupo_${alumnoIdActual || 'x'}`;
+// La encuesta solo existe para las preguntas.
+const formatosDe = (tipo, medios) => Object.entries(medios).filter(([k]) => k !== 'encuesta' || tipo === 'preguntas');
 // Lo último que eligió para cada uno de los 3 mensajes (por defecto: aleatorio, en texto).
 function ideasGuardadas(tipos, medios) {
   let v = [];
   try { v = JSON.parse(localStorage.getItem(claveIdeas())) || []; } catch (e) { /* sin almacenamiento */ }
   return [0, 1, 2].map(i => ({
     tipo: v[i] && tipos.some(t => t.id === v[i].tipo) ? v[i].tipo : 'aleatorio',
-    medio: v[i] && medios[v[i].medio] ? v[i].medio : 'texto'
+    medio: v[i] && formatosDe(v[i].tipo, medios).some(([k]) => k === v[i].medio) ? v[i].medio : 'texto'
   }));
 }
 
@@ -1450,13 +1452,19 @@ function abrirIdeas() {
       <div class="lab-ac__slots">${mensajes.map((m, i) => `<div class="lab-ac__slot lab-idea-fila">
         <span class="lab-ac__num">Mensaje ${i + 1}</span>
         <label>Tipo de contenido<select data-idea-tipo="${i}">${opciones([['aleatorio', 'Aleatorio'], ...tipos.map(t => [t.id, t.nombre])], m.tipo)}</select></label>
-        <label>Formato<select data-idea-medio="${i}">${opciones(Object.entries(medios), m.medio)}</select></label>
+        <label>Formato<select data-idea-medio="${i}">${opciones(formatosDe(m.tipo, medios), m.medio)}</select></label>
       </div>`).join('')}</div>
       <div class="lab-acciones-pieza"><button type="button" class="btn btn--primary" id="lab-ideas-generar" data-generar-pagado>Generar contenidos</button>${BOTON_CERRAR_PANEL}</div>
     </div>`;
   conectarCerrarPanel(cont);
   const guardar = () => { try { localStorage.setItem(claveIdeas(), JSON.stringify(mensajes)); } catch (e) { /* opcional */ } };
-  cont.querySelectorAll('[data-idea-tipo]').forEach(s => s.addEventListener('change', () => { mensajes[Number(s.dataset.ideaTipo)].tipo = s.value; guardar(); }));
+  cont.querySelectorAll('[data-idea-tipo]').forEach(s => s.addEventListener('change', () => {
+    const i = Number(s.dataset.ideaTipo), m = mensajes[i];
+    m.tipo = s.value;
+    if (!formatosDe(m.tipo, medios).some(([k]) => k === m.medio)) m.medio = 'texto';
+    cont.querySelector(`[data-idea-medio="${i}"]`).innerHTML = opciones(formatosDe(m.tipo, medios), m.medio);
+    guardar();
+  }));
   cont.querySelectorAll('[data-idea-medio]').forEach(s => s.addEventListener('change', () => { mensajes[Number(s.dataset.ideaMedio)].medio = s.value; guardar(); }));
   cont.querySelector('#lab-ideas-generar').addEventListener('click', (ev) => {
     generarEtapa('encuentro', ev.currentTarget, { ideas: true, mensajes: mensajes.map(m => ({ ...m })) });
