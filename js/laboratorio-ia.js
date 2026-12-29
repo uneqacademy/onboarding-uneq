@@ -2089,9 +2089,12 @@ export async function cargarLaboratorio() {
   // Esta pantalla la comparte el Laboratorio UNEQ: aquí se vuelve al título y se oculta su panel de equipo.
   const titulo = document.getElementById('lab-titulo'); if (titulo) titulo.textContent = 'Laboratorio IA';
   const equipo = document.getElementById('luneq-contenido'); if (equipo) { equipo.classList.add('hidden'); equipo.innerHTML = ''; }
-  cargarPanelInstagram();
-  montarPestanasLab();   // pestañas «Crear contenidos» y «Calendario» (por ahora solo Alumno Demo)
   const role = getCurrentRole();
+  // El Director no publica desde aquí: sin franja de conexión con Instagram.
+  const franjaIg = document.getElementById('lab-instagram');
+  if (role !== 'director') cargarPanelInstagram();
+  else if (franjaIg) { franjaIg.classList.add('hidden'); franjaIg.innerHTML = ''; }
+  montarPestanasLab();   // pestañas «Crear contenidos» y «Calendario» (por ahora solo Alumno Demo)
   const el = rootEl();
   if (!el) return;
   if (role === 'alumno') return cargarComoAlumno();
