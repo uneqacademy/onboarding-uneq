@@ -988,3 +988,10 @@
 .lab-paleta__color label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
 .lab-paleta__color input[type=color] { width: 40px; height: 34px; padding: 2px; border: 1px solid var(--color-border); border-radius: 8px; background: #fff; cursor: pointer; }
 .lab-paleta__color button { border: 0; background: none; color: inherit; font-size: 18px; line-height: 1; cursor: pointer; padding: 4px 6px; }
+
+/* Ideas de Mensajes al Grupo (OPEN): número, tipo de contenido y formato. */
+.lab-ac__slot.lab-idea-fila { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.lab-idea-fila .lab-ac__num { align-self: center; min-width: 90px; }
+.lab-idea-fila label { display: flex; flex-direction: column; gap: 4px; margin: 0; font-size: 12px; flex: 1 1 130px; }
+.lab-idea-fila label:first-of-type { flex: 2 1 210px; }
+.lab-idea-fila select { width: 100%; }
