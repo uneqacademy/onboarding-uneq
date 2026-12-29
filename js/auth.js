@@ -41,6 +41,7 @@ import './laboratorio-ia.js';
 import './laboratorio-uneq.js';
 import './editor-video.js';
 import './laboratorio-ia-config.js';
+import './gasto-ia.js';
 import './laboratorio-ia-guia.js';
 import './pagos-consolidado.js';
 import './estrategias.js';
