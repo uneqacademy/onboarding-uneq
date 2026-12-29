@@ -187,7 +187,12 @@ const CTA = `CONTRASTE DEL LLAMADO A LA ACCIÓN (obligatorio)
 - Deja aire alrededor y baja la intensidad de todo lo demás: ningún otro elemento puede competir con él.
 - Antes de entregar, pregúntate: si entrecierro los ojos, ¿lo primero que veo es el llamado a la acción? Si no, súbele el contraste.`;
 
-const TEXTOS = 'Copia los textos EXACTAMENTE como están entre las marcas <<< >>>: mismas palabras, tildes, signos y emojis. No los traduzcas, resumas ni corrijas. No escribas las marcas en la imagen.';
+const TEXTOS = `REGLA DE LOS TEXTOS (la más importante: manda sobre cualquier indicación de diseño)
+- Escribe los textos EXACTAMENTE como están entre las marcas <<< >>>: mismas palabras, en el mismo orden, con las mismas mayúsculas y minúsculas, tildes, signos y emojis. No los traduzcas, resumas, completes ni corrijas. No escribas las marcas.
+- Cada frase aparece UNA sola vez. Para destacar algo o ponerlo en un botón, usa esas mismas palabras en ese lugar: nunca las copies y además las dejes en el párrafo, ni las repitas abajo como firma o pie.
+- Ejemplo: si el texto es «Si quieres más calma, sigue mi cuenta.», arriba va «Si quieres más calma,» y en el botón «sigue mi cuenta.». Nada más.
+- No agregues ninguna palabra tuya: ni títulos, etiquetas, carteles ni letras dentro de los dibujos (libros, pantallas, papeles van sin texto). Lo único extra permitido es el número de lámina, si se pide.
+- Antes de entregar, lee todo lo que se ve escrito en la imagen y compáralo palabra por palabra con mis textos. Si falta, sobra, cambia o se repite algo, corrígelo y vuelve a generar la imagen.`;
 
 export function promptCarrusel(pieza, { paleta = [], conImagenes = false, perfil = {} } = {}) {
   const laminas = (pieza.laminas || []).map(limpio);
@@ -212,7 +217,7 @@ RITMO DEL CARRUSEL
 - Haz que algún elemento continúe de una lámina a la siguiente, para invitar a deslizar.
 - Lámina 1 (portada): tiene que frenar el dedo. La palabra o idea más fuerte, gigante (mínimo 130 px), con el elemento visual más potente.
 - De la lámina 1 a la ${n - 1}: una señal de deslizar (flecha) creativa y la numeración.
-- Lámina ${n} (cierre): es el llamado a la acción y debe verse muy distinto a las láminas anteriores (cambia el fondo por completo): enorme, con flechas o elementos que apunten a él. Si pide comentar, escribir o responder una palabra, ESA palabra es lo más grande de la lámina.
+- Lámina ${n} (cierre): es el llamado a la acción y debe verse muy distinto a las láminas anteriores (cambia el fondo por completo): enorme, con flechas o elementos que apunten a él. Si pide comentar, escribir o responder una palabra, ESA palabra es lo más grande de la lámina (sin escribirla dos veces).
 
 ${CTA}
 
