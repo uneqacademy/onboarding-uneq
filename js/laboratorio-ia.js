@@ -40,6 +40,8 @@ const estrategiaServidor = httpsCallable(functions, 'laboratorioEstrategia', { t
 // En modo demo se manda la fase que la barra del Demo dice simular y, si activó «Simular H2F4», el texto del H2F4 de prueba
 // (ese control vive en la barra de arriba, no en esta pantalla); el servidor solo lo acepta si la cuenta es el demo.
 // Modo UNEQ: el mismo Laboratorio, pero para la marca (Laboratorio UNEQ). Todas las llamadas al servidor llevan `uneq: true`.
+// El Alumno Demo no tiene tope diario.
+const textoContador = () => datos.esDemo ? `Generaciones de hoy: ${datos.usosHoy} (Demo sin límite)` : `Generaciones de hoy: ${datos.usosHoy}/${datos.limiteDia}`;
 let modoUneq = false;
 const conFase = (pedido) => {
   if (modoUneq) return { ...pedido, uneq: true };
@@ -742,7 +744,7 @@ const llamarAngulos = async (accion, extra) => {
   if (r.data && typeof r.data.usosHoy === 'number') {
     datos.usosHoy = r.data.usosHoy;
     const contador = document.getElementById('lab-contador');
-    if (contador) contador.textContent = `Generaciones de hoy: ${datos.usosHoy}/${datos.limiteDia}`;
+    if (contador) contador.textContent = textoContador();
   }
   [...angulosElegidos].forEach(id => { const a = angulos.find(x => x.id === id); if (!a || !a.aprobado) angulosElegidos.delete(id); });
 };
@@ -1644,7 +1646,7 @@ function htmlEtapas() {
     <section class="lab-bloque">
       <div class="lab-bloque__cab">
         <h3>Crea tus contenidos</h3>
-        <span class="text-soft" id="lab-contador">Generaciones de hoy: ${datos.usosHoy}/${datos.limiteDia}</span>
+        <span class="text-soft" id="lab-contador">${textoContador()}</span>
       </div>
       <p class="text-soft lab-bloque__sub">${modoUneq ? 'Un clic por etapa y recibes propuestas listas para editar con la voz de UNEQ.' : 'Un clic por etapa y recibes propuestas listas para editar con tu voz.'}</p>
       ${htmlBarraEmojis()}
@@ -1861,7 +1863,7 @@ async function generarEtapa(etapaId, btn, extra) {
     cerrarPaneles();   // el panel desde el que se generó se minimiza; queda solo el resultado
     datos.usosHoy += 1;
     const contador = document.getElementById('lab-contador');
-    if (contador) contador.textContent = `Generaciones de hoy: ${datos.usosHoy}/${datos.limiteDia}`;
+    if (contador) contador.textContent = textoContador();
     resultado.innerHTML = `
       <details class="lab-historial__item lab-acordeon lab-acordeon--nuevo" open>
         <summary><strong>${esc(g.etapaNombre)}${g.flujoNombre ? ` · Flujo: ${esc(g.flujoNombre)}` : g.tipoContenido === 'ideas' ? ': ideas para tu grupo' : ': tus propuestas'}${nombreTipoUneq(g.tipoContenido)}</strong><span class="lab-acordeon__nuevo">Nuevo</span></summary>
