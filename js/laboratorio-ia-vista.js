@@ -516,7 +516,7 @@ function enlazarVista(cuerpo, piezas, genId, alGuardar) {
       const caja = btn.closest('.lab-prompt').querySelector('[data-prompt-fotos]');
       const armar = p.tipo === 'carrusel' ? promptCarrusel : promptImagen;
       const original = btn.textContent;
-      const ok = await copiarAlPortapapeles(armar(p, { paleta: paletaActual(), conImagenes: caja.checked }));
+      const ok = await copiarAlPortapapeles(armar(p, { paleta: paletaActual(), conImagenes: caja.checked, perfil: ctx.perfil ? ctx.perfil() : {} }));
       btn.textContent = ok ? 'Copiado ✓' : 'No se pudo copiar';
       setTimeout(() => { btn.textContent = original; }, 1800);
     });

@@ -68,19 +68,98 @@ const BASE = `MEDIDAS Y FORMATO
 - Tamaño exacto: 1080 × 1350 píxeles (vertical, 4:5, para Instagram). JPG o PNG.
 - Deja un margen libre de al menos 90 píxeles en todos los bordes.`;
 
-// Estilos que se van turnando: cada vez que se copia el prompt, propone uno distinto.
-export const ESTILOS = [
-  { nombre: 'Letras gigantes', guia: 'La tipografía es la protagonista: palabras enormes que llegan a los bordes, mezcla de letra muy gruesa con una serif en cursiva, bloques de color sólido detrás de las frases clave y cambios fuertes de tamaño.' },
-  { nombre: 'Revista editorial', guia: 'Como una portada de revista de moda o negocios: titulares serif grandes y elegantes, composición asimétrica en columnas, textura de papel o grano, líneas finas y un objeto protagonista recortado que se sale del marco.' },
-  { nombre: 'Collage de recortes', guia: 'Collage moderno: recortes de papel rasgado, cinta adhesiva, sombras reales, objetos recortados con borde blanco, garabatos, flechas y círculos dibujados a mano sobre las palabras importantes.' },
-  { nombre: 'Objetos 3D', guia: 'Objetos 3D brillantes y bien iluminados que representan cada idea (grandes, con sombra y profundidad), fondos con degradados suaves y texto muy grueso que interactúa con los objetos: algunos pasan por delante y otros por detrás.' },
-  { nombre: 'Cuaderno y destacador', guia: 'Como los apuntes de alguien que sabe: papel o cuadrícula, notas adhesivas, palabras pasadas con destacador, subrayados a mano, tachados, flechas y pequeños dibujos que explican la idea.' }
-];
-let turno = Math.floor(Math.random() * ESTILOS.length);
-const siguienteEstilo = () => ESTILOS[turno++ % ESTILOS.length];
+/* «Sello visual»: cada persona tiene su propia mezcla de letra, tipo de imagen y detalle de firma (sale de su cuenta,
+   así que siempre es la misma). La forma de ordenar cambia en cada copia, para que su perfil no se vea repetido. */
+export const SELLO = {
+  letra: [
+    'Serif editorial grande y elegante, con palabras clave en cursiva.',
+    'Sans muy gruesa y condensada, en tamaños enormes, con cambios fuertes de escala.',
+    'Sans geométrica redondeada y amable, con palabras clave en bloques de color.',
+    'Serif gruesa de aire retro, con bajadas en una sans limpia.',
+    'Sans moderna y limpia, combinada con palabras escritas a mano como con plumón.',
+    'Sans ancha y firme, combinada con una serif fina en cursiva para lo emocional.'
+  ],
+  imagen: [
+    'Objetos reales fotografiados y recortados, con sombra natural y profundidad.',
+    'Ilustración plana de autor, con formas simples y mucha personalidad.',
+    'Objetos 3D bien iluminados, con volumen y texturas suaves.',
+    'Dibujo a mano de trazo suelto, como un boceto con intención, con rellenos de color.',
+    'Figuras modeladas tipo plastilina, táctiles y expresivas.',
+    'Primeros planos fotográficos de objetos en escena, con luz marcada y textura.'
+  ],
+  firma: [
+    'Círculos, subrayados y flechas dibujados a mano sobre las palabras importantes.',
+    'Palabras pasadas con destacador y notas adhesivas.',
+    'Recortes de papel rasgado y cinta adhesiva, con sombras reales.',
+    'Líneas finas, numeración y pequeñas etiquetas, como de revista.',
+    'Etiquetas y pegatinas redondeadas, ligeramente inclinadas.',
+    'Marcos, arcos y grandes formas geométricas que enmarcan lo importante.'
+  ]
+};
 
-const estilo = (e) => `DIRECCIÓN CREATIVA: ${e.nombre}
-${e.guia}
+export const ORDENES = [
+  'Texto gigante que manda, con la imagen asomando desde un borde.',
+  'Imagen protagonista a sangre, con el texto en una zona limpia.',
+  'Columnas asimétricas, como una página de revista.',
+  'Bloques de color apilados, cada idea en el suyo.',
+  'Composición centrada, con la imagen abrazando el texto por delante y por detrás.',
+  'Diagonales y elementos inclinados, con mucho movimiento.'
+];
+let turno = Math.floor(Math.random() * ORDENES.length);
+const siguienteOrden = () => ORDENES[turno++ % ORDENES.length];
+
+// Número estable a partir de un texto (FNV-1a).
+function numero(texto) {
+  let h = 2166136261;
+  for (const c of texto) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);  // mezcla final: sin esto los ejes salen parecidos entre sí
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+export function selloDe(id) {
+  const semilla = String(id || 'sin-cuenta');
+  return Object.fromEntries(Object.entries(SELLO).map(([eje, lista]) => [eje, lista[numero(`${eje}|${semilla}`) % lista.length]]));
+}
+
+// Lo que el Laboratorio sabe de la persona y sirve para diseñar. Sin precios, links, correos ni teléfonos.
+function resumen(texto) {
+  const t = limpio(texto)
+    .replace(/https?:\/\/\S+|www\.\S+|\S+@\S+/gi, '')
+    .replace(/(US\$|\$|€)\s?\d[\d.,]*|\+?\d[\d\s().-]{6,}\d/g, '')
+    .replace(/\s+/g, ' ').trim();
+  return t.length > 320 ? `${t.slice(0, 320).replace(/\s+\S*$/, '')}…` : t;
+}
+
+function negocio(fichas) {
+  const dato = (fase, id) => {
+    const items = fichas && fichas[fase] && fichas[fase].aprobada ? Object.values(fichas[fase].items || {}) : [];
+    const item = items.find(x => x && x.id === id);
+    return resumen(item && item.respuesta);
+  };
+  const filas = [
+    ['Lo que ofrezco', [dato('fase3', 'nombre'), dato('fase3', 'transformacion')].filter(Boolean).join(': ')],
+    ['La esencia de mi negocio', dato('fase1', 'esencia')],
+    ['Mi cliente soñado', dato('fase2', 'quien')],
+    ['Lo que le duele', dato('fase2', 'dolores')],
+    ['Lo que desea', dato('fase2', 'deseos')],
+    ['Mi voz y estilo', dato('fase1', 'voz')]
+  ].filter(([, t]) => t);
+  if (!filas.length) return '';
+  return `SOBRE MI NEGOCIO (solo para que diseñes con criterio: NO escribas nada de esto en la imagen)
+${filas.map(([n, t]) => `- ${n}: ${t}`).join('\n')}
+- Elige objetos, escenas, ambientes y metáforas del mundo de este cliente y de este rubro, y que la personalidad del diseño suene como mi voz.
+
+`;
+}
+
+const estilo = (id) => {
+  const s = selloDe(id);
+  return `MI SELLO VISUAL (respétalo siempre: es lo que hace reconocibles mis publicaciones)
+- Letra: ${s.letra}
+- Tipo de imagen: ${s.imagen}
+- Detalle de firma: ${s.firma}
+- Orden para ESTA publicación: ${siguienteOrden()}
 
 SÉ CREATIVO (esto es lo más importante)
 - Quiero un diseño que parezca hecho por un estudio creativo para una cuenta grande, NO una plantilla básica.
@@ -99,6 +178,7 @@ ELECCIÓN DE LAS IMÁGENES DE APOYO (sé muy riguroso, tan importante como el di
 LEGIBILIDAD
 - Se tiene que leer en un teléfono: texto secundario de al menos 36 px y nada importante tapado.
 - No agregues logos inventados, marcas de agua ni palabras que yo no te haya dado. Si adjunto mi logo, ponlo pequeño en una esquina.`;
+};
 
 const CTA = `CONTRASTE DEL LLAMADO A LA ACCIÓN (obligatorio)
 - El llamado a la acción tiene que ROMPER con el resto del diseño: que se vea primero, incluso mirando la imagen en miniatura.
@@ -109,7 +189,7 @@ const CTA = `CONTRASTE DEL LLAMADO A LA ACCIÓN (obligatorio)
 
 const TEXTOS = 'Copia los textos EXACTAMENTE como están entre las marcas <<< >>>: mismas palabras, tildes, signos y emojis. No los traduzcas, resumas ni corrijas. No escribas las marcas en la imagen.';
 
-export function promptCarrusel(pieza, { paleta = [], conImagenes = false } = {}) {
+export function promptCarrusel(pieza, { paleta = [], conImagenes = false, perfil = {} } = {}) {
   const laminas = (pieza.laminas || []).map(limpio);
   const n = laminas.length;
   return `Actúa como director creativo de carruseles virales de Instagram. Diseña las imágenes finales de un carrusel de ${n} láminas, moderno, atrevido y con mucha personalidad.
@@ -119,13 +199,13 @@ ${objetivo(pieza)}
 ${BASE}
 - Entrega ${n} imágenes SEPARADAS (una por lámina), no una sola imagen con todas juntas. Numéralas 01, 02, 03… en ese orden.
 
-COLORES
+${negocio(perfil.fichas)}COLORES
 ${colores(paleta)}
 
 IMÁGENES
 ${fotos(conImagenes, 'lámina')}
 
-${estilo(siguienteEstilo())}
+${estilo(perfil.id)}
 
 RITMO DEL CARRUSEL
 - Se nota que es una misma serie (colores y letra), pero cada lámina cambia de composición: no repitas la misma distribución dos veces seguidas.
@@ -144,7 +224,7 @@ ${laminas.map((t, i) => `Lámina ${i + 1}:\n<<<\n${t}\n>>>`).join('\n\n')}
 Genera las ${n} láminas una por una, en orden. Antes de entregar cada una, revisa que el texto esté completo y sin errores.`;
 }
 
-export function promptImagen(pieza, { paleta = [], conImagenes = false } = {}) {
+export function promptImagen(pieza, { paleta = [], conImagenes = false, perfil = {} } = {}) {
   const partes = [['Título (lo más grande)', pieza.titular], ['Texto de apoyo', pieza.apoyo], ['Dato secundario', pieza.sesion], ['Botón o llamado a la acción (dentro de un botón destacado)', pieza.boton]]
     .filter(([, t]) => limpio(t));
   return `Actúa como director creativo de piezas virales de Instagram. Diseña UNA imagen estática final${pieza.pagada || pieza.anuncio ? ' para un anuncio' : ''}, moderna, atrevida y con mucha personalidad.
@@ -153,13 +233,13 @@ ${objetivo(pieza)}
 
 ${BASE}
 
-COLORES
+${negocio(perfil.fichas)}COLORES
 ${colores(paleta)}
 
 IMÁGENES
 ${fotos(conImagenes, 'imagen')}
 
-${estilo(siguienteEstilo())}
+${estilo(perfil.id)}
 
 COMPOSICIÓN
 - El título tiene que frenar el dedo: es lo más grande (mínimo 110 px), con su palabra clave destacada.
