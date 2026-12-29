@@ -1,5 +1,5 @@
 /* ============================================================
-   gasto-ia.js — Configuración > Gasto de la IA (solo Director Académico)
+   gasto-ia.js — Laboratorio IA > Gasto de la IA (solo Director Académico)
    Cuánto cuesta la IA del Laboratorio, por persona y en total, con filtro de fechas.
    El servidor lo anota día a día; cada mes queda cerrado solo y el siguiente parte de cero.
    ============================================================ */
@@ -99,4 +99,7 @@ async function cargar() {
   }
 }
 
-document.querySelectorAll('.nav-item[data-nav="configuracion"]').forEach(item => item.addEventListener('click', () => cargar()));
+// El Laboratorio IA crea el cuadro; se carga recién cuando el Director lo abre.
+export function conectarGastoIA(cuadro) {
+  if (cuadro) cuadro.addEventListener('toggle', () => { if (cuadro.open) cargar(); });
+}
