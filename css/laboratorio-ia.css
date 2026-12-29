@@ -1006,3 +1006,9 @@
 #view-laboratorio-ia .lab-gasto :is(select, input) { background: rgba(5, 10, 28, 0.8); color: var(--lab-texto); border: 1px solid var(--lab-borde); color-scheme: dark; }
 #view-laboratorio-ia .lab-gasto .btn--ghost { color: var(--lab-texto); border-color: var(--lab-borde); background: transparent; }
 #view-laboratorio-ia .lab-gasto :is(td, th) { border-color: var(--lab-borde); background: transparent; padding: 6px 8px; }
+
+/* «Copiar mensaje»: botón ancho y claro al pie de cada chat (WhatsApp en verde suave, Instagram en azul suave). */
+.lab-chat .lab-copiar-fila { background: #fff; border-top: 1px solid #e9edef; padding: 10px 12px; }
+:is(#view-laboratorio-ia, #config-laboratorio-guia, body) .lab-chat .lab-copiar-fila .btn.lab-btn-copiar { flex: 1 1 160px; justify-content: center; text-align: center; font-size: 13.5px; font-weight: 600; padding: 10px 14px; border-radius: 10px; background: #eef4ff; border: 1px solid #c9dafc; color: #1c4190; box-shadow: none; }
+:is(#view-laboratorio-ia, #config-laboratorio-guia, body) .lab-chat.lab-chat--wa .lab-copiar-fila .btn.lab-btn-copiar { background: #e7f8ef; border-color: #b5e6cc; color: #00705a; }
+:is(#view-laboratorio-ia, #config-laboratorio-guia, body) .lab-chat.lab-chat--wa .lab-copiar-fila .btn.lab-btn-copiar:hover { background: #d6f3e3; }
