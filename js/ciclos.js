@@ -113,6 +113,20 @@ export function estadoProcesoLabel(estado) {
   return LABELS_ESTADO[estado] || estado;
 }
 
+/* Estado único que se muestra en las listas de alumnos (columna «Estado»): junta el proceso de matrícula
+   con la situación del alumno. «Activo» = al día y en curso. `bloqueadoPorPago` (true en el ciclo) lo pone el
+   Director en la ficha y es solo una marca visible: no cambia por sí solo lo que el alumno puede ver.
+   Devuelve { clave, texto, clase } (clase = badge del CSS). */
+export function estadoGeneral(ciclo) {
+  const estado = ciclo ? ciclo.estadoAlumno : 'activo';
+  if (estado === 'pausado') return { clave: 'pausado', texto: 'En Pausa', clase: 'badge--pausado' };
+  if (estado === 'egresado') return { clave: 'egresado', texto: 'Egresado', clase: 'badge--egresado' };
+  if (estado === 'abandono') return { clave: 'abandono', texto: 'Abandono', clase: 'badge--impaga' };
+  if (ciclo && ciclo.bloqueadoPorPago === true) return { clave: 'bloqueado_pago', texto: 'Bloqueado Por Pago', clase: 'badge--impaga' };
+  if (estado === 'en_proceso_matricula') return { clave: 'en_proceso_matricula', texto: estadoProcesoLabel(ciclo.estadoProceso) || 'En Proceso de Matrícula', clase: 'badge--pendiente' };
+  return { clave: 'activo', texto: 'Activo', clase: 'badge--activo' };
+}
+
 /* --- Crea un ciclo nuevo (llamado desde alumnos.js al crear alumno) --- */
 export async function crearCiclo({ alumnoId, coachId, programa, acuerdoPago, modalidadPago, fechaIngreso = null, fechaEgreso = null, acuerdoCerrado = false, vitalicio = false, renovacionContinuidad = false }) {
   const cicloRef = push(ref(db, 'ciclos'));
