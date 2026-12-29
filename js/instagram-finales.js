@@ -6,7 +6,8 @@
    2) Debajo aparece «Publicar en Instagram» (ahora o programado). Como los videos: si no se publica ni se programa,
    a los 7 días se borra y vuelve el contenido del Laboratorio. Por ahora solo Alumno Demo. */
 
-import { auth, db, storage } from './firebase-config.js';
+import { app, auth, db, storage } from './firebase-config.js';
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-functions.js";
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { ref as storageRef, uploadBytes, deleteObject, getDownloadURL } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-storage.js";
 import { escaparHtml as esc } from './util-html.js';
@@ -15,6 +16,8 @@ import { fechaLarga } from './zona-chile.js';
 import { abrirPublicar } from './instagram-reel.js';
 
 const MAX_LAMINAS = 10, ANCHO = 1080, ALTO = 1350;
+// La IA lee cada lámina y el servidor las ordena según los textos generados.
+const leerEnServidor = httpsCallable(getFunctions(app), 'laboratorioEstrategia', { timeout: 120000 });
 const rutaLamina = (uid, id, n) => `instagram-programadas/${uid}/${id}/${String(n).padStart(2, '0')}.jpg`;
 
 let registros = {}, uidEscuchado = '', listo = false, dejar = null;
@@ -39,15 +42,26 @@ function registroDe(genId, i) {
 }
 
 // Cualquier foto queda en JPG de 1080 × 1350 (lo que pide Instagram); si tiene otra forma, se recorta al centro.
-async function aJpg(archivo) {
+async function aJpg(archivo, ancho = ANCHO, alto = ALTO) {
   const img = await createImageBitmap(archivo);
-  const c = Object.assign(document.createElement('canvas'), { width: ANCHO, height: ALTO });
+  const c = Object.assign(document.createElement('canvas'), { width: ancho, height: alto });
   const ctx = c.getContext('2d');
-  const k = Math.max(ANCHO / img.width, ALTO / img.height);
+  const k = Math.max(ancho / img.width, alto / img.height);
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, ANCHO, ALTO);
-  ctx.drawImage(img, (ANCHO - img.width * k) / 2, (ALTO - img.height * k) / 2, img.width * k, img.height * k);
+  ctx.fillRect(0, 0, ancho, alto);
+  ctx.drawImage(img, (ancho - img.width * k) / 2, (alto - img.height * k) / 2, img.width * k, img.height * k);
   return new Promise((resolve, reject) => c.toBlob(b => (b ? resolve(b) : reject(new Error('No se pudo preparar la imagen.'))), 'image/jpeg', 0.92));
+}
+
+// Copia más chica de la lámina, en texto, para que la IA la lea.
+async function paraLeer(archivo) {
+  const blob = await aJpg(archivo, 720, 900);
+  return new Promise((resolve, reject) => {
+    const lector = new FileReader();
+    lector.onload = () => resolve(String(lector.result).split(',')[1]);
+    lector.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+    lector.readAsDataURL(blob);
+  });
 }
 
 export const ordenarPorNombre = (archivos) => [...archivos].sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true, sensitivity: 'base' }));
@@ -58,6 +72,7 @@ export function montarImagenesFinales(el, pieza, genId, i) {
   const esCarrusel = pieza.tipo === 'carrusel';
   const tarjeta = el.closest('.lab-ig, .lab-imgcard');
   const destino = tarjeta && tarjeta.querySelector(esCarrusel ? '[data-slides]' : '.lab-imagen__marco');
+  let avisosOrden = [], notaOrden = '', leyendo = false;
   let subiendo = false, elegidas = null, puestas = '', originales = null, aviso = '';
 
   el.className = 'ig-mio';
@@ -103,7 +118,7 @@ export function montarImagenesFinales(el, pieza, genId, i) {
   const subirTexto = esCarrusel ? 'Subir mis láminas finales' : 'Subir mi imagen final';
 
   function pintar() {
-    if (subiendo || elegidas) return;
+    if (subiendo || leyendo || elegidas) return;
     const r = registroDe(genId, i);
     const conArchivos = r && ['borrador', 'programada', 'publicando', 'fallida'].includes(r.estado);
     if (conArchivos) ponerVista(r); else quitarVista();
@@ -155,7 +170,8 @@ export function montarImagenesFinales(el, pieza, genId, i) {
   // Antes de guardar: se ven en orden y se pueden mover.
   function revisarOrden() {
     const urls = elegidas.map(f => URL.createObjectURL(f));
-    cuerpo.innerHTML = `<p class="ig-mio__nota">Revisa el orden (${elegidas.length} láminas). Usa las flechas si alguna quedó cambiada.</p>
+    cuerpo.innerHTML = `<p class="ig-mio__nota">${esc(notaOrden)} (${elegidas.length} láminas). Usa las flechas si alguna quedó cambiada.</p>
+      ${avisosOrden.length ? `<ul class="ig-mio__avisos">${avisosOrden.map(a => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}
       <div class="ig-mio__orden">${urls.map((url, n) => `<figure><img src="${url}" alt="Lámina ${n + 1}"><figcaption><button type="button" data-mover="${n}" data-paso="-1" ${n === 0 ? 'disabled' : ''} aria-label="Mover antes">‹</button><span>${n + 1}</span><button type="button" data-mover="${n}" data-paso="1" ${n === urls.length - 1 ? 'disabled' : ''} aria-label="Mover después">›</button></figcaption></figure>`).join('')}</div>
       <div class="ig-mio__botones">${boton('guardar', 'Guardar', 'btn--primary')}${boton('cancelar', 'Cancelar')}</div>`;
     cuerpo.querySelectorAll('img').forEach(img => img.addEventListener('load', () => URL.revokeObjectURL(img.src), { once: true }));
@@ -166,6 +182,27 @@ export function montarImagenesFinales(el, pieza, genId, i) {
     }));
     cuerpo.querySelector('[data-mio="guardar"]').addEventListener('click', () => { const lista = elegidas; elegidas = null; subir(lista); });
     cuerpo.querySelector('[data-mio="cancelar"]').addEventListener('click', () => { elegidas = null; pintar(); });
+  }
+
+  // Ordena las láminas según el texto que trae cada una; si no se puede, quedan por nombre de archivo.
+  async function leerYOrdenar(lista) {
+    leyendo = true; avisosOrden = []; notaOrden = 'Revisa el orden';
+    cuerpo.innerHTML = '<p class="ig-mio__nota">🔎 Leyendo tus láminas para ordenarlas…</p>';
+    try {
+      const imagenes = await Promise.all(lista.map(paraLeer));
+      const { data } = await leerEnServidor({ etapa: 'laminas', genId, i, imagenes });
+      const ordenadas = (data.orden || []).map(n => lista[n]).filter(Boolean);
+      if (ordenadas.length !== lista.length) throw new Error('orden incompleto');
+      lista = ordenadas;
+      avisosOrden = data.avisos || [];
+      notaOrden = avisosOrden.length ? 'Las ordené según sus textos, pero revisa esto' : 'Ordenadas según sus textos ✓';
+    } catch (err) {
+      console.error('Instagram: no se pudieron leer las láminas:', err);
+      notaOrden = 'No pude leer los textos: las ordené por el nombre del archivo';
+    }
+    leyendo = false;
+    elegidas = lista;
+    revisarOrden();
   }
 
   async function subir(archivos) {
@@ -202,8 +239,7 @@ export function montarImagenesFinales(el, pieza, genId, i) {
     else if (esCarrusel && (lista.length < 2 || lista.length > MAX_LAMINAS)) aviso = `Elige todas las láminas de una vez: de 2 a ${MAX_LAMINAS}.`;
     if (aviso) { pintar(); return; }
     if (!esCarrusel) { subir(lista.slice(0, 1)); return; }
-    elegidas = lista;
-    revisarOrden();
+    leerYOrdenar(lista);
   });
   escuchar();
   zonas.add({ el, pintar });

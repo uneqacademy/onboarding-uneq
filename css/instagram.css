@@ -114,3 +114,6 @@ html body .ig-panel .btn:disabled, html body .ig-modal .btn:disabled { opacity: 
 .lab-imagen .lab-prompt { padding: 0; }
 .lab-prompt__fotos input { width: 16px; height: 16px; padding: 0; appearance: auto; -webkit-appearance: checkbox; accent-color: #1c4190; }
 .ig-mio--final .lab-copiar-fila:has([data-ig-publicar].hidden) { display: none; }
+
+/* Avisos al ordenar las láminas propias. */
+.ig-mio__avisos { margin: 0; padding: 8px 10px 8px 26px; font-size: 12.5px; border-radius: 8px; background: #fff6e0; color: #7a4b00; border: 1px solid #f0d490; }
