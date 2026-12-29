@@ -60,14 +60,14 @@ export function montarVideoReel(el, pieza, genId, i) {
   if (!u || !genId) return;
   const tarjeta = el.closest('.lab-reelcard');
   const marco = tarjeta && tarjeta.querySelector('.lab-reel');
-  let subiendo = false, videoDe = '', aviso = '';
+  let subiendo = false, videoDe = '', aviso = '', sinImagen = false;
 
   el.className = 'ig-mio';
   el.innerHTML = '<input type="file" accept="video/mp4,video/quicktime,.mp4,.mov" hidden><div class="ig-mio__cuerpo"></div>';
   const entrada = el.querySelector('input'), cuerpo = el.querySelector('.ig-mio__cuerpo');
 
   function quitarVideo() {
-    videoDe = '';
+    videoDe = ''; sinImagen = false;
     if (!marco) return;
     const v = marco.querySelector('.ig-mio__video');
     if (v) v.remove();
@@ -83,7 +83,10 @@ export function montarVideoReel(el, pieza, genId, i) {
       const url = await getDownloadURL(storageRef(storage, rutaVideo(u.uid, id)));
       if (videoDe !== id) return;
       const v = document.createElement('video');
-      v.className = 'ig-mio__video'; v.controls = true; v.playsInline = true; v.preload = 'metadata'; v.src = url;
+      v.className = 'ig-mio__video'; v.controls = true; v.playsInline = true; v.preload = 'metadata';
+      // Suena pero sin ancho = este equipo no sabe mostrar la imagen (típico del HEVC de iPhone).
+      v.addEventListener('loadedmetadata', () => { if (videoDe === id && !v.videoWidth) { sinImagen = true; pintar(); } });
+      v.src = url;
       marco.classList.add('ig-mio__marco');
       marco.appendChild(v);
     } catch (err) { videoDe = ''; console.error('Instagram: no se pudo mostrar el video:', err); }
@@ -115,6 +118,7 @@ export function montarVideoReel(el, pieza, genId, i) {
       html = `<div class="ig-mio__botones">${boton('subir', 'Subir mi video', 'btn--primary')}</div>
         <p class="text-soft ig-mio__nota">Tu video ya editado: vertical, MP4 o MOV, hasta 300 MB.</p>`;
     }
+    if (conVideo && sinImagen) html += '<p class="ig-mio__avisos">⚠️ Tu video está guardado y se escucha, pero este equipo no puede mostrar su imagen. Suele pasar con videos de iPhone en «Alta eficiencia»: míralo en tu celular antes de publicar. Para verlo aquí, expórtalo como MP4 (H.264) y toca «Cambiar video».</p>';
     cuerpo.innerHTML = html + (aviso ? `<p class="lab-error">${esc(aviso)}</p>` : '');
     cuerpo.querySelectorAll('[data-mio]').forEach(b => b.addEventListener('click', () => {
       if (b.dataset.mio === 'subir') entrada.click();
