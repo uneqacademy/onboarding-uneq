@@ -8,7 +8,7 @@ const limpio = (t) => String(t || '').trim();
 function colores(paleta) {
   const lista = (paleta || []).filter(Boolean);
   if (!lista.length) return '- No tengo colores definidos: elige una paleta moderna y MUY contrastada (un color de fondo intenso, uno vibrante para destacar y blanco o casi negro para el texto) y úsala en todo.';
-  const usos = ['color principal (fondos y bloques)', 'color para destacar (palabras clave, llamado a la acción y detalles)', 'color de apoyo (formas y detalles secundarios)'];
+  const usos = ['color principal (fondos y bloques)', 'color para destacar (palabras clave y detalles)', 'color de apoyo (formas y detalles secundarios)'];
   return lista.map((c, i) => `- ${c.toUpperCase()}: ${usos[i]}.`).join('\n')
     + '\n- Usa esos códigos exactos como protagonistas. Puedes sumar blanco y un tono casi negro'
     + (lista.length < 3 ? ', y un solo color vibrante que contraste para destacar palabras.' : '.')
@@ -93,6 +93,13 @@ LEGIBILIDAD
 - Se tiene que leer en un teléfono: texto secundario de al menos 36 px y nada importante tapado.
 - No agregues logos inventados, marcas de agua ni palabras que yo no te haya dado. Si adjunto mi logo, ponlo pequeño en una esquina.`;
 
+const CTA = `CONTRASTE DEL LLAMADO A LA ACCIÓN (obligatorio)
+- El llamado a la acción tiene que ROMPER con el resto del diseño: que se vea primero, incluso mirando la imagen en miniatura.
+- Ponlo en un botón o bloque sólido con el color que MÁS contraste con su fondo, reservado solo para él (no lo uses en otras palabras ni adornos). Si mis colores no contrastan lo suficiente, usa un color vibrante exclusivo para el llamado.
+- Fondo claro detrás de un botón intenso, o fondo oscuro detrás de un botón muy luminoso. Nunca tonos parecidos.
+- Deja aire alrededor y baja la intensidad de todo lo demás: ningún otro elemento puede competir con él.
+- Antes de entregar, pregúntate: si entrecierro los ojos, ¿lo primero que veo es el llamado a la acción? Si no, súbele el contraste.`;
+
 const TEXTOS = 'Copia los textos EXACTAMENTE como están entre las marcas <<< >>>: mismas palabras, tildes, signos y emojis. No los traduzcas, resumas ni corrijas. No escribas las marcas en la imagen.';
 
 export function promptCarrusel(pieza, { paleta = [], conImagenes = false } = {}) {
@@ -118,7 +125,9 @@ RITMO DEL CARRUSEL
 - Haz que algún elemento continúe de una lámina a la siguiente, para invitar a deslizar.
 - Lámina 1 (portada): tiene que frenar el dedo. La palabra o idea más fuerte, gigante (mínimo 130 px), con el elemento visual más potente.
 - De la lámina 1 a la ${n - 1}: una señal de deslizar (flecha) creativa y la numeración.
-- Lámina ${n} (cierre): es el llamado a la acción y debe ser imposible no verlo: enorme, dentro de un bloque o botón del color que más contraste, con flechas o elementos que apunten a él. Si pide comentar, escribir o responder una palabra, ESA palabra es lo más grande de la lámina.
+- Lámina ${n} (cierre): es el llamado a la acción y debe verse muy distinto a las láminas anteriores (cambia el fondo por completo): enorme, con flechas o elementos que apunten a él. Si pide comentar, escribir o responder una palabra, ESA palabra es lo más grande de la lámina.
+
+${CTA}
 
 TEXTOS
 ${TEXTOS}
@@ -148,8 +157,8 @@ ${estilo(siguienteEstilo())}
 COMPOSICIÓN
 - El título tiene que frenar el dedo: es lo más grande (mínimo 110 px), con su palabra clave destacada.
 - Orden de lectura: título, texto de apoyo y llamado a la acción.
-- El llamado a la acción va muy destacado, en un bloque o botón del color que más contraste.
-${limpio(pieza.ideaVisual) ? `\nIDEA VISUAL (orientación, no la escribas en la imagen)\n${limpio(pieza.ideaVisual)}${conImagenes ? '' : ' (adáptala sin usar fotos ni personas)'}\n` : ''}
+- El llamado a la acción va muy destacado, más que cualquier otro elemento después del título.
+${limpio(pieza.boton) ? `\n${CTA.replace('que se vea primero, incluso mirando la imagen en miniatura', 'que salte a la vista junto con el título, incluso en miniatura').replace('¿lo primero que veo es el llamado a la acción?', '¿el llamado a la acción salta a la vista?')}\n` : ''}${limpio(pieza.ideaVisual) ? `\nIDEA VISUAL (orientación, no la escribas en la imagen)\n${limpio(pieza.ideaVisual)}${conImagenes ? '' : ' (adáptala sin usar fotos ni personas)'}\n` : ''}
 TEXTOS
 ${TEXTOS}
 
