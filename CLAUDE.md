@@ -141,3 +141,6 @@ Al abrir la app, si hay una versión nueva se recarga sola una vez. Con la app y
 
 ## Forma de pago (acuerdos y cuotas)
 Solo para dejar registrado cómo pagó (no afecta ningún cálculo): `acuerdosPago/{ciclo}/metodoAbono` y `cuotas/{id}/metodoPago`, con una de `METODOS_PAGO` (`util-pagos.js`: Hotmart, Mercado Pago, Transbank, Transferencia, Global66, Payoneer, Binance; `opcionesMetodoPago` arma el selector). Se elige en la ficha del alumno (pestaña Acuerdo de Pago) y en la ventanita de la sección Pagos, se muestra bajo cada abono/cuota de la matriz y va en el Excel.
+
+## Estado en las listas de alumnos
+Las listas del Director, el Copiloto y el Mentor tienen UNA columna «Estado» (`estadoGeneral(ciclo)` en `ciclos.js`): muestra las etapas de la matrícula mientras el alumno está `en_proceso_matricula` (Asignado, En Onboarding, Enviado para Firma…) y después **Activo** (al día y en curso), **Bloqueado Por Pago**, **En Pausa**, **Egresado** o **Abandono**. «Bloqueado Por Pago» es la marca `ciclos/{id}/bloqueadoPorPago: true` que el Director pone y quita en la ficha del alumno (panel «Bloqueado Por Pago»); solo informa, no cambia lo que el alumno puede ver. La lista del Mentor muestra activos, en pausa y egresados, con filtro por estado.
