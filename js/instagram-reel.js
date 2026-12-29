@@ -166,7 +166,9 @@ export function montarVideoReel(el, pieza, genId, i) {
 
 /* ---------- Ventana «Publicar en Instagram» (el video ya está subido) ---------- */
 
-async function abrirPublicar(pieza, registro) {
+const REEL = { accion: 'programarReel', como: 'Reel', datos: {}, publicado: '¡Publicado! El video ya se borró de la nube.', quePublicacion: 'tu video' };
+
+export async function abrirPublicar(pieza, registro, tipo = REEL) {
   const u = auth.currentUser;
   if (!u || !registro) return;
   let estadoIg = null;
@@ -209,9 +211,9 @@ async function abrirPublicar(pieza, registro) {
 
   function textoConfirmar() {
     const usuario = estadoIg ? estadoIg.username : '';
-    if (ahora) return `Se publicará ahora como Reel en @${usuario}. Después podrás borrarlo solo desde Instagram. ¿Publicar?`;
+    if (ahora) return `Se publicará ahora como ${tipo.como} en @${usuario}. Después podrás borrarlo solo desde Instagram. ¿Publicar?`;
     const ms = deInputLocal(cuando.value);
-    return Number.isFinite(ms) ? `Se publicará como Reel en @${usuario} el ${fechaLarga(ms)} (hora de Chile). Podrás cambiarlo o eliminarlo desde el Calendario. ¿Programar?` : 'Elige el día y la hora.';
+    return Number.isFinite(ms) ? `Se publicará como ${tipo.como} en @${usuario} el ${fechaLarga(ms)} (hora de Chile). Podrás cambiarlo o eliminarlo desde el Calendario. ¿Programar?` : 'Elige el día y la hora.';
   }
   cuando.addEventListener('input', () => { $('[data-texto]').textContent = textoConfirmar(); });
 
@@ -263,14 +265,14 @@ async function abrirPublicar(pieza, registro) {
       terminar('Se está publicando. Instagram tarda unos minutos: puedes cerrar esta ventana y seguir.');
     } else mostrar('Programando…');
     try {
-      const res = await llamarInstagram('programarReel', { id: registro.id, caption: $('[data-caption]').value, titulo: String(pieza.titulo || 'Reel'), ...(ahora ? { ahora: true } : { para }) }, ahora ? 340000 : 90000);
+      const res = await llamarInstagram(tipo.accion, { ...tipo.datos, id: registro.id, caption: $('[data-caption]').value, titulo: String(pieza.titulo || 'Reel'), ...(ahora ? { ahora: true } : { para }) }, ahora ? 340000 : 90000);
       ocupado = false;
       if (!ahora) terminar(`¡Programado para el ${fechaLarga(para)}! Lo verás en la pestaña Calendario.`);
-      else if (fondo.isConnected) terminar('¡Publicado! El video ya se borró de la nube.', res.permalink);
+      else if (fondo.isConnected) terminar(tipo.publicado, res.permalink);
     } catch (err) {
       ocupado = false;
       const motivo = (err && err.message) || 'No se pudo completar. Intenta de nuevo.';
-      if (!fondo.isConnected) { alert(`No se pudo publicar tu video. ${motivo}`); return; }
+      if (!fondo.isConnected) { alert(`No se pudo publicar ${tipo.quePublicacion}. ${motivo}`); return; }
       bloquear(false);
       $('[data-acciones]').replaceChildren(...botonesIniciales);
       volver();

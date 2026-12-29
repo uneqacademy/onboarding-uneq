@@ -14,6 +14,9 @@
 import { escaparHtml } from './util-html.js';
 import { puedePublicarInstagram, abrirDisenoCarrusel, enCuentaCompartida, vistaConPlantilla } from './instagram-carrusel.js';
 import { montarVideoReel } from './instagram-reel.js';
+import { montarImagenesFinales } from './instagram-finales.js';
+import { promptCarrusel, promptImagen } from './prompt-ia.js';
+import { paletaActual } from './paleta-marca.js';
 
 const esc = escaparHtml;
 
@@ -135,6 +138,17 @@ async function copiarAlPortapapeles(texto) {
 // Con el editor de Instagram, ese botón reemplaza a «Editar» y a los de copiar.
 const conEditorInstagram = (p) => p.tipo === 'carrusel' && (p.laminas || []).length >= 2 && puedePublicarInstagram();
 
+// «Copiar Prompt» y la subida del diseño final: solo en contenidos orgánicos (no en los pagados).
+const esOrganica = (p) => !p.pagada && !p.anuncio;
+function htmlPrompt(p, i) {
+  if (!esOrganica(p)) return '';
+  return `<div class="lab-prompt">
+      <label class="lab-prompt__fotos"><input type="checkbox" data-prompt-fotos> Lo quiero con mis fotos</label>
+      <button type="button" class="btn btn--ghost lab-btn-copiar" data-prompt data-pieza="${i}">Copiar Prompt</button>
+      <p class="text-soft lab-prompt__nota">Pégalo en ChatGPT, Gemini u otra IA para crear el diseño. Si marcaste las fotos, adjúntalas en el mismo mensaje.</p>
+    </div>${puedePublicarInstagram() && !enCuentaCompartida() ? `<div data-ig-finales data-pieza="${i}"></div>` : ''}`;
+}
+
 function htmlCarrusel(p, i) {
   const laminas = p.laminas || [];
   const slides = laminas.map((texto, n) => `
@@ -155,6 +169,7 @@ function htmlCarrusel(p, i) {
           ? `<button type="button" class="btn btn--primary lab-btn-instagram" data-ig-publicar data-pieza="${i}">Editar y Publicar en Instagram</button>`
           : `${p.descripcion ? botonCopiar('descripcion', i, 'Copiar descripción') : ''}${botonCopiar('laminas', i, 'Copiar textos de las láminas')}`}
       </div>
+      ${htmlPrompt(p, i)}
     </article>`;
 }
 
@@ -243,6 +258,7 @@ function htmlImagen(p, i) {
           ${p.boton ? `<div class="lab-imagen__boton">${esc(p.boton)}</div>` : ''}
         </div>
         <div class="lab-imagen__medida">Formato 1080 × 1350</div>
+        ${htmlPrompt(p, i)}
       </div>
       <div class="lab-reelcard__texto">
         ${p.anuncio ? `
@@ -491,6 +507,21 @@ function enlazarVista(cuerpo, piezas, genId, alGuardar) {
   cuerpo.querySelectorAll('[data-ig-reel]').forEach(zona => {
     const n = Number(zona.dataset.pieza);
     montarVideoReel(zona, piezas[n], genId, n);
+  });
+  cuerpo.querySelectorAll('[data-prompt]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const p = piezas[Number(btn.dataset.pieza)];
+      const caja = btn.closest('.lab-prompt').querySelector('[data-prompt-fotos]');
+      const armar = p.tipo === 'carrusel' ? promptCarrusel : promptImagen;
+      const original = btn.textContent;
+      const ok = await copiarAlPortapapeles(armar(p, { paleta: paletaActual(), conImagenes: caja.checked }));
+      btn.textContent = ok ? 'Copiado ✓' : 'No se pudo copiar';
+      setTimeout(() => { btn.textContent = original; }, 1800);
+    });
+  });
+  cuerpo.querySelectorAll('[data-ig-finales]').forEach(zona => {
+    const n = Number(zona.dataset.pieza);
+    montarImagenesFinales(zona, piezas[n], genId, n);
   });
   cuerpo.querySelectorAll('[data-ig-publicar]').forEach(btn => {
     const n = Number(btn.dataset.pieza);

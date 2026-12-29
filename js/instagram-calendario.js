@@ -25,7 +25,7 @@ const ESTADOS = {
   fallida: { texto: 'No se pudo publicar', clase: 'mal' }
 };
 const MAX_POR_CELDA = 3;
-const nombreDe = (i) => i.titulo || (i.tipo === 'reel' ? 'Reel' : 'Carrusel');
+const nombreDe = (i) => i.titulo || (i.tipo === 'reel' ? 'Reel' : Number(i.laminas) === 1 ? 'Imagen' : 'Carrusel');
 
 let pestana = 'crear';           // 'crear' | 'calendario'
 let vista = 'mes';               // 'anio' | 'mes' | 'semana' | 'dia'
