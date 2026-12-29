@@ -15,6 +15,7 @@ import { ref, get, update, onValue } from "https://www.gstatic.com/firebasejs/12
 import { getCurrentRole } from './main.js';
 import { programaLabel } from './ciclos.js';
 import { textoPrograma } from './etiqueta-programa.js';
+import { sincronizarBloqueoDeCiclo } from './bloqueo-pago.js';
 import { resumenAcuerdo, formatMonto, fechaCorta, hoyISO, cuotaVencida, parsearMonto, opcionesMetodoPago } from './util-pagos.js';
 
 const ESTADOS_ALUMNO = {
@@ -298,6 +299,7 @@ async function guardarModal(marcarPagadaHoy) {
         metodoAbono: document.getElementById('mp-metodo').value || null
       });
     }
+    await sincronizarBloqueoDeCiclo(edicion.cicloId); // «Bloqueado Por Pago» según las cuotas guardadas
     cerrarModal();
   } catch (err) {
     console.error('No se pudo guardar el pago:', err);

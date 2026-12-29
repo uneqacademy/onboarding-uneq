@@ -16,6 +16,7 @@ import { ref, get, set, update, push, onValue } from "https://www.gstatic.com/fi
 import { ref as storageRef, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-storage.js";
 import { getCurrentRole, esSubdirectora } from './main.js';
 import { hoyISO, opcionesMetodoPago } from './util-pagos.js';
+import { sincronizarBloqueoDeCiclo } from './bloqueo-pago.js';
 import { generarPdfAcuerdo } from './pdf-acuerdo.js';
 import { pintarPanelUpgrade, upgradePendiente } from './upgrade-vitalicio.js';
 import { pintarPanelCambio, ocultarCambioArriba } from './cambio-programa.js';
@@ -291,6 +292,7 @@ if (btnGuardarAcuerdo) {
       cuotaIdsOriginales.forEach((id) => { if (!idsEnPantalla.has(id)) cambios[`cuotas/${id}`] = null; });
 
       await update(ref(db, `acuerdosPago/${cicloIdActual}`), cambios);
+      await sincronizarBloqueoDeCiclo(cicloIdActual); // «Bloqueado Por Pago» según las cuotas guardadas
       // Recién en este momento el coach empieza a ver a este alumno
       // en su dashboard — antes de "Guardar Acuerdo", queda solo
       // visible para el Director.
