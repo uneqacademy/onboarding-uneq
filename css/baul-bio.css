@@ -1,0 +1,50 @@
+/* Tarjeta de Instagram, Bio y Baúl de Historias, con la estética oscura del Laboratorio. */
+.ig-panel.ig-panel { background: linear-gradient(140deg, rgba(47,118,255,.16), rgba(181,42,208,.14)), #111c48; color: #eaf1ff; border: 1px solid rgba(140,175,255,.3); border-radius: 16px; padding: 18px 20px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+.ig-panel .ig-panel__titulo { color: #fff; }
+.ig-panel .ig-panel__texto { color: #b9c8ef; }
+.ig-panel .ig-aviso { background: rgba(34,211,238,.14); color: #dff9ff; }
+.ig-cuenta { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.ig-cuenta__foto { flex: 0 0 auto; width: 58px; height: 58px; border-radius: 50%; padding: 3px; background: linear-gradient(135deg, #2f76ff, #b52ad0, #ff8a3d); }
+.ig-cuenta__foto > * { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: #111c48; color: #fff; font-weight: 700; font-size: 20px; }
+.ig-cuenta__texto { flex: 1 1 190px; min-width: 0; font-size: 14px; color: #b9c8ef; }
+.ig-cuenta__texto strong { display: block; font-size: 19px; color: #fff; overflow-wrap: anywhere; }
+.ig-cuenta__bio { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.ig-cuenta__bio small { color: #9fb2e6; font-size: 12px; }
+html body .ig-panel.ig-panel .btn.btn--ghost { background: rgba(255,255,255,.06) !important; color: #eaf1ff !important; border: 1px solid rgba(160,190,255,.45) !important; }
+html body .ig-panel.ig-panel .btn.btn--ghost:hover { background: rgba(255,255,255,.14) !important; }
+.ig-panel__pie { justify-content: flex-end; margin-top: 12px; }
+
+.ig-bio { margin-top: 14px; padding: 14px 16px; border-radius: 12px; background: rgba(5,10,32,.55); border: 1px solid rgba(140,175,255,.25); }
+.ig-bio__cab { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; color: #fff; }
+.ig-bio__estado { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: rgba(255,190,80,.18); color: #ffd690; }
+.ig-bio__estado--ok { background: rgba(60,220,150,.18); color: #8ff0c2; }
+.ig-bio__texto { margin: 0 0 12px; white-space: pre-line; overflow-wrap: anywhere; font-size: 15px; line-height: 1.6; color: #eaf1ff; }
+.ig-bio textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(160,190,255,.45); background: #0b1437; color: #fff; font: inherit; line-height: 1.5; }
+.ig-bio__cuenta { margin: 4px 0 10px; font-size: 12.5px; color: #9fb2e6; }
+.ig-bio__cuenta--pasada { color: #ff8fa3; font-weight: 700; }
+.ig-bio__acciones { display: flex; gap: 10px; flex-wrap: wrap; }
+.ig-bio__nota { margin: 10px 0 0; font-size: 13px; color: #9fb2e6; }
+
+.baul { display: flex; flex-direction: column; gap: 14px; }
+.baul-cabeza, .baul-entrada, .baul-form, .baul-vacio { padding: 18px 20px; border-radius: 16px; background: #111c48; border: 1px solid rgba(140,175,255,.25); color: #eaf1ff; margin: 0; }
+.baul-cabeza h3 { margin: 0 0 6px; color: #fff; }
+.baul-cabeza p { margin: 0 0 12px; color: #b9c8ef; line-height: 1.55; }
+.baul-entrada__fecha { font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: #22d3ee; }
+.baul-entrada h4 { margin: 4px 0 8px; font-size: 19px; color: #fff; overflow-wrap: anywhere; }
+.baul-entrada p { margin: 0 0 14px; white-space: pre-line; overflow-wrap: anywhere; line-height: 1.65; color: #d5e0ff; }
+.baul-form { display: flex; flex-direction: column; gap: 12px; }
+.baul-form label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+.baul-form input, .baul-form textarea { padding: 11px 13px; border-radius: 10px; border: 1px solid rgba(160,190,255,.45); background: #0b1437; color: #fff; font: inherit; line-height: 1.55; }
+.baul-acciones { display: flex; gap: 10px; flex-wrap: wrap; }
+
+.baul-modal { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(3,7,24,.78); }
+.baul-modal__caja { width: min(520px, 100%); max-height: 90vh; display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 18px; background: #111c48; border: 1px solid rgba(140,175,255,.35); color: #eaf1ff; }
+.baul-modal__caja h4 { margin: 0; font-size: 18px; color: #fff; }
+.baul-modal__lista { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+.baul-opcion { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(160,190,255,.35); background: rgba(255,255,255,.05); color: #eaf1ff; font: inherit; cursor: pointer; }
+.baul-opcion:hover { border-color: #22d3ee; }
+.baul-opcion span { font-size: 13px; color: #9fb2e6; }
+.baul-opcion--auto { background: linear-gradient(135deg, #2f76ff, #b52ad0); border-color: transparent; font-weight: 700; }
+
+/* Botones secundarios legibles sobre fondo oscuro. */
+html body .baul.baul .btn.btn--ghost, html body .baul-modal.baul-modal .btn.btn--ghost { background: rgba(255,255,255,.06) !important; color: #eaf1ff !important; border: 1px solid rgba(160,190,255,.45) !important; }

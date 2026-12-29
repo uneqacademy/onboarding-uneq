@@ -12,6 +12,7 @@ import { ref as storageRef, getDownloadURL } from "https://www.gstatic.com/fireb
 import { escaparHtml as esc } from './util-html.js';
 import { getCurrentRole, esModoDemo } from './main.js';
 import { llamarInstagram } from './instagram-api.js';
+import { montarBaul } from './baul-historias.js';
 import { enCuentaCompartida } from './instagram-carrusel.js';
 import {
   MESES, DIAS_CORTOS, partesChile, claveDeMs, claveDia, sumarDias, sumarMeses, hoyChile, mismoDia,
@@ -27,7 +28,7 @@ const ESTADOS = {
 const MAX_POR_CELDA = 3;
 const nombreDe = (i) => i.titulo || (i.tipo === 'reel' ? 'Reel' : Number(i.laminas) === 1 ? 'Imagen' : 'Carrusel');
 
-let pestana = 'crear';           // 'crear' | 'calendario'
+let pestana = 'crear';           // 'crear' | 'baul' | 'calendario'
 let vista = 'mes';               // 'anio' | 'mes' | 'semana' | 'dia'
 let foco = hoyChile();           // día de referencia de la vista
 let items = [];                  // [{ id, estado, para, titulo, caption, laminas, permalink, error, ... }]
@@ -46,6 +47,7 @@ export function ocultarPestanasLab() {
   const t = raizPestanas(), c = raizCalendario();
   if (t) { t.classList.add('hidden'); t.innerHTML = ''; }
   if (c) { c.classList.add('hidden'); c.innerHTML = ''; }
+  const baul = document.getElementById('lab-baul'); if (baul) { baul.classList.add('hidden'); baul.innerHTML = ''; }
   const contenido = document.getElementById('lab-contenido'); if (contenido) contenido.classList.remove('hidden');
   const ig = document.getElementById('lab-instagram'); if (ig && ig.innerHTML.trim()) ig.classList.remove('hidden');
   dejarDeEscuchar();
@@ -89,6 +91,7 @@ function pintarPestanas() {
   t.innerHTML = `
     <div class="lab-tabs" role="tablist">
       <button type="button" class="lab-tab ${pestana === 'crear' ? 'is-activa' : ''}" role="tab" aria-selected="${pestana === 'crear'}" data-pestana="crear">Crear contenidos</button>
+      <button type="button" class="lab-tab ${pestana === 'baul' ? 'is-activa' : ''}" role="tab" aria-selected="${pestana === 'baul'}" data-pestana="baul">Baúl de Historias</button>
       <button type="button" class="lab-tab ${pestana === 'calendario' ? 'is-activa' : ''}" role="tab" aria-selected="${pestana === 'calendario'}" data-pestana="calendario">Calendario${fallidas ? ` <span class="lab-tab__alerta" title="Publicaciones que no se pudieron publicar">${fallidas}</span>` : ''}</button>
     </div>`;
   t.querySelectorAll('[data-pestana]').forEach(b => b.addEventListener('click', () => {
@@ -101,8 +104,14 @@ function pintarPestanas() {
 function mostrarPestana() {
   const contenido = document.getElementById('lab-contenido'), ig = document.getElementById('lab-instagram'), cal = raizCalendario();
   const enCalendario = pestana === 'calendario';
-  if (contenido) contenido.classList.toggle('hidden', enCalendario);
-  if (ig) ig.classList.toggle('hidden', enCalendario || !ig.innerHTML.trim());
+  if (contenido) contenido.classList.toggle('hidden', pestana !== 'crear');
+  if (ig) ig.classList.toggle('hidden', pestana !== 'crear' || !ig.innerHTML.trim());
+  const baul = document.getElementById('lab-baul');
+  if (baul) {
+    baul.classList.toggle('hidden', pestana !== 'baul');
+    // Se carga al entrar; si ya está abierto se deja como está (no perder lo que se está escribiendo).
+    if (pestana === 'baul' && !baul.innerHTML.trim()) montarBaul(baul);
+  }
   if (cal) { cal.classList.toggle('hidden', !enCalendario); if (enCalendario) pintarCalendario(); else cal.innerHTML = ''; }
 }
 
