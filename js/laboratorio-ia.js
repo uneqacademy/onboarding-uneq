@@ -606,12 +606,12 @@ function botonesEtapa(id, e) {
   if (datos.programa === 'open' && id === 'encuentro') {   // Encuentro en OPEN: invitar a la comunidad de WhatsApp; primero los ángulos, luego los 3 contenidos
     const c = (datos.angulosAC || {}).encuentro || { total: 0, aprobados: 0 };
     const btnIdeas = (datos.ideas || []).length ? '<button type="button" class="btn btn--ghost" data-ideas-open>Ideas de Mensajes al Grupo</button>' : '';
-    if (!c.total) return `<div class="lab-etapa__acciones"><button type="button" class="btn btn--primary" data-angulos-ac="encuentro">Definir Ángulos</button>${btnIdeas}</div>`;
+    if (!c.total) return `<div class="lab-etapa__acciones">${btnIdeas}<button type="button" class="btn btn--primary" data-angulos-ac="encuentro">Definir Ángulos</button></div>`;
     return `<div class="lab-etapa__acciones lab-etapa__acciones--ac">
+      ${btnIdeas}
       <button type="button" class="btn btn--ghost" data-angulos-ac="encuentro">Gestionar Ángulos y Formatos</button>
       <button type="button" class="btn btn--primary" data-generar-rapido="encuentro" ${c.aprobados ? '' : 'disabled'}>Generar Contenidos</button>
       ${c.aprobados ? '' : '<p class="lab-etapa__estado">Aprueba al menos un ángulo para generar.</p>'}
-      ${btnIdeas}
     </div>`;
   }
   if (e.hitoActivador) {   // Encuentro
