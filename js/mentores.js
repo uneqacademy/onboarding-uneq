@@ -23,7 +23,6 @@ import { abrirSubirSesion, abrirSesionComoDireccion, pintarPortadaSesiones } fro
 import { getCurrentRole, setNav } from './main.js';
 import { actualizarCampanaEquipo } from './notificaciones-equipo.js';
 import { programaLabel, estadoGeneral } from './ciclos.js';
-import { diasDeAtraso } from './util-pagos.js';
 import { textoPrograma, etiquetaProgramaHtml } from './etiqueta-programa.js';
 
 export const PLACEHOLDER_FOTO_PERFIL = 'data:image/svg+xml;utf8,' + encodeURIComponent(
@@ -683,16 +682,14 @@ export async function cargarAlumnosMentor() {
   const tbody = document.getElementById('tabla-matriz-mentor');
   if (!tbody) return;
 
-  const [alumnosSnap, ciclosSnap, usuariosSnap, acuerdosSnap] = await Promise.all([
+  const [alumnosSnap, ciclosSnap, usuariosSnap] = await Promise.all([
     get(ref(db, 'alumnos')),
     get(ref(db, 'ciclos')),
-    get(ref(db, 'usuarios')),
-    get(ref(db, 'acuerdosPago')).catch(() => null) // solo para el estado «Bloqueado Por Pago»
+    get(ref(db, 'usuarios'))
   ]);
   const alumnos = alumnosSnap.exists() ? alumnosSnap.val() : {};
   const ciclos = ciclosSnap.exists() ? ciclosSnap.val() : {};
   const usuarios = usuariosSnap.exists() ? usuariosSnap.val() : {};
-  const acuerdos = acuerdosSnap && acuerdosSnap.exists() ? acuerdosSnap.val() : {};
 
   // Igual que en las otras tablas — 2 personas que comparten el mismo
   // ciclo ("socias") aparecen como 1 sola fila con nombre combinado,
@@ -713,7 +710,7 @@ export async function cargarAlumnosMentor() {
         .map(a => `${a.nombre || ''} ${a.apellido || ''}`.trim())
         .filter(Boolean)
         .join(' y ') || '(sin nombre)';
-      return { alumno, ciclo, nombreCompleto, coachNombre, estado: estadoGeneral(ciclo, diasDeAtraso(acuerdos[alumno.cicloActualId])) };
+      return { alumno, ciclo, nombreCompleto, coachNombre, estado: estadoGeneral(ciclo) };
     })
     .filter(Boolean);
 

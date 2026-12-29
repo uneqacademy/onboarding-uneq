@@ -12,7 +12,7 @@ import {
   ref, push, set, update, get
 } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 
-import { parsearMonto, DIAS_PARA_BLOQUEO_PAGO } from './util-pagos.js';
+import { parsearMonto } from './util-pagos.js';
 
 // "meses" = meses de ACCESO. Desde el 27-nov-2026 TODOS duran 12 meses; los ciclos anteriores conservan los de antes (MESES_ANTERIORES).
 // (En eXIT el acompañamiento de Maca y Felipe y sus 8 sesiones son solo los primeros 6 meses.)
@@ -114,16 +114,15 @@ export function estadoProcesoLabel(estado) {
 }
 
 /* Estado único que se muestra en las listas de alumnos (columna «Estado»): junta el proceso de matrícula
-   con la situación del alumno. «Activo» = al día y en curso. «Bloqueado Por Pago» sale solo cuando el alumno
-   activo tiene una cuota sin pagar con DIAS_PARA_BLOQUEO_PAGO días (o más) de atraso (`diasAtraso`, de
-   `diasDeAtraso(acuerdo)`), y vuelve a «Activo» apenas el Director registra el pago. Es solo informativo: no
-   cambia lo que el alumno puede ver. Devuelve { clave, texto, clase } (clase = badge del CSS). */
-export function estadoGeneral(ciclo, diasAtraso = 0) {
+   con la situación del alumno. «Activo» = al día y en curso. «Bloqueado Por Pago» lee la marca
+   `ciclo.bloqueadoPorPago` (la deja escrita js/bloqueo-pago.js con la sesión del Director, único que ve los pagos;
+   copilotos y mentores solo leen la marca). Es solo informativo: no cambia lo que el alumno puede ver. Devuelve { clave, texto, clase } (clase = badge del CSS). */
+export function estadoGeneral(ciclo) {
   const estado = ciclo ? ciclo.estadoAlumno : 'activo';
   if (estado === 'pausado') return { clave: 'pausado', texto: 'En Pausa', clase: 'badge--pausado' };
   if (estado === 'egresado') return { clave: 'egresado', texto: 'Egresado', clase: 'badge--egresado' };
   if (estado === 'abandono') return { clave: 'abandono', texto: 'Abandono', clase: 'badge--impaga' };
-  if (estado === 'activo' && diasAtraso >= DIAS_PARA_BLOQUEO_PAGO) return { clave: 'bloqueado_pago', texto: 'Bloqueado Por Pago', clase: 'badge--impaga' };
+  if (estado === 'activo' && ciclo && ciclo.bloqueadoPorPago === true) return { clave: 'bloqueado_pago', texto: 'Bloqueado Por Pago', clase: 'badge--impaga' };
   if (estado === 'en_proceso_matricula') return { clave: 'en_proceso_matricula', texto: estadoProcesoLabel(ciclo.estadoProceso) || 'En Proceso de Matrícula', clase: 'badge--pendiente' };
   return { clave: 'activo', texto: 'Activo', clase: 'badge--activo' };
 }
