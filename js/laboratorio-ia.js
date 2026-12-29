@@ -1460,7 +1460,8 @@ function ideasGuardadas(tipos, medios) {
   try { v = JSON.parse(localStorage.getItem(claveIdeas())) || []; } catch (e) { /* sin almacenamiento */ }
   return [0, 1, 2].map(i => ({
     tipo: v[i] && tipos.some(t => t.id === v[i].tipo) ? v[i].tipo : 'aleatorio',
-    medio: v[i] && formatosDe(v[i].tipo, medios).some(([k]) => k === v[i].medio) ? v[i].medio : 'texto'
+    medio: v[i] && formatosDe(v[i].tipo, medios).some(([k]) => k === v[i].medio) ? v[i].medio : 'texto',
+    historiaId: (v[i] && v[i].historiaId) || ''
   }));
 }
 
@@ -1480,21 +1481,38 @@ function abrirIdeas() {
         <span class="lab-ac__num">Mensaje ${i + 1}</span>
         <label>Tipo de contenido<select data-idea-tipo="${i}">${opciones([['aleatorio', 'Aleatorio'], ...tipos.map(t => [t.id, t.nombre])], m.tipo)}</select></label>
         <label>Formato<select data-idea-medio="${i}">${opciones(formatosDe(m.tipo, medios), m.medio)}</select></label>
+        <label class="lab-idea-historia hidden">Historia de tu Baúl<select data-idea-historia="${i}"></select></label>
       </div>`).join('')}</div>
       <div class="lab-acciones-pieza"><button type="button" class="btn btn--primary" id="lab-ideas-generar" data-generar-pagado>Generar contenidos</button>${BOTON_CERRAR_PANEL}</div>
     </div>`;
   conectarCerrarPanel(cont);
+  // Baúl (solo Alumno Demo): con tipo «Historia» y al menos una historia guardada, se puede elegir cuál contar.
+  let historias = [];
+  const pintarHistoria = (i) => {
+    const sel = cont.querySelector(`[data-idea-historia="${i}"]`);
+    if (!sel) return;
+    const visible = mensajes[i].tipo === 'historia' && historias.length > 0;
+    sel.closest('label').classList.toggle('hidden', !visible);
+    const elegida = historias.some(h => h.id === mensajes[i].historiaId) ? mensajes[i].historiaId : '';
+    sel.innerHTML = opciones([['', 'No usar mi Baúl'], ...historias.map(h => [h.id, h.titulo])], elegida);
+  };
+  if (esModoDemo() && !modoUneq) {
+    baulApi('listar').then(r => { historias = r.historias || []; mensajes.forEach((m, i) => pintarHistoria(i)); })
+      .catch(err => console.error('Baúl:', err));
+  }
   const guardar = () => { try { localStorage.setItem(claveIdeas(), JSON.stringify(mensajes)); } catch (e) { /* opcional */ } };
   cont.querySelectorAll('[data-idea-tipo]').forEach(s => s.addEventListener('change', () => {
     const i = Number(s.dataset.ideaTipo), m = mensajes[i];
     m.tipo = s.value;
     if (!formatosDe(m.tipo, medios).some(([k]) => k === m.medio)) m.medio = 'texto';
     cont.querySelector(`[data-idea-medio="${i}"]`).innerHTML = opciones(formatosDe(m.tipo, medios), m.medio);
+    pintarHistoria(i);
     guardar();
   }));
   cont.querySelectorAll('[data-idea-medio]').forEach(s => s.addEventListener('change', () => { mensajes[Number(s.dataset.ideaMedio)].medio = s.value; guardar(); }));
+  cont.querySelectorAll('[data-idea-historia]').forEach(s => s.addEventListener('change', () => { mensajes[Number(s.dataset.ideaHistoria)].historiaId = s.value; guardar(); }));
   cont.querySelector('#lab-ideas-generar').addEventListener('click', (ev) => {
-    generarEtapa('encuentro', ev.currentTarget, { ideas: true, mensajes: mensajes.map(m => ({ ...m })) });
+    generarEtapa('encuentro', ev.currentTarget, { ideas: true, mensajes: mensajes.map(m => ({ tipo: m.tipo, medio: m.medio, ...(m.tipo === 'historia' && historias.some(h => h.id === m.historiaId) ? { historiaId: m.historiaId } : {}) })) });
   });
   cont.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
