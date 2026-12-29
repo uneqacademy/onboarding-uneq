@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<base href="/agendamiento/">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agenda tu mentoría personalizada — UNEQ</title>
+<link rel="stylesheet" href="css/agendamiento.css?v=12">
+</head>
+<body>
+<header class="ag-encabezado">
+  <img class="ag-encabezado__foto ag-encabezado__foto--pc" src="assets/logos/encabezado-agendamiento-pc.png" alt="Universo UNEQ">
+  <img class="ag-encabezado__foto ag-encabezado__foto--movil" src="assets/logos/encabezado-agendamiento-movil.png" alt="Universo UNEQ">
+</header>
+<div class="ag-shell">
+  <div class="ag-pasos">
+    <div class="ag-paso" data-paso="1"></div>
+    <div class="ag-paso" data-paso="2"></div>
+    <div class="ag-paso" data-paso="3"></div>
+  </div>
+
+  <div id="mp-vista-cargando" class="ag-cargando">Cargando disponibilidad…</div>
+
+  <!-- Mentorías cerradas por ahora -->
+  <div id="mp-vista-cerrada" class="ag-tarjeta ag-confirmacion hidden">
+   <div class="ag-panel">
+    <h2>Mentorías personalizadas</h2>
+    <p class="ag-sub">Por ahora no hay horarios disponibles para agendar. Vuelve a revisar en unos días o escríbenos por WhatsApp.</p>
+    <a href="#" target="_blank" rel="noopener" class="ag-btn ag-btn--whatsapp hidden" id="mp-cerrada-whatsapp"><span class="ag-btn__icono">💬</span> Escríbenos por WhatsApp</a>
+   </div>
+  </div>
+
+  <!-- Paso 1+2: calendario y horarios -->
+  <div id="mp-vista-calendario" class="ag-tarjeta hidden">
+    <div class="ag-panel">
+      <h2 id="mp-titulo">Mentoría personalizada</h2>
+      <p class="ag-sub" id="mp-descripcion">Elige el día y horario que más te acomode.</p>
+
+      <div class="ag-cal-header">
+        <h3 id="ag-cal-mes"></h3>
+        <p class="ag-cal-leyenda"><span class="dot"></span> Días con horarios disponibles</p>
+        <div class="ag-cal-nav">
+          <button type="button" id="ag-cal-prev" aria-label="Mes anterior">‹</button>
+          <button type="button" id="ag-cal-next" aria-label="Mes siguiente">›</button>
+        </div>
+      </div>
+      <div class="ag-cal-dias-semana">
+        <span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>
+      </div>
+      <div class="ag-cal-grid" id="ag-cal-grid"></div>
+    </div>
+
+    <div id="ag-horarios-bloque" class="ag-horarios-franja hidden">
+      <h3 id="ag-horarios-fecha"></h3>
+      <div class="ag-horarios-grid" id="ag-horarios-grid"></div>
+    </div>
+    <div class="ag-horarios-vacio">Elige un día para ver los horarios disponibles.</div>
+    <p class="ag-tz-nota" id="ag-tz-nota"></p>
+  </div>
+
+  <!-- Paso 3: datos -->
+  <div id="mp-vista-datos" class="ag-tarjeta hidden">
+   <div class="ag-panel">
+    <h2>Tus datos</h2>
+    <p class="ag-sub" id="mp-resumen"></p>
+    <form id="mp-form">
+      <div class="ag-field"><label for="mp-nombre">Nombre completo <span class="ag-req">*</span></label><input type="text" id="mp-nombre" name="nombre" required maxlength="120" autocomplete="name"></div>
+      <div class="ag-field"><label for="mp-correo">Correo con el que ingresas a la app <span class="ag-req">*</span></label><input type="email" id="mp-correo" name="correo" required maxlength="200" autocomplete="email"></div>
+      <div class="ag-field"><label for="mp-telefono">Teléfono (con WhatsApp) <span class="ag-req">*</span></label><input type="tel" id="mp-telefono" name="telefono" required maxlength="40" autocomplete="tel" placeholder="+56 9 1234 5678"></div>
+      <div class="ag-field"><label for="mp-tema">¿Qué te gustaría trabajar en la mentoría? <span class="ag-req">*</span></label><textarea id="mp-tema" name="tema" required maxlength="1500"></textarea></div>
+    </form>
+    <div class="ag-acciones">
+      <button type="button" class="ag-btn ag-btn--ghost" id="mp-volver">‹ Volver</button>
+      <button type="submit" form="mp-form" class="ag-btn ag-btn--primario" id="mp-confirmar">Confirmar mentoría</button>
+    </div>
+   </div>
+  </div>
+
+  <!-- Confirmación -->
+  <div id="mp-vista-confirmacion" class="ag-tarjeta ag-confirmacion hidden">
+   <div class="ag-panel">
+    <div class="ag-confirmacion__fila">
+      <div class="ag-confirmacion__texto">
+        <div class="ag-check">✓</div>
+        <h2>¡Tu mentoría quedó agendada!</h2>
+        <p class="ag-sub">Te esperamos en el horario que elegiste</p>
+      </div>
+      <dl class="ag-resumen-cita">
+        <dt>Fecha</dt><dd id="mp-conf-fecha"></dd>
+        <dt>Hora</dt><dd id="mp-conf-hora"></dd>
+      </dl>
+    </div>
+    <a href="#" target="_blank" rel="noopener" class="ag-btn ag-btn--primario hidden" id="mp-conf-meet"><span class="ag-btn__icono">🎥</span> Abrir el link de la videollamada</a>
+    <div style="height:10px;"></div>
+    <button type="button" class="ag-btn ag-btn--ghost" id="mp-conf-calendario"><span class="ag-btn__icono">📅</span> Agregar a mi calendario</button>
+    <div style="height:10px;"></div>
+    <a href="#" target="_blank" rel="noopener" class="ag-btn ag-btn--whatsapp hidden" id="mp-conf-whatsapp"><span class="ag-btn__icono">💬</span> ¿Dudas o necesitas cambiarla? Escríbenos</a>
+    <p class="ag-tz-nota">También te llegó la confirmación por correo, con la invitación a tu calendario.</p>
+   </div>
+  </div>
+
+  <div id="mp-vista-error" class="ag-error hidden"></div>
+</div>
+
+<script type="module" src="js/mentoria.js?v=1"></script>
+</body>
+</html>
