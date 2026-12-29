@@ -1943,7 +1943,7 @@ async function cargarComoAlumno() {
     const r = await abrirLaboratorio(conFase({}));
     datos = r.data;
     const perfil = datos.perfil || {};
-    fijarContextoVista({ nombre: perfil.nombre || datos.primerNombre || '', fotoUrl: perfil.fotoUrl || '' });
+    fijarContextoVista({ nombre: perfil.nombre || datos.primerNombre || '', fotoUrl: perfil.fotoUrl || '', perfil: () => ({ id: alumnoIdActual, fichas: datos && datos.fichas }) });
     fijarWhatsappVenta((datos.estrategiaVenta || {}).whatsapp);
     await cargarImagenesVista();
     pintarAlumno();
@@ -2054,8 +2054,9 @@ async function verAlumno(alumnoId) {
     fotoUrl = f.exists() ? f.val() : '';
   } catch (err) { /* sin foto: se muestran las iniciales */ }
   await cargarImagenesVista();
-  fijarContextoVista({ nombre: a ? a.nombre : '', fotoUrl });
-  cargarHistorial(await duenoDelLaboratorio(alumnoId), document.getElementById('lab-historial-staff'), FORMATOS_STAFF);
+  const dueno = await duenoDelLaboratorio(alumnoId);
+  fijarContextoVista({ nombre: a ? a.nombre : '', fotoUrl, perfil: () => ({ id: dueno, fichas }) });
+  cargarHistorial(dueno, document.getElementById('lab-historial-staff'), FORMATOS_STAFF);
 }
 
 /* ============================================================
@@ -2078,7 +2079,7 @@ export async function cargarLaboratorioUneq() {
   try {
     const r = await abrirLaboratorio(conFase({}));
     datos = r.data;
-    fijarContextoVista({ nombre: 'somosuneq', fotoUrl: '' });
+    fijarContextoVista({ nombre: 'somosuneq', fotoUrl: '', perfil: () => ({ id: 'uneq', fichas: datos && datos.fichas }) });
     fijarWhatsappVenta((datos.estrategiaVenta || {}).whatsapp);
     await cargarImagenesVista();
     pintarAlumno();
