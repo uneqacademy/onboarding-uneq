@@ -309,7 +309,7 @@ function bloqueEtapa(id, n) {
 function bloqueEstrategiasUneq() {
   return `
     <div class="labcfg-sub">Laboratorio UNEQ: estrategias de Encuentro y Venta</div>
-    <p class="text-soft" style="font-size:12.5px; margin:0 0 8px;">Se agregan y editan en <strong>Laboratorio UNEQ → Configuración → Fase 4 → Estrategias</strong>, junto con sus preguntas y su checklist.</p>`;
+    <p class="text-soft" style="font-size:12.5px; margin:0 0 8px;">Se agregan y editan en <strong>Laboratorio UNEQ → Configuración → Fase 4</strong>, junto con sus preguntas (el checklist, en Configuración → Checklist por estrategia).</p>`;
 }
 
 function pintar() {

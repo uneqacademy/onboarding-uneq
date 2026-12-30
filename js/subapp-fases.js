@@ -2,8 +2,8 @@
    subapp-fases.js — Configuración de la sub app «Laboratorio UNEQ»: las 4 fases de la metodología
    ============================================================
    Aquí se escribe qué es UNEQ y qué vende (lo que la IA sabe de la marca); en las etapas del funnel se escribe cómo deben ser
-   los contenidos. La Fase 3 es la lista de productos (subapp-productos.js). Las demás son la «ficha» de UNEQ (laboratorioIA/fichas/uneq/fase1–4), con preguntas propias que el Director
-   Estratégico puede editar, agregar y quitar (las de los alumnos no cambian). La Fase 4 lleva además las estrategias. */
+   los contenidos. La Fase 3 es la lista de productos (subapp-productos.js) y la 4, las estrategias (subapp-funnel-info.js). Las demás son la «ficha» de UNEQ (laboratorioIA/fichas/uneq/fase1–4), con preguntas propias que el Director
+   Estratégico puede editar, agregar y quitar (las de los alumnos no cambian). */
 
 import { app } from './firebase-config.js';
 import { escaparHtml } from './util-html.js';
@@ -183,32 +183,20 @@ function montarFicha(caja, n) {
 
 // Pinta la página de una fase dentro de Configuración. `volver` vuelve a pintar la Configuración.
 export function abrirFase(cont, n, volver) {
-  const fase = FASES.find((f) => f.n === n);
-  const conEstrategias = n === 4;
+  const f = FASES.find((x) => x.n === n);
   cont.innerHTML = `
     <div class="sub-pagina">
       <button type="button" class="btn btn--ghost sub-pagina__volver">← Volver a Configuración</button>
-      <h2 class="sub-pagina__titulo">Fase ${fase.n} · ${fase.nombre}</h2>
-      ${conEstrategias ? `<div class="sub-pestanas" role="tablist" aria-label="Fase 4">
-        <button type="button" class="sub-pestana is-active" role="tab" aria-selected="true" data-tab-fase="ficha">📝 Información</button>
-        <button type="button" class="sub-pestana" role="tab" aria-selected="false" data-tab-fase="estrategias">🎯 Estrategias</button>
-      </div>` : ''}
-      <div data-panel-fase="ficha"></div>
-      <div data-panel-fase="estrategias" class="hidden"></div>
+      <h2 class="sub-pagina__titulo">Fase ${f.n} · ${f.nombre}</h2>
+      <div data-panel-fase></div>
     </div>`;
-  titulo(`Configuración · Fase ${fase.n}`);
+  titulo(`Configuración · Fase ${f.n}`);
   window.scrollTo(0, 0);
-  // La Fase 3 es la lista de productos (escalera de valor); las demás, preguntas y respuestas.
-  const ficha = (n === 3 ? montarProductos : montarFicha)(cont.querySelector('[data-panel-fase="ficha"]'), n);
-  let estrategias = null;
-  cont.querySelectorAll('[data-tab-fase]').forEach((tab) => tab.addEventListener('click', () => {
-    cont.querySelectorAll('[data-tab-fase]').forEach((t) => { t.classList.toggle('is-active', t === tab); t.setAttribute('aria-selected', String(t === tab)); });
-    cont.querySelectorAll('[data-panel-fase]').forEach((p) => p.classList.toggle('hidden', p.dataset.panelFase !== tab.dataset.tabFase));
-    // Las estrategias de Encuentro y Venta se siguen guardando donde siempre (estrategias/configFunnel/encuentro).
-    if (tab.dataset.tabFase === 'estrategias' && !estrategias) estrategias = montarInformacion(cont.querySelector('[data-panel-fase="estrategias"]'), 'encuentro');
-  }));
+  // La Fase 3 es la lista de productos; la 4, las estrategias; las demás, preguntas y respuestas.
+  const panel = cont.querySelector('[data-panel-fase]');
+  const pagina = n === 4 ? montarInformacion(panel, 'encuentro', 'estrategias') : (n === 3 ? montarProductos : montarFicha)(panel, n);
   cont.querySelector('.sub-pagina__volver').addEventListener('click', () => {
-    if ((ficha.hayCambios() || (estrategias && estrategias.hayCambios())) && !confirm('Hay cambios sin guardar. ¿Salir y descartarlos?')) return;
+    if (pagina.hayCambios() && !confirm('Hay cambios sin guardar. ¿Salir y descartarlos?')) return;
     volver();
     titulo('Configuración');
     cont.querySelector(`.sub-fase[data-fase="${n}"]`)?.focus();

@@ -688,7 +688,19 @@ function iniciarFlujo(etapa, btn) {
   const titulo = esVenta ? 'Flujo de mensajes para tu grupo: después de tu SDV' : 'Flujo de mensajes para tu grupo: antes de tu SDV';
 
   // Sin la ficha de la SDV aprobada no hay fecha ni datos: se guía al alumno hacia ella.
-  if (!ficha4Aprobada()) {
+  const conFecha = modoUneq && ((activaElegida(etapaPanel) || {}).respuestas || []).some(r => r.clave === 'fechaWebinar' && r.valor);
+  if (modoUneq && !conFecha) {
+    if (!alternarPanel('flujo-' + etapaPanel)) return;
+    cont.innerHTML = `
+      <div class="lab-estrategia lab-pagado">
+        <h4>${titulo}</h4>
+        <p>Los flujos salen de la fecha y la hora del webinar. Elige una estrategia SDV que las tenga.</p>
+        <div class="lab-acciones-pieza">${BOTON_CERRAR_PANEL}</div>
+      </div>`;
+    conectarCerrarPanel(cont);
+    return;
+  }
+  if (!modoUneq && !ficha4Aprobada()) {
     if (!alternarPanel('flujo-' + etapaPanel)) return;
     cont.innerHTML = `
       <div class="lab-estrategia lab-pagado">
@@ -699,7 +711,6 @@ function iniciarFlujo(etapa, btn) {
     conectarCerrarPanel(cont);
     document.getElementById('lab-flujo-ficha').addEventListener('click', () => {
       cerrarPaneles();
-      if (modoUneq) window.dispatchEvent(new CustomEvent('uneq:ver-fase4'));   // en UNEQ la información está en Configuración
       const tarjeta = document.querySelector('[data-seccion="fase4"]');
       if (tarjeta) { tarjeta.scrollIntoView({ behavior: 'smooth', block: 'center' }); abrirEditorFicha('fase4', false); }
     });
@@ -716,7 +727,7 @@ function iniciarFlujo(etapa, btn) {
   // Varios flujos: se elige cuál (el panel se minimiza al generar).
   if (!alternarPanel('flujo-' + etapaPanel)) return;
   if (!flujos.some(f => f.id === flujoElegido)) flujoElegido = (flujos[0] || {}).id || '';
-  const sdv = datos.sdv || {};
+  const sdv = (!modoUneq && datos.sdv) || {};
   cont.innerHTML = `
     <div class="lab-estrategia lab-pagado">
       <h4>${titulo}</h4>
