@@ -318,3 +318,8 @@ body.tema-staff #sidebar .sidebar-acciones-alumno .btn--ghost { color: #fff; }
 #view-subapp .sf-estado--ok { background: #dcf5e4; color: #176b35; }
 #view-subapp .sf-pregunta { padding: 12px; margin-bottom: 10px; border: 1px solid #dae4f0; border-radius: 12px; }
 #view-subapp .sf-pregunta__pie { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 12.5px; }
+
+/* Caja de la instrucción general de ángulos y lista de productos (escalera de valor) */
+#view-subapp .sub-angulos { --etapa: #184696; width: 100%; min-height: 0; margin-bottom: 24px; gap: 6px; color: #55678a; font-size: 13px; }
+#view-subapp .sp-asa { cursor: grab; font-size: 18px; color: #55678a; user-select: none; }
+#view-subapp .sp-fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }

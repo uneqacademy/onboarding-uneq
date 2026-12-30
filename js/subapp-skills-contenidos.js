@@ -11,9 +11,8 @@ import { escaparHtml } from './util-html.js';
 const esc = escaparHtml;
 const BASES = { reel: 'Reel (guion y descripción)', carrusel: 'Carrusel (láminas)', imagen: 'Imagen estática', historia: 'Historia (pantallas)', email: 'Email', dm: 'DM de Instagram', whatsapp: 'Mensaje de WhatsApp' };
 const FIJOS = { reel: 'Reels', carrusel: 'Carruseles', imagen: 'Imágenes estáticas', historia: 'Historias', whatsapp: 'WhatsApp', dm: 'DMs', email: 'Emails' };
-// Atracción y Conexión parten de ángulos y crean Reels y Carruseles; Encuentro y Venta dejan elegir cualquier formato.
-const DE_ETAPA = { atraccion: ['angulos', 'reel', 'carrusel'], conexion: ['angulos', 'reel', 'carrusel'], encuentro: Object.keys(FIJOS), venta: Object.keys(FIJOS) };
-export const conAngulosPropios = (etapa) => DE_ETAPA[etapa][0] === 'angulos';
+// Atracción y Conexión crean Reels y Carruseles (los ángulos tienen su instrucción general aparte); Encuentro y Venta dejan elegir cualquier formato.
+const DE_ETAPA = { atraccion: ['reel', 'carrusel'], conexion: ['reel', 'carrusel'], encuentro: Object.keys(FIJOS), venta: Object.keys(FIJOS) };
 
 export function montarSkillsContenidos(panel, etapa) {
   const ruta = `estrategias/contenidosEtapa/${etapa}`;
@@ -33,7 +32,7 @@ export function montarSkillsContenidos(panel, etapa) {
   const htmlItem = (id) => {
     const c = guardados[id] || {};
     const propio = esPropio(id);
-    const nombre = id === 'angulos' ? 'Ángulos comunicacionales' : propio ? c.nombre : FIJOS[id];
+    const nombre = propio ? c.nombre : FIJOS[id];
     return `
       <details class="fi-pregunta" data-contenido="${esc(id)}">
         <summary><span class="fi-titulo">${esc(nombre)}</span><span class="fi-chips">${propio ? '<span class="fi-chip">Agregado por ti</span>' : ''}<span class="fi-chip">${c.instrucciones ? 'Con Skill' : 'Sin Skill propia'}</span></span></summary>

@@ -2,13 +2,14 @@
    subapp-fases.js — Configuración de la sub app «Laboratorio UNEQ»: las 4 fases de la metodología
    ============================================================
    Aquí se escribe qué es UNEQ y qué vende (lo que la IA sabe de la marca); en las etapas del funnel se escribe cómo deben ser
-   los contenidos. Cada fase es la «ficha» de UNEQ (laboratorioIA/fichas/uneq/fase1–4), con preguntas propias que el Director
+   los contenidos. La Fase 3 es la lista de productos (subapp-productos.js). Las demás son la «ficha» de UNEQ (laboratorioIA/fichas/uneq/fase1–4), con preguntas propias que el Director
    Estratégico puede editar, agregar y quitar (las de los alumnos no cambian). La Fase 4 lleva además las estrategias. */
 
 import { app } from './firebase-config.js';
 import { escaparHtml } from './util-html.js';
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-functions.js";
 import { montarInformacion } from './subapp-funnel-info.js';
+import { montarProductos } from './subapp-productos.js';
 
 const esc = escaparHtml;
 
@@ -197,7 +198,8 @@ export function abrirFase(cont, n, volver) {
     </div>`;
   titulo(`Configuración · Fase ${fase.n}`);
   window.scrollTo(0, 0);
-  const ficha = montarFicha(cont.querySelector('[data-panel-fase="ficha"]'), n);
+  // La Fase 3 es la lista de productos (escalera de valor); las demás, preguntas y respuestas.
+  const ficha = (n === 3 ? montarProductos : montarFicha)(cont.querySelector('[data-panel-fase="ficha"]'), n);
   let estrategias = null;
   cont.querySelectorAll('[data-tab-fase]').forEach((tab) => tab.addEventListener('click', () => {
     cont.querySelectorAll('[data-tab-fase]').forEach((t) => { t.classList.toggle('is-active', t === tab); t.setAttribute('aria-selected', String(t === tab)); });

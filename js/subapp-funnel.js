@@ -10,7 +10,7 @@ import { db } from './firebase-config.js';
 import { ref, get, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { montarSkills } from './subapp-skills-video.js';
 import { montarSkillsActivos } from './subapp-skills-activos.js';
-import { montarSkillsContenidos, conAngulosPropios } from './subapp-skills-contenidos.js';
+import { montarSkillsContenidos } from './subapp-skills-contenidos.js';
 
 const ETAPAS = [
   { id: 'atraccion', nombre: 'Atracción' },
@@ -20,6 +20,11 @@ const ETAPAS = [
 ];
 
 export const htmlCajasFunnel = () => `
+  <button type="button" class="sub-etapa sub-angulos" data-angulos>
+    <span class="sub-etapa__nombre">💡 Ángulos comunicacionales</span>
+    <span>La instrucción general: desde qué enfoques hablamos en todas las etapas.</span>
+    <span class="sub-etapa__abrir">Abrir →</span>
+  </button>
   <h3 class="sub-funnel__titulo">Etapas del funnel: cómo se escriben los contenidos</h3>
   <div class="sub-funnel">
     ${ETAPAS.map((e, i) => `
@@ -42,8 +47,7 @@ const htmlPagina = (e) => `
 const titulo = (texto) => { const t = document.getElementById('topbar-title'); if (t) t.textContent = texto; };
 
 // El campo principal de la etapa. Si no se puede leer lo guardado no se muestra, para no pisarlo. Devuelve { hayCambios() }.
-function montarGuia(caja, e) {
-  const ruta = `estrategias/guiaEtapa/${e.id}`;
+function montarGuia(caja, { ruta, titulo: etiqueta, ayuda }) {
   let cambios = false;
   (async () => {
     let texto = '';
@@ -54,8 +58,8 @@ function montarGuia(caja, e) {
       return;
     }
     caja.innerHTML = `
-      <label class="fi-campo"><span>Objetivos y características de ${e.nombre}</span>
-        <small class="text-soft">Para qué existe esta etapa, a quién le hablas, qué buscas que sienta y haga, y todos los detalles generales. La IA lo lee al crear cada contenido de la etapa.</small>
+      <label class="fi-campo"><span>${etiqueta}</span>
+        <small class="text-soft">${ayuda}</small>
         <textarea rows="12" maxlength="8000"></textarea></label>
       <div class="fi-acciones"><button type="button" class="btn btn--primary">Guardar</button><span class="text-soft" aria-live="polite"></span></div>`;
     const campo = caja.querySelector('textarea');
@@ -83,16 +87,39 @@ function montarGuia(caja, e) {
 
 // `volver` vuelve a pintar la Configuración.
 export function conectarCajasFunnel(cont, volver) {
+  cont.querySelector('[data-angulos]')?.addEventListener('click', () => {
+    cont.innerHTML = `
+      <div class="sub-pagina">
+        <button type="button" class="btn btn--ghost sub-pagina__volver">← Volver a Configuración</button>
+        <h2 class="sub-pagina__titulo">Ángulos comunicacionales</h2>
+        <div class="panel sf-ficha fi-cuerpo"><p class="text-soft">Cargando…</p></div>
+      </div>`;
+    titulo('Configuración · Ángulos');
+    window.scrollTo(0, 0);
+    const guia = montarGuia(cont.querySelector('.sf-ficha'), {
+      ruta: 'estrategias/anguloUneq', titulo: 'Instrucción general de los ángulos',
+      ayuda: 'Qué es un ángulo para UNEQ, cómo se construye, qué debe tocar (dolor, deseo, creencia u objeción) y qué evitar. La IA la combina con los objetivos de cada etapa.'
+    });
+    cont.querySelector('.sub-pagina__volver').addEventListener('click', () => {
+      if (guia.hayCambios() && !confirm('Hay cambios sin guardar. ¿Salir y descartarlos?')) return;
+      volver();
+      titulo('Configuración');
+      cont.querySelector('[data-angulos]')?.focus();
+    });
+  });
   cont.querySelectorAll('.sub-etapa[data-etapa]').forEach((caja) => caja.addEventListener('click', () => {
     const e = ETAPAS.find((x) => x.id === caja.dataset.etapa);
     cont.innerHTML = htmlPagina(e);
     titulo(`Configuración · ${e.nombre}`);
     window.scrollTo(0, 0);
-    const guia = montarGuia(cont.querySelector('[data-panel-etapa="guia"]'), e);
+    const guia = montarGuia(cont.querySelector('[data-panel-etapa="guia"]'), {
+      ruta: `estrategias/guiaEtapa/${e.id}`, titulo: `Objetivos y características de ${e.nombre}`,
+      ayuda: 'Para qué existe esta etapa, a quién le hablas, qué buscas que sienta y haga, y todos los detalles generales. La IA lo lee al crear cada contenido de la etapa.'
+    });
     const skills = cont.querySelector('[data-panel-etapa="skills"]');
     const contenidos = montarSkillsContenidos(skills.children[0], e.id);
     // Atracción y Conexión usan su propio flujo de ángulos: los «ángulos y copys» solo existen en Encuentro y Venta.
-    if (!conAngulosPropios(e.id)) montarSkillsActivos(skills.children[1], e.id);
+    if (e.id === 'encuentro' || e.id === 'venta') montarSkillsActivos(skills.children[1], e.id);
     montarSkills(skills.children[2], e.id);
     cont.querySelector('.sub-pagina__volver').addEventListener('click', () => {
       if ((guia.hayCambios() || contenidos.hayCambios()) && !confirm('Hay cambios sin guardar. ¿Salir y descartarlos?')) return;

@@ -741,6 +741,16 @@ let angulos = [];                 // lista actual de ángulos del alumno
 const angulosElegidos = new Set(); // ids de los ángulos marcados para crear contenidos
 let etapaPanel = 'encuentro';      // etapa del panel de ángulos / opciones que está abierto: 'encuentro' o 'venta'
 
+// Laboratorio UNEQ, Atracción y Conexión: a quién le hablan los ángulos nuevos (un producto de la escalera o en general).
+const productoElegido = {};
+const conSelectorProducto = () => modoUneq && (etapaPanel === 'atraccion' || etapaPanel === 'conexion') && (datos.productosUneq || []).length > 0;
+const htmlSelectorProducto = () => (!conSelectorProducto() ? '' : `
+      <label class="lab-estrategia__campo"><span>¿A quién quieres hablarle con los ángulos nuevos?</span><select id="lab-ang-producto">
+        <option value="">Cliente Soñado en general</option>
+        ${datos.productosUneq.map(p => `<option value="${esc(p.id)}"${productoElegido[etapaPanel] === p.id ? ' selected' : ''}>En el momento de: ${esc(p.nombre)}</option>`).join('')}
+      </select></label>`);
+const paraQuien = a => (a.productoNombre ? ` <span class="lab-propuesta__angulo">${esc(a.productoNombre)}</span>` : '');
+
 const llamarAngulos = async (accion, extra) => {
   const r = await estrategiaServidor(conFase({ accion, ...(['venta', 'atraccion', 'conexion'].includes(etapaPanel) ? { etapa: etapaPanel } : {}), ...(extra || {}) }));
   angulos = (r.data && r.data.angulos) || [];
@@ -769,7 +779,7 @@ function htmlAngulo(a, editando) {
   return `
     <div class="lab-angulo ${a.aprobado ? 'lab-angulo--ok' : ''}" data-id="${esc(a.id)}">
       <div class="lab-angulo__cab" ${esAC() ? `data-ang-abrir="${esc(a.id)}" title="Tocar para cerrar"` : ''}><span class="lab-angulo__num">Ángulo ${esc(a.numero)}</span>${a.aprobado ? '<span class="lab-angulo__ok">Aprobado ✓</span>' : '<span class="lab-angulo__pend">Por aprobar</span>'}</div>
-      <div class="lab-angulo__titulo">${esc(a.titulo)}</div>
+      <div class="lab-angulo__titulo">${esc(a.titulo)}${paraQuien(a)}</div>
       ${a.descripcion ? `<p class="lab-angulo__desc">${esc(a.descripcion)}</p>` : ''}
       <div class="lab-acciones-pieza">
         <button type="button" class="btn ${a.aprobado ? 'btn--ghost' : 'btn--primary'}" data-ang-act="aprobar">${a.aprobado ? 'Quitar aprobación' : 'Aprobar'}</button>
@@ -795,7 +805,7 @@ function htmlListaAC(editandoId) {
     ? htmlAngulo(a, a.id === editandoId)
     : `<button type="button" class="lab-angrow ${a.aprobado ? 'lab-angrow--ok' : ''}" data-ang-abrir="${esc(a.id)}">
         <span class="lab-angulo__num">Ángulo ${esc(a.numero)}</span>
-        <span class="lab-angrow__t">${esc(a.titulo)}</span>
+        <span class="lab-angrow__t">${esc(a.titulo)}${paraQuien(a)}</span>
         ${a.aprobado ? '<span class="lab-angulo__ok">Aprobado ✓</span>' : '<span class="lab-angulo__pend">Por aprobar</span>'}
         <span class="lab-angrow__f" aria-hidden="true">▾</span>
       </button>`)).join('');
@@ -964,7 +974,7 @@ function htmlOpcionesAC(aprobados) {
   return lista.map(a => {
     const puesto = selAC.sel.includes(a.id);
     return `<button type="button" class="lab-ac__op ${puesto ? 'lab-ac__op--sel' : ''}" data-ac-elegir="${esc(a.id)}" aria-pressed="${puesto}">
-      <span class="lab-ac__op-t"><strong>Ángulo ${esc(a.numero)}:</strong> ${esc(a.titulo)}</span>
+      <span class="lab-ac__op-t"><strong>Ángulo ${esc(a.numero)}:</strong> ${esc(a.titulo)}${paraQuien(a)}</span>
       <span class="lab-ac__op-f">${puesto ? '✓ ' : ''}${esc(fechaAngulo(a))}</span>
     </button>`;
   }).join('');
@@ -1173,7 +1183,7 @@ function pintarOpcionesPagado() {
     ${modoUneq ? '' : recetas.map(([id, r]) => `<label class="lab-estrategia__opcion"><input type="radio" name="lab-receta" value="${esc(id)}" ${id === recetaPrevia ? 'checked' : ''}> <span><strong>${esc(r.nombre)}</strong>${r.descripcion ? ` <span class="text-soft">· ${esc(r.descripcion)}</span>` : ''}</span></label>`).join('') || '<p class="text-soft">No hay opciones activas por ahora.</p>'}
     <h5>¿Con qué ángulos?</h5>
     ${aprobados.length
-      ? aprobados.map(a => `<label class="lab-estrategia__opcion"><input type="checkbox" data-ang-sel value="${esc(a.id)}" ${angulosElegidos.has(a.id) ? 'checked' : ''}> <span><strong>Ángulo ${esc(a.numero)}:</strong> ${esc(a.titulo)}</span></label>`).join('')
+      ? aprobados.map(a => `<label class="lab-estrategia__opcion"><input type="checkbox" data-ang-sel value="${esc(a.id)}" ${angulosElegidos.has(a.id) ? 'checked' : ''}> <span><strong>Ángulo ${esc(a.numero)}:</strong> ${esc(a.titulo)}${paraQuien(a)}</span></label>`).join('')
       : '<p class="text-soft">Aprueba al menos un ángulo para poder elegirlo aquí.</p>'}
     <p class="text-soft lab-pagado__nota">Si eliges más de un ángulo, los contenidos se reparten lo más parejo posible entre ellos.</p>
     <button type="button" class="btn btn--primary" id="lab-pagado-generar" data-generar-pagado ${(modoUneq || recetas.length) && aprobados.length ? '' : 'disabled'}>Generar contenidos</button>`;
@@ -1266,6 +1276,7 @@ async function abrirPagado(etapa) {
           : 'Un ángulo es un enfoque comunicacional para conectar con tu Cliente Soñado. La IA los crea de a 3 con lo que compartiste sobre él, y se numeran seguidos. Revísalos, edítalos o bórralos, y aprueba los que quieras usar.'}</p>
       <div id="lab-angulos-lista"><p class="text-soft"><span class="lab-spinner"></span> Cargando tus ángulos…</p></div>
       <p class="lab-error hidden" id="lab-ang-error"></p>
+      ${htmlSelectorProducto()}
       <div class="lab-acciones-pieza"><button type="button" class="btn btn--primary" id="lab-ang-generar">${esAC() ? 'Crear 3 ángulos nuevos (gasta 1 generación)' : 'Crear 3 ángulos nuevos'}</button>${BOTON_CERRAR_PANEL}</div>
       <div id="lab-pagado-opciones"></div>
     </div>`;
@@ -1281,7 +1292,9 @@ async function abrirPagado(etapa) {
     btn.disabled = true;
     const original = btn.textContent;
     btn.textContent = 'Creando ángulos…';
-    try { await llamarAngulos('angulosGenerar'); pagAng = 1; abiertoAng = null; pintarAngulos(); } catch (ex) { mostrarError(ex, 'No se pudieron crear los ángulos. Intenta de nuevo.'); }
+    const sel = document.getElementById('lab-ang-producto');
+    if (sel) productoElegido[etapaPanel] = sel.value;
+    try { await llamarAngulos('angulosGenerar', sel && sel.value ? { productoId: sel.value } : {}); pagAng = 1; abiertoAng = null; pintarAngulos(); } catch (ex) { mostrarError(ex, 'No se pudieron crear los ángulos. Intenta de nuevo.'); }
     btn.disabled = false;
     btn.textContent = original;
   });
