@@ -1414,7 +1414,7 @@ function abrirOrganico(etapa) {
 
 /* --- Ideas para tu grupo (OPEN): se elige el tipo de idea y, salvo en encuestas, el formato --- */
 
-/* --- Venta en OPEN: 3 mensajes (intención, encuesta y apertura privada), cada uno en texto, audio o video --- */
+/* --- Venta en OPEN: 3 mensajes (intención, encuesta y apertura privada); intención y apertura en texto, audio o video --- */
 
 const claveVentaOpen = () => `uneq-lab-venta-open-${alumnoIdActual || 'yo'}`;
 const MEDIOS_VENTA_OPEN = { texto: 'Texto', audio: 'Audio', video: 'Video' };
@@ -1443,11 +1443,13 @@ function abrirVentaOpen() {
     cont.innerHTML = `
     <div class="lab-estrategia lab-pagado">
       <h4>Venta: mensajes para tu comunidad</h4>
-      <p class="text-soft">Cada clic crea 3 mensajes que hablan del mismo dolor, para saber quién tiene intención de trabajar contigo. Elige si cada uno será texto, audio o video. Gasta 1 generación.</p>
+      <p class="text-soft">Cada clic crea 3 mensajes que hablan del mismo dolor, para saber quién tiene intención de trabajar contigo. La encuesta va siempre como encuesta; en los otros dos elige texto, audio o video. Gasta 1 generación.</p>
       <div class="lab-ac__slots">${nombres.map((m, i) => `<div class="lab-ac__slot">
         <span class="lab-ac__num">${i + 1}. ${esc(m.nombre)}</span>
         <span class="lab-ac__ang">${esc(ayudas[m.id] || '')}</span>
-        <select data-venta-medio="${i}">${Object.entries(MEDIOS_VENTA_OPEN).map(([k, n]) => `<option value="${k}" ${medios[i] === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+        ${m.id === 'encuesta'
+          ? '<span class="lab-ac__fijo">📊 Encuesta</span>'
+          : `<select data-venta-medio="${i}">${Object.entries(MEDIOS_VENTA_OPEN).map(([k, n]) => `<option value="${k}" ${medios[i] === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`}
       </div>`).join('')}</div>
       <div class="lab-acciones-pieza"><button type="button" class="btn btn--primary" id="lab-venta-open-generar" data-generar-pagado>Generar contenidos</button>${BOTON_CERRAR_PANEL}</div>
     </div>`;
