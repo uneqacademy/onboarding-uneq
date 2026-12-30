@@ -977,8 +977,8 @@
 #view-laboratorio-ia .lab-ac__op-f { color: #cfe0ff; }
 #view-laboratorio-ia .lab-ac__chip { background: #1f3f8f; border-color: var(--lab-cian); color: #fff; }
 #view-laboratorio-ia .lab-ac__aviso { color: #ffcf6b; }
-.lab-etapa__acciones--ac { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.lab-etapa__acciones--ac .lab-etapa__estado { flex-basis: 100%; margin: 0; }
+.lab-etapa__acciones--ac { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 8px; align-items: stretch; }
+.lab-etapa__acciones--ac .lab-etapa__estado { margin: 0; text-align: center; }
 .lab-ac__aviso { margin: 6px 0 0; font-size: 13px; color: #b45309; }
 
 /* Paleta de colores de la persona (junto a los emojis). */
