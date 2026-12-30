@@ -86,8 +86,6 @@ export function normalizar(entrada) {
   return { estrategias, preguntas, checklist, cantidades };
 }
 
-export function tieneInformacion(etapa) { return !!PARTIDA[etapa]; }
-
 // Devuelve { hayCambios() } para que la página avise antes de salir.
 export function montarInformacion(caja, etapa) {
   const ruta = `estrategias/configFunnel/${etapa}`;

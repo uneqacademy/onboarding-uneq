@@ -150,7 +150,7 @@ function htmlCabeceraAlumno() {
     return `
     <div class="lab-hero">
       <div class="lab-hero__saludo">Laboratorio UNEQ 🚀</div>
-      <p class="lab-hero__frase">Aquí el equipo crea el contenido de UNEQ (@somosuneq) con las fichas y la guía de la marca. Todas las fases están abiertas.</p>
+      <p class="lab-hero__frase">Aquí el equipo crea el contenido de UNEQ (@somosuneq) con la información de las fases y la guía de la marca. Todas las fases están abiertas.</p>
     </div>`;
   }
   const nombre = datos.primerNombre ? `, ${esc(datos.primerNombre)}` : '';
@@ -162,13 +162,11 @@ function htmlCabeceraAlumno() {
 }
 
 function htmlFichas() {
-  if (!datos.seccionesAbiertas.length) return '';
+  if (modoUneq || !datos.seccionesAbiertas.length) return '';   // las de UNEQ se llenan en Configuración (fases)
   return `
     <section class="lab-bloque lab-bloque--fichas">
-      <h3>${modoUneq ? 'Ficha de UNEQ' : 'Tu ficha'}</h3>
-      <p class="text-soft lab-bloque__sub">${modoUneq
-        ? 'Esto es lo que la IA sabe de UNEQ. Solo la Directora Académica completa y aprueba las fichas; el resto del equipo las puede ver.'
-        : 'Esto es lo que la IA sabe de ti. Lo armó con lo que ya compartiste en tus hitos; revísalo, corrígelo si hace falta y apruébalo. Con eso, los contenidos sonarán a ti.'}</p>
+      <h3>Tu ficha</h3>
+      <p class="text-soft lab-bloque__sub">Esto es lo que la IA sabe de ti. Lo armó con lo que ya compartiste en tus hitos; revísalo, corrígelo si hace falta y apruébalo. Con eso, los contenidos sonarán a ti.</p>
       ${datos.seccionesAbiertas.map(s => {
         const p = datos.preguntas[s];
         const f = datos.fichas[s];
@@ -180,8 +178,8 @@ function htmlFichas() {
               <strong>${esc(p.titulo)}</strong>
               ${p.descripcion ? `<p class="text-soft">${esc(p.descripcion)}</p>` : ''}
             </div>
-            <span class="lab-badge ${aprobada ? 'lab-badge--ok' : 'lab-badge--pend'}">${aprobada ? 'Aprobada ✓' : (modoUneq ? 'Pendiente' : 'Por revisar')}</span>
-            <button type="button" class="btn ${aprobada ? 'btn--ghost' : 'btn--primary'}" data-abrir-ficha="${s}">${modoUneq && !datos.puedeEditarFicha ? 'Ver' : aprobada ? 'Ver / editar' : (modoUneq ? 'Completar y aprobar' : 'Revisar y aprobar')}</button>
+            <span class="lab-badge ${aprobada ? 'lab-badge--ok' : 'lab-badge--pend'}">${aprobada ? 'Aprobada ✓' : 'Por revisar'}</span>
+            <button type="button" class="btn ${aprobada ? 'btn--ghost' : 'btn--primary'}" data-abrir-ficha="${s}">${aprobada ? 'Ver / editar' : 'Revisar y aprobar'}</button>
           </div>
           <div class="lab-ficha__editor hidden" data-editor="${s}"></div>
         </div>`;
@@ -196,7 +194,7 @@ function textoEstadoEtapa(id) {
   if (e.motivo === 'desactivada') return 'Disponible pronto.';
   if (e.motivo === 'fase') return `Se activa en la Fase ${info.desdeFase}.`;
   if (e.motivo === 'hito') return `Se activa cuando compartas tu hito ${info.hitoActivador || info.hitoFicha || ''}.`.replace(' .', '.');
-  return modoUneq ? 'La Directora Académica debe aprobar primero las fichas de UNEQ.' : 'Primero aprueba tu ficha.';
+  return modoUneq ? 'Primero completa la información de las fases en Configuración.' : 'Primero aprueba tu ficha.';
 }
 
 /* --- Estrategia de Encuentro (técnica de la SDV, tipo de contenido, palabra clave, link y fecha) --- */
@@ -701,7 +699,7 @@ function iniciarFlujo(etapa, btn) {
     conectarCerrarPanel(cont);
     document.getElementById('lab-flujo-ficha').addEventListener('click', () => {
       cerrarPaneles();
-      if (modoUneq) window.dispatchEvent(new CustomEvent('uneq:ver-instrucciones'));   // en UNEQ las fichas están en su pestaña
+      if (modoUneq) window.dispatchEvent(new CustomEvent('uneq:ver-fase4'));   // en UNEQ la información está en Configuración
       const tarjeta = document.querySelector('[data-seccion="fase4"]');
       if (tarjeta) { tarjeta.scrollIntoView({ behavior: 'smooth', block: 'center' }); abrirEditorFicha('fase4', false); }
     });
@@ -1243,17 +1241,6 @@ function abrirFormatosLibres(etapaId) {
   });
 }
 
-// Ficha de UNEQ en solo lectura (para el equipo; la edita la Directora Académica).
-function htmlLecturaFicha(seccion) {
-  const f = datos.fichas[seccion];
-  const items = (f && f.items) || [];
-  return `
-    ${items.length
-      ? items.map(i => `<div class="lab-campo"><label>${esc(i.pregunta)}</label><p class="lab-lectura">${esc(i.respuesta || '—').replace(/\n/g, '<br>')}</p></div>`).join('')
-      : '<p class="lab-aviso">Esta ficha aún no está completa. La completa la Directora Académica.</p>'}
-    <div class="lab-ficha__acciones"><button type="button" class="btn btn--ghost" data-cerrar-ficha="${seccion}">Cerrar</button></div>`;
-}
-
 async function abrirPagado(etapa) {
   etapaPanel = etapa === 'venta' || etapa === 'atraccion' || etapa === 'conexion' ? etapa : 'encuentro';
   angulosElegidos.clear();
@@ -1766,7 +1753,7 @@ function htmlEditorFicha(seccion, respuestas, vacias) {
     <p class="lab-error hidden" data-error></p>
     <div class="lab-ficha__acciones">
       <button type="button" class="btn btn--primary" data-guardar-ficha="${seccion}">Guardar y aprobar</button>
-      ${modoUneq ? '' : `<button type="button" class="btn btn--ghost" data-rehacer-ficha="${seccion}">Rehacer borrador con IA</button>`}
+      <button type="button" class="btn btn--ghost" data-rehacer-ficha="${seccion}">Rehacer borrador con IA</button>
       <button type="button" class="btn btn--ghost" data-cerrar-ficha="${seccion}">Cerrar</button>
     </div>`;
 }
@@ -1776,21 +1763,12 @@ async function abrirEditorFicha(seccion, forzarBorrador) {
   if (!editor) return;
   editor.classList.remove('hidden');
   const guardada = datos.fichas[seccion];
-  // UNEQ: quien no es la Directora solo puede ver la ficha.
-  if (modoUneq && !datos.puedeEditarFicha) {
-    editor.innerHTML = htmlLecturaFicha(seccion);
-    editor.querySelector('[data-cerrar-ficha]').addEventListener('click', () => { editor.classList.add('hidden'); editor.innerHTML = ''; });
-    return;
-  }
   let respuestas = {};
   let vacias = [];
   if (guardada && guardada.aprobada && !forzarBorrador) {
     (guardada.items || []).forEach(i => { respuestas[i.id] = i.respuesta; });
     // Preguntas nuevas que el Director agregó después de aprobar
     vacias = datos.preguntas[seccion].items.filter(i => !i.opcional && !respuestas[i.id]).map(i => i.id);
-  } else if (modoUneq) {
-    respuestas = {};   // UNEQ no tiene hitos: la Directora escribe la ficha directamente
-    vacias = [];
   } else {
     editor.innerHTML = '<div class="lab-cargando"><span class="lab-spinner"></span> Armando tu borrador con lo que ya compartiste… (puede tardar unos segundos)</div>';
     try {
