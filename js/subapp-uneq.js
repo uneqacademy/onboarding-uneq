@@ -24,8 +24,9 @@ import { htmlCajasFases, conectarCajasFases } from './subapp-fases.js';
 import { htmlCajaWeb, conectarCajaWeb } from './subapp-web-config.js';
 import { abrirCreadorWeb } from './web-creador.js';
 import { htmlEmail, conectarEmail } from './email-marketing.js';
+import { htmlMarketing, conectarMarketing } from './marketing.js';
 
-export const SECCIONES_SUBAPP = ['sub-dashboard', 'sub-historial', 'laboratorio-uneq', 'editor-video', 'sub-equipo', 'sub-email', 'estrategias', 'tareas', 'sub-config'];
+export const SECCIONES_SUBAPP = ['sub-dashboard', 'sub-historial', 'laboratorio-uneq', 'editor-video', 'sub-equipo', 'sub-email', 'sub-marketing', 'estrategias', 'tareas', 'sub-config'];
 
 const esc = escaparHtml;
 const PRONTO = '<span class="sub-pronto">En construcción</span>';
@@ -43,6 +44,7 @@ const PANTALLAS = {
   'sub-dashboard': { titulo: 'Dashboard', html: htmlAsistente, conectar: conectarAsistente },
   'sub-historial': { titulo: 'Historial', html: htmlHistorial, conectar: conectarHistorial },
   'sub-email': { titulo: 'Email Marketing', html: htmlEmail, conectar: conectarEmail },
+  'sub-marketing': { titulo: 'Marketing', html: htmlMarketing, conectar: conectarMarketing },
   'sub-config': {
     titulo: 'Configuración',
     html: () => `
@@ -180,7 +182,7 @@ export function configurarSubapp({ role, roles }) {
   const direccion = role === 'directorEstrategico';
   esEquipo = role === 'colaborador';
   const dentro = direccion || esEquipo;
-  const ver = { 'sub-dashboard': direccion, 'sub-historial': direccion, 'laboratorio-uneq': dentro, 'sub-equipo': direccion, 'sub-email': dentro, 'sub-config': direccion };
+  const ver = { 'sub-dashboard': direccion, 'sub-historial': direccion, 'laboratorio-uneq': dentro, 'sub-equipo': direccion, 'sub-email': dentro, 'sub-marketing': direccion, 'sub-config': direccion };
   if (direccion) ver.estrategias = true;
   Object.entries(ver).forEach(([s, si]) => { const el = item(s); if (el) el.classList.toggle('hidden', !si); });
   destino = dentro ? null : ROLES_LABORATORIO.find(r => roles.includes(r)) || null;
