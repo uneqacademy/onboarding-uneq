@@ -87,7 +87,8 @@ export function normalizar(entrada) {
 }
 
 // Devuelve { hayCambios() } para que la página avise antes de salir.
-export function montarInformacion(caja, etapa) {
+// vista 'estrategias' (Fase 4): instrucciones y preguntas de cada una. vista 'checklist': tareas, plazos y cantidades.
+export function montarInformacion(caja, etapa, vista) {
   const ruta = `estrategias/configFunnel/${etapa}`;
   let datos = null;
   let cambios = false;
@@ -97,106 +98,104 @@ export function montarInformacion(caja, etapa) {
 
   let textos = null;   // lo que hoy recibe la IA de cada estrategia (se pide al servidor)
   const nombreDe = (e) => `<span data-nombre-de="${esc(e.id)}">${esc(e.nombre || 'Estrategia sin nombre')}</span>`;
-  const chips = (p) => p.aplica.length === datos.estrategias.length ? '<span class="fi-chip">Todas</span>'
-    : datos.estrategias.filter((e) => p.aplica.includes(e.id)).map((e) => `<span class="fi-chip">${nombreDe(e)}</span>`).join('');
+  const chips = (p) => (p.aplica.length > 1 ? '<span class="fi-chip" title="Se hace en varias estrategias: si la cambias, cambia en todas">Compartida</span>' : '');
   const textoBase = (e, etapaTexto) => ((textos && textos[e.id]) || {})[etapaTexto] || '';
 
+  const suyas = (id) => datos.preguntas.filter((p) => p.id !== 'estrategia' && p.aplica.includes(id));
+
   function htmlEstrategia(e, i) {
-    const fechas = { ...BASES };
-    datos.preguntas.forEach((p) => { if (!fechas[p.id] && (p.tipo === 'fecha' || p.tipo === 'fechahora')) fechas[p.id] = p.titulo; });
-    const caja = (campo, etapaTexto, nombreEtapa) => `<label class="fi-campo"><span>Qué debe saber la IA al crear contenido de ${nombreEtapa} (admite {producto}, {promesa}, {modalidad} y {fecha})</span><textarea rows="6" maxlength="6000" data-e="${i}" data-campo="${campo}" placeholder="Qué se busca, cómo hablar, qué llamado a la acción usar y qué evitar. Si lo dejas vacío, la IA se guía por las respuestas de la estrategia.">${esc(e[campo] || textoBase(e, etapaTexto))}</textarea></label>`;
+    const campo = (nombre, etapaTexto, etiqueta, ayuda) => `<label class="fi-campo"><span>${etiqueta}</span><textarea rows="8" maxlength="6000" data-e="${i}" data-campo="${nombre}" placeholder="${ayuda}">${esc(e[nombre] || textoBase(e, etapaTexto))}</textarea></label>`;
+    const preguntas = suyas(e.id);
     return `
       <details class="fi-pregunta" data-id="est-${esc(e.id)}"${abiertas.has(`est-${e.id}`) ? ' open' : ''}>
         <summary><span class="fi-titulo">${nombreDe(e)}</span><span class="fi-chips"><span class="fi-chip">${e.venta ? 'Encuentro y Venta' : 'Solo Encuentro'}</span></span></summary>
         <div class="fi-cuerpo">
           <label class="fi-campo"><span>Nombre</span><input type="text" maxlength="40" data-e="${i}" data-campo="nombre" value="${esc(e.nombre)}"></label>
-          <label class="fi-campo"><span>Los plazos del checklist se cuentan desde</span><select data-e="${i}" data-campo="base">${Object.entries(fechas).map(([k, n]) => `<option value="${esc(k)}"${e.base === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+          ${campo('textoEncuentro', 'encuentro', 'En qué consiste e instrucciones generales', 'En qué consiste, qué se busca, cómo hablar, qué llamado a la acción usar y qué evitar. Admite {producto}, {promesa}, {modalidad} y {fecha}.')}
           <div class="fi-casillas"><label class="fi-casilla"><input type="checkbox" data-e="${i}" data-campo="venta"${e.venta ? ' checked' : ''}> También se usa para Venta</label></div>
-          ${caja('textoEncuentro', 'encuentro', 'Encuentro')}
-          ${e.venta ? caja('textoVenta', 'venta', 'Venta') : ''}
-          <div class="fi-acciones"><button type="button" class="btn btn--ghost" data-act="quitar-estrategia" data-e="${i}"${datos.estrategias.length < 2 ? ' disabled' : ''}>Eliminar estrategia</button></div>
+          ${e.venta ? campo('textoVenta', 'venta', 'Instrucciones para los contenidos de Venta', 'Cómo se vende en esta estrategia.') : ''}
+          <h4 class="fi-seccion">Preguntas de esta estrategia</h4>
+          ${preguntas.map((p, n) => htmlPregunta(p, datos.preguntas.indexOf(p), e, n, preguntas.length)).join('') || '<p class="text-soft">Todavía no tiene preguntas.</p>'}
+          <div class="fi-acciones">
+            <button type="button" class="btn btn--ghost" data-act="agregar" data-de="${esc(e.id)}">+ Agregar pregunta</button>
+            <button type="button" class="btn btn--ghost" data-act="quitar-estrategia" data-e="${i}"${datos.estrategias.length < 2 ? ' disabled' : ''}>Eliminar estrategia</button>
+          </div>
         </div>
       </details>`;
   }
 
-  function htmlPregunta(p, i) {
-    const fija = p.id === 'estrategia';   // de ella dependen las demás: sus opciones no se tocan
-    const casilla = (campo, texto) => `<label class="fi-casilla"><input type="checkbox" data-p="${i}" data-campo="${campo}"${p[campo] ? ' checked' : ''}${fija ? ' disabled' : ''}> ${texto}</label>`;
+  // `i` es el lugar en la lista completa de preguntas; `n`, dentro de la estrategia `e`.
+  function htmlPregunta(p, i, e, n, total) {
+    const clave = `${e.id}:${p.id}`;
+    const casilla = (campo, texto) => `<label class="fi-casilla"><input type="checkbox" data-p="${i}" data-campo="${campo}"${p[campo] ? ' checked' : ''}> ${texto}</label>`;
     return `
-      <details class="fi-pregunta" data-id="${esc(p.id)}"${abiertas.has(p.id) ? ' open' : ''}>
-        <summary><span class="fi-num">${i + 1}</span><span class="fi-titulo">${esc(p.titulo || 'Pregunta sin título')}</span><span class="fi-chips">${chips(p)}</span></summary>
+      <details class="fi-pregunta" data-id="${esc(clave)}" data-tarjeta="${i}"${abiertas.has(clave) ? ' open' : ''}>
+        <summary><span class="fi-num">${n + 1}</span><span class="fi-titulo">${esc(p.titulo || 'Pregunta sin título')}</span><span class="fi-chips">${chips(p)}</span></summary>
         <div class="fi-cuerpo">
           <label class="fi-campo"><span>Pregunta</span><input type="text" maxlength="150" data-p="${i}" data-campo="titulo" value="${esc(p.titulo)}"></label>
-          ${fija ? '' : `<label class="fi-campo"><span>Cómo lo pregunta el asistente (admite {estrategia} y {clase})</span><textarea rows="2" maxlength="400" data-p="${i}" data-campo="frase">${esc(p.frase)}</textarea></label>`}
-          <label class="fi-campo"><span>Tipo de respuesta</span><select data-p="${i}" data-campo="tipo"${fija ? ' disabled' : ''}>${Object.entries(TIPOS_RESPUESTA).map(([k, n]) => `<option value="${k}"${p.tipo === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
-          <fieldset class="fi-campo"><legend>Se pregunta en</legend><div class="fi-casillas">${datos.estrategias.map((e) => `<label class="fi-casilla"><input type="checkbox" data-p="${i}" data-aplica="${esc(e.id)}"${p.aplica.includes(e.id) ? ' checked' : ''}${fija ? ' disabled' : ''}> ${nombreDe(e)}</label>`).join('')}</div></fieldset>
-          ${p.tipo === 'opcion' ? `<label class="fi-campo"><span>${fija ? 'Opciones (salen de la lista «Estrategias» de arriba)' : p.id === 'producto' ? 'Opciones (si hay productos en la Fase 3, se usan esos)' : 'Opciones (una por línea)'}</span><textarea rows="${Math.max(4, p.opciones.length + 1)}" data-p="${i}" data-campo="opciones"${fija ? ' readonly' : ''}>${esc(p.opciones.join('\n'))}</textarea></label>` : ''}
+          <label class="fi-campo"><span>Cómo lo pregunta el asistente (admite {estrategia} y {clase})</span><textarea rows="2" maxlength="400" data-p="${i}" data-campo="frase">${esc(p.frase)}</textarea></label>
+          <label class="fi-campo"><span>Tipo de respuesta</span><select data-p="${i}" data-campo="tipo">${Object.entries(TIPOS_RESPUESTA).map(([k, t]) => `<option value="${k}"${p.tipo === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+          ${p.tipo === 'opcion' ? `<label class="fi-campo"><span>${p.id === 'producto' ? 'Opciones (si hay productos en la Fase 3, se usan esos)' : 'Opciones (una por línea)'}</span><textarea rows="${Math.max(4, p.opciones.length + 1)}" data-p="${i}" data-campo="opciones">${esc(p.opciones.join('\n'))}</textarea></label>` : ''}
           <div class="fi-casillas">
             ${casilla('ia', 'El asistente puede dar ideas')}
             ${casilla('porClase', 'Se responde por cada clase')}
             ${casilla('bloqueada', 'No se puede editar después de confirmar')}
           </div>
           <label class="fi-campo"><span>Nota para el asistente (opcional)</span><textarea rows="3" maxlength="1500" data-p="${i}" data-campo="nota">${esc(p.nota)}</textarea></label>
+          <fieldset class="fi-campo"><legend>Se pregunta también en</legend><div class="fi-casillas">${datos.estrategias.map((x) => `<label class="fi-casilla"><input type="checkbox" data-p="${i}" data-aplica="${esc(x.id)}"${p.aplica.includes(x.id) ? ' checked' : ''}> ${nombreDe(x)}</label>`).join('')}</div></fieldset>
           <div class="fi-acciones">
-            <button type="button" class="btn btn--ghost" data-act="subir" data-p="${i}"${i === 0 || fija || i === 1 ? ' disabled' : ''}>↑ Subir</button>
-            <button type="button" class="btn btn--ghost" data-act="bajar" data-p="${i}"${i === datos.preguntas.length - 1 || fija ? ' disabled' : ''}>↓ Bajar</button>
-            ${fija ? '' : `<button type="button" class="btn btn--ghost" data-act="quitar" data-p="${i}">Eliminar pregunta</button>`}
+            <button type="button" class="btn btn--ghost" data-act="subir" data-p="${i}" data-de="${esc(e.id)}"${n === 0 ? ' disabled' : ''}>↑ Subir</button>
+            <button type="button" class="btn btn--ghost" data-act="bajar" data-p="${i}" data-de="${esc(e.id)}"${n === total - 1 ? ' disabled' : ''}>↓ Bajar</button>
+            <button type="button" class="btn btn--ghost" data-act="quitar" data-p="${i}" data-de="${esc(e.id)}">Quitar pregunta</button>
           </div>
         </div>
       </details>`;
   }
 
-  function htmlChecklist(e) {
+  function htmlCantidades(id) {
+    if (!datos.cantidades[id]) return '';
+    return `
+      <h4 class="fi-seccion">Cantidades del Copy y Diseño</h4>
+      <p class="text-soft">Con estas cantidades se arma la lista de entregables de cada tarea cuando se confirma la estrategia. Las páginas del sitio salen de la modalidad elegida; las gráficas de anuncios son 3 por ángulo.</p>
+      <div class="field-grid">
+        ${Object.entries(CAMPOS_CANTIDAD).map(([k, c]) => `<label class="fi-campo"><span>${esc(c.nombre)}</span><input type="number" min="${c.min}" max="${c.max}" data-cant="${id}" data-campo="${k}" value="${datos.cantidades[id][k]}"></label>`).join('')}
+      </div>`;
+  }
+
+  function htmlChecklist(e, i) {
     const filas = datos.checklist[e.id] || (datos.checklist[e.id] = []);
-    const desde = BASES[e.base] || (datos.preguntas.find((p) => p.id === e.base) || {}).titulo || BASES.hoy;
+    const fechas = { ...BASES };
+    datos.preguntas.forEach((p) => { if (!fechas[p.id] && (p.tipo === 'fecha' || p.tipo === 'fechahora')) fechas[p.id] = p.titulo; });
     return `
       <details class="fi-pregunta" data-id="chk-${e.id}"${abiertas.has(`chk-${e.id}`) ? ' open' : ''}>
         <summary><span class="fi-titulo">${nombreDe(e)}</span><span class="fi-chips"><span class="fi-chip">${filas.length} tareas</span></span></summary>
         <div class="fi-cuerpo">
-          <p class="text-soft">Plazos contados desde <strong>${esc(desde)}</strong>: número negativo = días antes, 0 = ese día, positivo = días después.</p>
+          <label class="fi-campo"><span>Los plazos se cuentan desde</span><select data-e="${i}" data-campo="base">${Object.entries(fechas).map(([k, n]) => `<option value="${esc(k)}"${e.base === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+          <p class="text-soft">En «Días», un número negativo son días antes, 0 es ese día y positivo, días después.</p>
           <div class="fi-tarea fi-tarea--titulo" aria-hidden="true"><span>Tarea</span><span>Cargo responsable</span><span>Días</span><span></span></div>
-          ${filas.map((t, i) => `
+          ${filas.map((t, n) => `
             <div class="fi-tarea">
-              <input type="text" maxlength="200" aria-label="Tarea" data-chk="${e.id}" data-t="${i}" data-campo="tarea" value="${esc(t.tarea)}">
-              <input type="text" maxlength="80" aria-label="Cargo responsable" list="fi-cargos" data-chk="${e.id}" data-t="${i}" data-campo="cargo" value="${esc(t.cargo)}">
-              <input type="number" min="-365" max="365" aria-label="Días" data-chk="${e.id}" data-t="${i}" data-campo="dias" value="${t.dias}">
-              <button type="button" class="btn btn--ghost" aria-label="Quitar tarea" data-act="quitar-tarea" data-chk="${e.id}" data-t="${i}">✕</button>
+              <input type="text" maxlength="200" aria-label="Tarea" data-chk="${e.id}" data-t="${n}" data-campo="tarea" value="${esc(t.tarea)}">
+              <input type="text" maxlength="80" aria-label="Cargo responsable" list="fi-cargos" data-chk="${e.id}" data-t="${n}" data-campo="cargo" value="${esc(t.cargo)}">
+              <input type="number" min="-365" max="365" aria-label="Días" data-chk="${e.id}" data-t="${n}" data-campo="dias" value="${t.dias}">
+              <button type="button" class="btn btn--ghost" aria-label="Quitar tarea" data-act="quitar-tarea" data-chk="${e.id}" data-t="${n}">✕</button>
             </div>`).join('')}
           <div class="fi-acciones"><button type="button" class="btn btn--ghost" data-act="agregar-tarea" data-chk="${e.id}">+ Agregar tarea</button></div>
+          ${htmlCantidades(e.id)}
         </div>
       </details>`;
-  }
-
-  function htmlCantidades() {
-    return Object.keys(datos.cantidades).filter((id) => datos.estrategias.some((x) => x.id === id)).map((id) => {
-      const e = datos.estrategias.find((x) => x.id === id);
-      return `
-      <details class="fi-pregunta" data-id="cant-${id}"${abiertas.has(`cant-${id}`) ? ' open' : ''}>
-        <summary><span class="fi-titulo">${nombreDe(e)}</span><span class="fi-chips"><span class="fi-chip">Copy y Diseño</span></span></summary>
-        <div class="fi-cuerpo">
-          <p class="text-soft">Con estas cantidades se arma la lista de entregables de cada tarea de Copy y de Diseño cuando se confirma la estrategia. Las páginas del sitio (Copy e imágenes) salen de la modalidad elegida; las gráficas de anuncios son 3 por ángulo, una por cada copy.</p>
-          <div class="field-grid">
-            ${Object.entries(CAMPOS_CANTIDAD).map(([k, c]) => `<label class="fi-campo"><span>${esc(c.nombre)}</span><input type="number" min="${c.min}" max="${c.max}" data-cant="${id}" data-campo="${k}" value="${datos.cantidades[id][k]}"></label>`).join('')}
-          </div>
-        </div>
-      </details>`;
-    }).join('');
   }
 
   function pintar() {
+    const lasEstrategias = vista === 'checklist'
+      ? `<p class="text-soft fi-ayuda">Las tareas que se crean al confirmar cada estrategia. Las estrategias se agregan en la Fase 4.</p>
+         ${datos.estrategias.map(htmlChecklist).join('')}
+         <datalist id="fi-cargos">${CARGOS.map((c) => `<option value="${esc(c)}"></option>`).join('')}</datalist>`
+      : `<p class="text-soft fi-ayuda">Cada estrategia con sus instrucciones y las preguntas que hará el Asistente Estratégico. Su checklist está en Configuración → Checklist por estrategia.</p>
+         ${datos.estrategias.map(htmlEstrategia).join('')}
+         <div class="fi-acciones"><button type="button" class="btn btn--ghost" data-act="agregar-estrategia">+ Agregar estrategia</button></div>`;
     caja.innerHTML = `
-      <p class="text-soft fi-ayuda">Lo que se debe saber para definir la estrategia. El Asistente Estratégico hará estas preguntas de a una, según la estrategia elegida.</p>
-      <h3 class="fi-seccion">Estrategias</h3>
-      ${datos.estrategias.map(htmlEstrategia).join('')}
-      <div class="fi-acciones"><button type="button" class="btn btn--ghost" data-act="agregar-estrategia">+ Agregar estrategia</button></div>
-      <h3 class="fi-seccion">Preguntas</h3>
-      ${datos.preguntas.map(htmlPregunta).join('')}
-      <div class="fi-acciones"><button type="button" class="btn btn--ghost" data-act="agregar">+ Agregar pregunta</button></div>
-      <h3 class="fi-seccion">Cantidades del Copy</h3>
-      ${htmlCantidades()}
-      <h3 class="fi-seccion">Checklist por estrategia <span class="fi-borrador">Borrador</span></h3>
-      ${datos.estrategias.map(htmlChecklist).join('')}
-      <datalist id="fi-cargos">${CARGOS.map((c) => `<option value="${esc(c)}"></option>`).join('')}</datalist>
+      ${lasEstrategias}
       <div class="fi-barra">
         <button type="button" class="btn btn--primary" data-act="guardar">Guardar cambios</button>
         <button type="button" class="btn btn--ghost" data-act="original">Volver al borrador original</button>
@@ -233,14 +232,20 @@ export function montarInformacion(caja, etapa) {
     }
     if (p === undefined) return;
     const preg = datos.preguntas[Number(p)];
-    if (aplica) preg.aplica = datos.estrategias.map((x) => x.id).filter((id) => (id === aplica ? el.checked : preg.aplica.includes(id)));
-    else if (campo === 'opciones') preg.opciones = el.value.split('\n');
+    if (aplica) {
+      const nuevas = datos.estrategias.map((x) => x.id).filter((id) => (id === aplica ? el.checked : preg.aplica.includes(id)));
+      if (!nuevas.length) { el.checked = true; return; }   // para sacarla del todo está «Quitar pregunta»
+      preg.aplica = nuevas;
+      marcar(); pintar();
+      return;
+    }
+    if (campo === 'opciones') preg.opciones = el.value.split('\n');
     else preg[campo] = el.type === 'checkbox' ? el.checked : el.value;
     marcar();
-    const tarjeta = el.closest('.fi-pregunta');
-    if (campo === 'titulo') tarjeta.querySelector('.fi-titulo').textContent = el.value || 'Pregunta sin título';
-    if (aplica) tarjeta.querySelector('.fi-chips').innerHTML = chips(preg);
-    if (campo === 'tipo') { pintar(); }
+    // Una pregunta compartida aparece en varias estrategias: todas sus copias muestran lo mismo.
+    caja.querySelectorAll(`[data-p="${p}"][data-campo="${campo}"]`).forEach((o) => { if (o !== el) { if (o.type === 'checkbox') o.checked = el.checked; else o.value = el.value; } });
+    if (campo === 'titulo') caja.querySelectorAll(`[data-tarjeta="${p}"] .fi-titulo`).forEach((t2) => { t2.textContent = el.value || 'Pregunta sin título'; });
+    if (campo === 'tipo') pintar();
   }
 
   async function guardar(boton) {
@@ -261,7 +266,7 @@ export function montarInformacion(caja, etapa) {
     limpio.preguntas.forEach((p) => { p.titulo = p.titulo.trim(); p.opciones = p.opciones.map((o) => o.trim()).filter(Boolean); });
     const mala = limpio.preguntas.find((p) => !p.titulo || !p.aplica.length || (p.tipo === 'opcion' && !p.opciones.length));
     if (mala) {
-      abiertas.add(mala.id); pintar();
+      mala.aplica.forEach((a) => { abiertas.add(`est-${a}`); abiertas.add(`${a}:${mala.id}`); }); pintar();
       caja.querySelector('#fi-estado').textContent = `Revisa «${mala.titulo || 'Pregunta sin título'}»: necesita título, al menos una estrategia${mala.tipo === 'opcion' ? ' y opciones' : ''}.`;
       return;
     }
@@ -282,11 +287,11 @@ export function montarInformacion(caja, etapa) {
   function alPulsar(ev) {
     const b = ev.target.closest('[data-act]');
     if (!b || !datos) return;
-    const { act, p, t, chk } = b.dataset;
+    const { act, p, t, chk, de } = b.dataset;
     const i = Number(p);
     if (act === 'guardar') { guardar(b); return; }
     if (act === 'original') {
-      if (!confirm('Se reemplazarán las estrategias, las preguntas y el checklist de esta pantalla por el borrador original. Para que quede así, después tendrás que guardar. ¿Continuar?')) return;
+      if (!confirm('Se reemplazarán las estrategias, sus preguntas, el checklist y las cantidades por el borrador original. Para que quede así, después tendrás que guardar. ¿Continuar?')) return;
       datos = normalizar(PARTIDA[etapa]);
     } else if (act === 'agregar-estrategia') {
       const id = `e${Date.now().toString(36)}`;
@@ -306,13 +311,19 @@ export function montarInformacion(caja, etapa) {
       if (fija) fija.opciones = datos.estrategias.map((x) => x.nombre);
     } else if (act === 'agregar') {
       const id = `p${Date.now().toString(36)}`;
-      datos.preguntas.push({ id, titulo: '', tipo: 'texto', aplica: datos.estrategias.map((e) => e.id), opciones: [], porClase: false, ia: true, bloqueada: false, nota: '', frase: '' });
-      abiertas.add(id);
+      datos.preguntas.push({ id, titulo: '', tipo: 'texto', aplica: [de], opciones: [], porClase: false, ia: true, bloqueada: false, nota: '', frase: '' });
+      abiertas.add(`${de}:${id}`);
     } else if (act === 'quitar') {
-      if (!confirm(`¿Eliminar la pregunta «${datos.preguntas[i].titulo || 'sin título'}»?`)) return;
-      datos.preguntas.splice(i, 1);
+      const preg = datos.preguntas[i];
+      const compartida = preg.aplica.length > 1;
+      if (!confirm(`¿Quitar la pregunta «${preg.titulo || 'sin título'}»${compartida ? ' de esta estrategia? Sigue en las demás.' : '?'}`)) return;
+      if (compartida) preg.aplica = preg.aplica.filter((a) => a !== de);
+      else datos.preguntas.splice(i, 1);
     } else if (act === 'subir' || act === 'bajar') {
-      const j = act === 'subir' ? i - 1 : i + 1;
+      // Se intercambia con la pregunta anterior o siguiente de esta misma estrategia.
+      const lugares = suyas(de).map((x) => datos.preguntas.indexOf(x));
+      const j = lugares[lugares.indexOf(i) + (act === 'subir' ? -1 : 1)];
+      if (j === undefined) return;
       [datos.preguntas[i], datos.preguntas[j]] = [datos.preguntas[j], datos.preguntas[i]];
     } else if (act === 'agregar-tarea') datos.checklist[chk].push({ tarea: '', cargo: '', dias: 0 });
     else if (act === 'quitar-tarea') datos.checklist[chk].splice(Number(t), 1);

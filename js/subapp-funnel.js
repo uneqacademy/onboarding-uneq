@@ -11,6 +11,7 @@ import { ref, get, set, serverTimestamp } from "https://www.gstatic.com/firebase
 import { montarSkills } from './subapp-skills-video.js';
 import { montarSkillsActivos } from './subapp-skills-activos.js';
 import { montarSkillsContenidos } from './subapp-skills-contenidos.js';
+import { montarInformacion } from './subapp-funnel-info.js';
 
 const ETAPAS = [
   { id: 'atraccion', nombre: 'Atracción' },
@@ -19,12 +20,21 @@ const ETAPAS = [
   { id: 'venta', nombre: 'Venta' }
 ];
 
+// Lo que se edita aparte de las etapas.
+const APARTE = [
+  { id: 'angulos', nombre: '💡 Ángulos comunicacionales', texto: 'La instrucción general: desde qué enfoques hablamos en todas las etapas.' },
+  { id: 'videos', nombre: '🎬 Edición de videos', texto: 'Plantillas y música para editar los videos de cada etapa.' },
+  { id: 'checklist', nombre: '✅ Checklist por estrategia', texto: 'Tareas, plazos y cantidades de cada estrategia.' }
+];
+
 export const htmlCajasFunnel = () => `
-  <button type="button" class="sub-etapa sub-angulos" data-angulos>
-    <span class="sub-etapa__nombre">💡 Ángulos comunicacionales</span>
-    <span>La instrucción general: desde qué enfoques hablamos en todas las etapas.</span>
-    <span class="sub-etapa__abrir">Abrir →</span>
-  </button>
+  <div class="sub-aparte">
+    ${APARTE.map((a) => `<button type="button" class="sub-etapa sub-angulos" data-aparte="${a.id}">
+      <span class="sub-etapa__nombre">${a.nombre}</span>
+      <span>${a.texto}</span>
+      <span class="sub-etapa__abrir">Abrir →</span>
+    </button>`).join('')}
+  </div>
   <h3 class="sub-funnel__titulo">Etapas del funnel: cómo se escriben los contenidos</h3>
   <div class="sub-funnel">
     ${ETAPAS.map((e, i) => `
@@ -41,7 +51,7 @@ const htmlPagina = (e) => `
     <h2 class="sub-pagina__titulo">${e.nombre}</h2>
     <div class="panel sf-ficha fi-cuerpo" data-panel-etapa="guia"><p class="text-soft">Cargando…</p></div>
     <h3 class="sub-funnel__titulo">Skills: cómo escribir y generar los contenidos</h3>
-    <div data-panel-etapa="skills"><div></div><div></div><div></div></div>
+    <div data-panel-etapa="skills"><div></div><div></div></div>
   </div>`;
 
 const titulo = (texto) => { const t = document.getElementById('topbar-title'); if (t) t.textContent = texto; };
@@ -85,28 +95,58 @@ function montarGuia(caja, { ruta, titulo: etiqueta, ayuda }) {
   return { hayCambios: () => cambios };
 }
 
-// `volver` vuelve a pintar la Configuración.
-export function conectarCajasFunnel(cont, volver) {
-  cont.querySelector('[data-angulos]')?.addEventListener('click', () => {
-    cont.innerHTML = `
-      <div class="sub-pagina">
-        <button type="button" class="btn btn--ghost sub-pagina__volver">← Volver a Configuración</button>
-        <h2 class="sub-pagina__titulo">Ángulos comunicacionales</h2>
-        <div class="panel sf-ficha fi-cuerpo"><p class="text-soft">Cargando…</p></div>
-      </div>`;
-    titulo('Configuración · Ángulos');
-    window.scrollTo(0, 0);
-    const guia = montarGuia(cont.querySelector('.sf-ficha'), {
+// Página de una de las cajas de aparte. `montar` llena el cuerpo y puede devolver { hayCambios() }.
+function abrirAparte(cont, volver, a, montar) {
+  cont.innerHTML = `
+    <div class="sub-pagina">
+      <button type="button" class="btn btn--ghost sub-pagina__volver">← Volver a Configuración</button>
+      <h2 class="sub-pagina__titulo">${a.nombre}</h2>
+      <div></div>
+    </div>`;
+  titulo('Configuración');
+  window.scrollTo(0, 0);
+  const estado = montar(cont.querySelector('.sub-pagina > div'));
+  cont.querySelector('.sub-pagina__volver').addEventListener('click', () => {
+    if (estado && estado.hayCambios() && !confirm('Hay cambios sin guardar. ¿Salir y descartarlos?')) return;
+    volver();
+    cont.querySelector(`[data-aparte="${a.id}"]`)?.focus();
+  });
+}
+
+// Las plantillas de video van por etapa: una pestaña para cada una (se carga al abrirla y no se pierde lo escrito).
+function montarVideos(caja) {
+  caja.innerHTML = `
+    <div class="sub-pestanas" role="tablist" aria-label="Etapa">${ETAPAS.map((e) => `<button type="button" class="sub-pestana" role="tab" data-video="${e.id}">${e.nombre}</button>`).join('')}</div>
+    ${ETAPAS.map((e) => `<div data-panel-video="${e.id}" hidden></div>`).join('')}`;
+  const cargadas = new Set();
+  const ver = (id) => {
+    caja.querySelectorAll('[data-video]').forEach((t) => { const sel = t.dataset.video === id; t.classList.toggle('activa', sel); t.setAttribute('aria-selected', String(sel)); });
+    caja.querySelectorAll('[data-panel-video]').forEach((p) => { p.hidden = p.dataset.panelVideo !== id; });
+    if (!cargadas.has(id)) { cargadas.add(id); montarSkills(caja.querySelector(`[data-panel-video="${id}"]`), id); }
+  };
+  caja.querySelectorAll('[data-video]').forEach((t) => t.addEventListener('click', () => ver(t.dataset.video)));
+  ver(ETAPAS[0].id);
+}
+
+const MONTAR = {
+  angulos: (caja) => {
+    caja.className = 'panel sf-ficha fi-cuerpo';
+    return montarGuia(caja, {
       ruta: 'estrategias/anguloUneq', titulo: 'Instrucción general de los ángulos',
       ayuda: 'Qué es un ángulo para UNEQ, cómo se construye, qué debe tocar (dolor, deseo, creencia u objeción) y qué evitar. La IA la combina con los objetivos de cada etapa.'
     });
-    cont.querySelector('.sub-pagina__volver').addEventListener('click', () => {
-      if (guia.hayCambios() && !confirm('Hay cambios sin guardar. ¿Salir y descartarlos?')) return;
-      volver();
-      titulo('Configuración');
-      cont.querySelector('[data-angulos]')?.focus();
-    });
-  });
+  },
+  videos: montarVideos,
+  checklist: (caja) => montarInformacion(caja, 'encuentro', 'checklist')
+};
+
+// `volver` vuelve a pintar la Configuración.
+export function conectarCajasFunnel(cont, volver) {
+  const regresar = () => { volver(); titulo('Configuración'); };
+  cont.querySelectorAll('[data-aparte]').forEach((b) => b.addEventListener('click', () => {
+    const a = APARTE.find((x) => x.id === b.dataset.aparte);
+    abrirAparte(cont, regresar, a, MONTAR[a.id]);
+  }));
   cont.querySelectorAll('.sub-etapa[data-etapa]').forEach((caja) => caja.addEventListener('click', () => {
     const e = ETAPAS.find((x) => x.id === caja.dataset.etapa);
     cont.innerHTML = htmlPagina(e);
@@ -120,7 +160,6 @@ export function conectarCajasFunnel(cont, volver) {
     const contenidos = montarSkillsContenidos(skills.children[0], e.id);
     // Atracción y Conexión usan su propio flujo de ángulos: los «ángulos y copys» solo existen en Encuentro y Venta.
     if (e.id === 'encuentro' || e.id === 'venta') montarSkillsActivos(skills.children[1], e.id);
-    montarSkills(skills.children[2], e.id);
     cont.querySelector('.sub-pagina__volver').addEventListener('click', () => {
       if ((guia.hayCambios() || contenidos.hayCambios()) && !confirm('Hay cambios sin guardar. ¿Salir y descartarlos?')) return;
       volver();

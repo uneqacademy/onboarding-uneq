@@ -20,7 +20,7 @@ import { htmlAsistente, conectarAsistente } from './subapp-asistente-chat.js';
 import { htmlHistorial, conectarHistorial } from './subapp-historial.js';
 import { cargarPanelInstagram } from './instagram-panel.js';
 import { htmlCajasFunnel, conectarCajasFunnel } from './subapp-funnel.js';
-import { htmlCajasFases, conectarCajasFases, abrirFase } from './subapp-fases.js';
+import { htmlCajasFases, conectarCajasFases } from './subapp-fases.js';
 import { htmlCajaWeb, conectarCajaWeb } from './subapp-web-config.js';
 import { abrirCreadorWeb } from './web-creador.js';
 import { htmlEmail, conectarEmail } from './email-marketing.js';
@@ -121,13 +121,6 @@ function elegirPestana(nombre) {
 }
 
 document.querySelectorAll('[data-tab-contenido]').forEach((b) => b.addEventListener('click', () => elegirPestana(b.dataset.tabContenido)));
-// El Laboratorio pide la Fase 4 cuando a un flujo le faltan la fecha y los datos de la SDV.
-window.addEventListener('uneq:ver-fase4', () => {
-  const config = item('sub-config');
-  if (!config || config.classList.contains('hidden')) return;
-  config.click();
-  abrirFase(document.getElementById('view-subapp'), 4, () => pintarMaqueta('sub-config'));
-});
 
 // La sub app "se abre" sola según la sección: así también funciona al recargar la página.
 export function aplicarModoSubapp(seccion) {

@@ -325,3 +325,5 @@ body.tema-staff #sidebar .sidebar-acciones-alumno .btn--ghost { color: #fff; }
 #view-subapp .sp-fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 #view-subapp .sp-grupo { margin: 18px 0 6px; color: #184696; font-size: 16px; }
 #view-subapp [data-act="agregar"], #view-subapp [data-act="agregar-evento"] { margin: 8px 0; }
+#view-subapp .sub-aparte { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 24px; }
+#view-subapp .sub-aparte .sub-angulos { margin: 0; }
