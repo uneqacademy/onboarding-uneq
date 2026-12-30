@@ -933,6 +933,7 @@
 .lab-ac__slot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--lab-borde); border-radius: 10px; background: rgba(5, 10, 28, 0.45); }
 .lab-ac__num { font-size: 12px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; color: var(--lab-suave); }
 .lab-ac__ang { flex: 1 1 200px; font-size: 13.5px; color: var(--lab-texto); }
+.lab-ac__fijo { font-size: 13.5px; font-weight: 600; color: var(--lab-texto); border: 1px dashed var(--lab-borde); border-radius: 8px; padding: 6px 10px; white-space: nowrap; }
 .lab-ac__slot select { font: inherit; font-size: 13.5px; color: var(--lab-texto); background: rgba(5, 10, 28, 0.8); border: 1px solid var(--lab-borde); border-radius: 8px; padding: 6px 10px; }
 #view-laboratorio-ia .lab-ac__generar:disabled { background: #565d70; color: #c3c8d6; opacity: .75; box-shadow: none; transform: none; cursor: not-allowed; }
 
