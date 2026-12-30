@@ -28,6 +28,8 @@ const TAMANO_MAXIMO_FOTO_HITO = 10 * 1024 * 1024;
    hitosBloqueados/{alumnoId}/{hitoDefId} = id de la publicación. El alumno no puede quitarlo
    (tampoco borrando el hito); solo se libera cuando Dirección elimina la publicación.
    El Alumno Demo queda fuera para poder probar las veces que haga falta. */
+// Si la persona eligió «empezar de nuevo» al abrir su ciclo, lo publicado antes de ese momento ya no cuenta (ver js/hitos-nuevo-ciclo.js).
+const reinicioDeHitos = (ciclo) => (ciclo && ciclo.decisionHitos && ciclo.decisionHitos.decision === 'reiniciar' ? ciclo.decisionHitos.en || 0 : 0);
 const esIdDemo = (alumnoId) => String(alumnoId || '').startsWith('demo-');
 export async function bloqueosDeAlumno(alumnoId) {
   if (!alumnoId || esIdDemo(alumnoId)) return {};
@@ -178,7 +180,7 @@ export async function cargarMisHitos() {
   const cargaId = ++contadorCargaHitos;
   const cargaVigente = () => cargaId === contadorCargaHitos;
 
-  let alumnoIdPropio = null, cicloIdPropio = null, programaPropio = null, idsProyectoPropio = [], cicloPropio = null;
+  let alumnoIdPropio = null, cicloIdPropio = null, programaPropio = null, idsProyectoPropio = [], cicloPropio = null, reinicioHitosEn = 0;
   const mapaSnap = await get(ref(db, `alumnoPorAuthUid/${uid}`));
   alumnoIdPropio = mapaSnap.exists() ? mapaSnap.val() : null;
   if (alumnoIdPropio) {
@@ -189,6 +191,7 @@ export async function cargarMisHitos() {
       if (cicloSnap.exists()) {
         cicloPropio = cicloParaVista(cicloSnap.val());
         programaPropio = cicloSnap.val().programa || null;
+        reinicioHitosEn = reinicioDeHitos(cicloSnap.val());
         idsProyectoPropio = Array.isArray(cicloSnap.val().alumnoIds) ? cicloSnap.val().alumnoIds : [alumnoIdPropio];
       }
     }
@@ -242,7 +245,7 @@ export async function cargarMisHitos() {
         .map(([, h]) => h.hitoDefId)
     );
     // Lo ya publicado por esta persona en cualquier ciclo, y lo que quedó bloqueado aunque se haya borrado.
-    todosLosHitos.filter(([, h]) => h.alumnoIdPublicador === alumnoIdPropio).forEach(([, h]) => misHitosPublicadosDefIds.add(h.hitoDefId));
+    todosLosHitos.filter(([, h]) => h.alumnoIdPublicador === alumnoIdPropio && !(reinicioHitosEn && h.createdAt < reinicioHitosEn)).forEach(([, h]) => misHitosPublicadosDefIds.add(h.hitoDefId));
     Object.keys(bloqueos).forEach(defId => misHitosPublicadosDefIds.add(defId));
     const hitosFase1Socia = hayEquipo
       ? new Set(todosLosHitos.filter(([, h]) => h.proyectoId === cicloIdPropio && h.fase === 'fase1' && h.alumnoIdPublicador !== alumnoIdPropio).map(([, h]) => h.hitoDefId))
@@ -733,8 +736,9 @@ if (btnPublicarHito) {
       // se abrieron 2 pestañas a la vez)
       const yaExistentesSnap = await get(ref(db, 'hitos'));
       const yaExistentes = yaExistentesSnap.exists() ? Object.values(yaExistentesSnap.val()) : [];
+      const reinicioEn = reinicioDeHitos(ciclo);
       const yaEsMio = !esIdDemo(alumnoId) && ((await bloqueosDeAlumno(alumnoId))[hitoDefId]
-        || yaExistentes.some(h => h.hitoDefId === hitoDefId && h.alumnoIdPublicador === alumnoId));
+        || yaExistentes.some(h => h.hitoDefId === hitoDefId && h.alumnoIdPublicador === alumnoId && !(reinicioEn && h.createdAt < reinicioEn)));
       if (yaEsMio || yaExistentes.some(h => h.proyectoId === cicloId && h.hitoDefId === hitoDefId && (!esHitoPersonal || h.alumnoIdPublicador === alumnoId))) {
         errorEl.textContent = esHitoPersonal || yaEsMio ? 'Ya publicaste este hito.' : 'Este hito ya fue publicado por tu proyecto.';
         errorEl.classList.remove('hidden');
