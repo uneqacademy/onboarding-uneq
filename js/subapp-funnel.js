@@ -10,6 +10,7 @@ import { db } from './firebase-config.js';
 import { ref, get, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { montarSkills } from './subapp-skills-video.js';
 import { montarSkillsActivos } from './subapp-skills-activos.js';
+import { montarSkillsContenidos, conAngulosPropios } from './subapp-skills-contenidos.js';
 
 const ETAPAS = [
   { id: 'atraccion', nombre: 'Atracción' },
@@ -35,7 +36,7 @@ const htmlPagina = (e) => `
     <h2 class="sub-pagina__titulo">${e.nombre}</h2>
     <div class="panel sf-ficha fi-cuerpo" data-panel-etapa="guia"><p class="text-soft">Cargando…</p></div>
     <h3 class="sub-funnel__titulo">Skills: cómo escribir y generar los contenidos</h3>
-    <div data-panel-etapa="skills"><div></div><div></div></div>
+    <div data-panel-etapa="skills"><div></div><div></div><div></div></div>
   </div>`;
 
 const titulo = (texto) => { const t = document.getElementById('topbar-title'); if (t) t.textContent = texto; };
@@ -89,10 +90,12 @@ export function conectarCajasFunnel(cont, volver) {
     window.scrollTo(0, 0);
     const guia = montarGuia(cont.querySelector('[data-panel-etapa="guia"]'), e);
     const skills = cont.querySelector('[data-panel-etapa="skills"]');
-    montarSkillsActivos(skills.children[0], e.id);
-    montarSkills(skills.children[1], e.id);
+    const contenidos = montarSkillsContenidos(skills.children[0], e.id);
+    // Atracción y Conexión usan su propio flujo de ángulos: los «ángulos y copys» solo existen en Encuentro y Venta.
+    if (!conAngulosPropios(e.id)) montarSkillsActivos(skills.children[1], e.id);
+    montarSkills(skills.children[2], e.id);
     cont.querySelector('.sub-pagina__volver').addEventListener('click', () => {
-      if (guia.hayCambios() && !confirm('Hay cambios sin guardar. ¿Salir y descartarlos?')) return;
+      if ((guia.hayCambios() || contenidos.hayCambios()) && !confirm('Hay cambios sin guardar. ¿Salir y descartarlos?')) return;
       volver();
       titulo('Configuración');
       cont.querySelector(`.sub-etapa[data-etapa="${e.id}"]`)?.focus();

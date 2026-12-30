@@ -1210,7 +1210,7 @@ function htmlSelectorFormatos(previo, etapaId) {
   const mapa = new Map((previo && previo.length ? previo : porDefecto.map(f => ({ formato: f, cantidad: 2 }))).map(p => [p.formato, p.cantidad]));
   return `
     <h5>¿Qué formatos quieres y cuántos de cada uno?</h5>
-    <div class="luneq-formatos">${Object.keys(datos.formatos).map(f => `
+    <div class="luneq-formatos">${Object.keys(datos.formatos).filter(f => !datos.formatos[f].etapa || datos.formatos[f].etapa === (etapaId || etapaPanel)).map(f => `
       <div class="luneq-formato">
         <label class="luneq-formato__check"><input type="checkbox" data-formato="${esc(f)}" ${mapa.has(f) ? 'checked' : ''}> ${esc((datos.formatos[f] || {}).nombre || f)}</label>
         <label class="luneq-formato__cant">Cantidad <select data-cantidad="${esc(f)}">${[1, 2, 3, 4, 5, 6].map(n => `<option value="${n}" ${n === (mapa.get(f) || 2) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
