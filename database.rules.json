@@ -578,6 +578,27 @@
         }
       }
     },
+    "marketingSolicitudes": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$solicitudId": {
+          ".write": "auth != null && auth.uid === $uid && (!newData.exists() || (!data.exists() && (root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico' || root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true))))",
+          ".validate": "newData.hasChild('accion')",
+          "accion": { ".validate": "newData.isString() && newData.val().length <= 20" },
+          "datos": {
+            "mensaje": { ".validate": "newData.isString() && newData.val().length <= 2000" },
+            "$otro": { ".validate": false }
+          },
+          "creada": { ".validate": "newData.isNumber()" },
+          "$otro": { ".validate": false }
+        }
+      }
+    },
+    "marketingHistorial": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && (root.child('usuarios').child(auth.uid).child('activo').val() !== false && (root.child('usuarios').child(auth.uid).child('roles').child('directorEstrategico').val() === true || root.child('usuarios').child(auth.uid).child('rol').val() === 'directorEstrategico' || root.child('usuarios').child(auth.uid).child('roles').child('directorGeneral').val() === true))"
+      }
+    },
     "instagramSolicitudes": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
