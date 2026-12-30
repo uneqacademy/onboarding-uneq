@@ -4,11 +4,11 @@
    Espacio aparte de la escuela: solo UNEQ y su staff. Se entra con el botón «Accede al Laboratorio UNEQ» al final del menú;
    dentro, el menú de la izquierda cambia al de la sub app:
    - Dashboard: el chat del Asistente Estratégico (subapp-asistente-chat.js).
-   - Generación de Contenido: tres pestañas a un clic: «Crear contenido» e «Instrucciones» (fichas y equipo con acceso), ambas
+   - Generación de Contenido: tres pestañas a un clic: «Crear contenido» e «Instrucciones» (equipo con acceso), ambas
      del Laboratorio UNEQ (laboratorio-uneq.js), y «Editor de Video IA» (editor-video.js).
    - Equipo: la pestaña «Equipo» de Estrategias (estrategias-equipo.js).
    - Checklist: Estrategias (biblioteca y seguimiento, estrategias.js) y, debajo, «Mis tareas» (tareas.js).
-   - Configuración: las 4 etapas del funnel (subapp-funnel.js) y la foto del Asistente Estratégico (subapp-asistente.js)
+   - Configuración: las 4 fases de la metodología (subapp-fases.js), las 4 etapas del funnel (subapp-funnel.js) y la foto del Asistente Estratégico (subapp-asistente.js)
      y la descripción y Skills de cada página web (subapp-web-config.js).
    - Email Marketing: correos con IA, contactos y envío o programación por Amazon SES (email-marketing.js).
    Cada módulo decide quién ve su entrada del menú; este archivo solo decide las que son propias de la sub app. */
@@ -20,6 +20,7 @@ import { htmlAsistente, conectarAsistente } from './subapp-asistente-chat.js';
 import { htmlHistorial, conectarHistorial } from './subapp-historial.js';
 import { cargarPanelInstagram } from './instagram-panel.js';
 import { htmlCajasFunnel, conectarCajasFunnel } from './subapp-funnel.js';
+import { htmlCajasFases, conectarCajasFases, abrirFase } from './subapp-fases.js';
 import { htmlCajaWeb, conectarCajaWeb } from './subapp-web-config.js';
 import { abrirCreadorWeb } from './web-creador.js';
 import { htmlEmail, conectarEmail } from './email-marketing.js';
@@ -46,6 +47,7 @@ const PANTALLAS = {
     titulo: 'Configuración',
     html: () => `
       ${cabecera('Configuración', 'Los ajustes propios del Laboratorio UNEQ.')}
+      ${htmlCajasFases()}
       ${htmlCajasFunnel()}
       ${htmlCajaWeb()}
       ${htmlConfigAsistente()}
@@ -59,6 +61,7 @@ const PANTALLAS = {
     conectar: (cont) => {
       conectarConfigAsistente(cont);
       cargarPanelInstagram({ cuenta: 'uneq', raizId: 'sub-config-instagram' });   // la cuenta compartida se conecta aquí
+      conectarCajasFases(cont, () => pintarMaqueta('sub-config'));
       conectarCajasFunnel(cont, () => pintarMaqueta('sub-config'));
       conectarCajaWeb(cont, () => pintarMaqueta('sub-config'));
     }
@@ -118,7 +121,13 @@ function elegirPestana(nombre) {
 }
 
 document.querySelectorAll('[data-tab-contenido]').forEach((b) => b.addEventListener('click', () => elegirPestana(b.dataset.tabContenido)));
-window.addEventListener('uneq:ver-instrucciones', () => elegirPestana('instrucciones'));
+// El Laboratorio pide la Fase 4 cuando a un flujo le faltan la fecha y los datos de la SDV.
+window.addEventListener('uneq:ver-fase4', () => {
+  const config = item('sub-config');
+  if (!config || config.classList.contains('hidden')) return;
+  config.click();
+  abrirFase(document.getElementById('view-subapp'), 4, () => pintarMaqueta('sub-config'));
+});
 
 // La sub app "se abre" sola según la sección: así también funciona al recargar la página.
 export function aplicarModoSubapp(seccion) {

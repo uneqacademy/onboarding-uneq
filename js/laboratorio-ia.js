@@ -150,7 +150,7 @@ function htmlCabeceraAlumno() {
     return `
     <div class="lab-hero">
       <div class="lab-hero__saludo">Laboratorio UNEQ 🚀</div>
-      <p class="lab-hero__frase">Aquí el equipo crea el contenido de UNEQ (@somosuneq) con las fichas y la guía de la marca. Todas las fases están abiertas.</p>
+      <p class="lab-hero__frase">Aquí el equipo crea el contenido de UNEQ (@somosuneq) con la información de las fases y la guía de la marca. Todas las fases están abiertas.</p>
     </div>`;
   }
   const nombre = datos.primerNombre ? `, ${esc(datos.primerNombre)}` : '';
@@ -162,13 +162,11 @@ function htmlCabeceraAlumno() {
 }
 
 function htmlFichas() {
-  if (!datos.seccionesAbiertas.length) return '';
+  if (modoUneq || !datos.seccionesAbiertas.length) return '';   // las de UNEQ se llenan en Configuración (fases)
   return `
     <section class="lab-bloque lab-bloque--fichas">
-      <h3>${modoUneq ? 'Ficha de UNEQ' : 'Tu ficha'}</h3>
-      <p class="text-soft lab-bloque__sub">${modoUneq
-        ? 'Esto es lo que la IA sabe de UNEQ. Solo la Directora Académica completa y aprueba las fichas; el resto del equipo las puede ver.'
-        : 'Esto es lo que la IA sabe de ti. Lo armó con lo que ya compartiste en tus hitos; revísalo, corrígelo si hace falta y apruébalo. Con eso, los contenidos sonarán a ti.'}</p>
+      <h3>Tu ficha</h3>
+      <p class="text-soft lab-bloque__sub">Esto es lo que la IA sabe de ti. Lo armó con lo que ya compartiste en tus hitos; revísalo, corrígelo si hace falta y apruébalo. Con eso, los contenidos sonarán a ti.</p>
       ${datos.seccionesAbiertas.map(s => {
         const p = datos.preguntas[s];
         const f = datos.fichas[s];
@@ -180,8 +178,8 @@ function htmlFichas() {
               <strong>${esc(p.titulo)}</strong>
               ${p.descripcion ? `<p class="text-soft">${esc(p.descripcion)}</p>` : ''}
             </div>
-            <span class="lab-badge ${aprobada ? 'lab-badge--ok' : 'lab-badge--pend'}">${aprobada ? 'Aprobada ✓' : (modoUneq ? 'Pendiente' : 'Por revisar')}</span>
-            <button type="button" class="btn ${aprobada ? 'btn--ghost' : 'btn--primary'}" data-abrir-ficha="${s}">${modoUneq && !datos.puedeEditarFicha ? 'Ver' : aprobada ? 'Ver / editar' : (modoUneq ? 'Completar y aprobar' : 'Revisar y aprobar')}</button>
+            <span class="lab-badge ${aprobada ? 'lab-badge--ok' : 'lab-badge--pend'}">${aprobada ? 'Aprobada ✓' : 'Por revisar'}</span>
+            <button type="button" class="btn ${aprobada ? 'btn--ghost' : 'btn--primary'}" data-abrir-ficha="${s}">${aprobada ? 'Ver / editar' : 'Revisar y aprobar'}</button>
           </div>
           <div class="lab-ficha__editor hidden" data-editor="${s}"></div>
         </div>`;
@@ -196,7 +194,7 @@ function textoEstadoEtapa(id) {
   if (e.motivo === 'desactivada') return 'Disponible pronto.';
   if (e.motivo === 'fase') return `Se activa en la Fase ${info.desdeFase}.`;
   if (e.motivo === 'hito') return `Se activa cuando compartas tu hito ${info.hitoActivador || info.hitoFicha || ''}.`.replace(' .', '.');
-  return modoUneq ? 'La Directora Académica debe aprobar primero las fichas de UNEQ.' : 'Primero aprueba tu ficha.';
+  return modoUneq ? 'Primero completa la información de las fases en Configuración.' : 'Primero aprueba tu ficha.';
 }
 
 /* --- Estrategia de Encuentro (técnica de la SDV, tipo de contenido, palabra clave, link y fecha) --- */
@@ -701,7 +699,7 @@ function iniciarFlujo(etapa, btn) {
     conectarCerrarPanel(cont);
     document.getElementById('lab-flujo-ficha').addEventListener('click', () => {
       cerrarPaneles();
-      if (modoUneq) window.dispatchEvent(new CustomEvent('uneq:ver-instrucciones'));   // en UNEQ las fichas están en su pestaña
+      if (modoUneq) window.dispatchEvent(new CustomEvent('uneq:ver-fase4'));   // en UNEQ la información está en Configuración
       const tarjeta = document.querySelector('[data-seccion="fase4"]');
       if (tarjeta) { tarjeta.scrollIntoView({ behavior: 'smooth', block: 'center' }); abrirEditorFicha('fase4', false); }
     });
@@ -743,6 +741,16 @@ let angulos = [];                 // lista actual de ángulos del alumno
 const angulosElegidos = new Set(); // ids de los ángulos marcados para crear contenidos
 let etapaPanel = 'encuentro';      // etapa del panel de ángulos / opciones que está abierto: 'encuentro' o 'venta'
 
+// Laboratorio UNEQ, Atracción y Conexión: a quién le hablan los ángulos nuevos (un producto de la escalera o en general).
+const productoElegido = {};
+const conSelectorProducto = () => modoUneq && (etapaPanel === 'atraccion' || etapaPanel === 'conexion') && (datos.productosUneq || []).length > 0;
+const htmlSelectorProducto = () => (!conSelectorProducto() ? '' : `
+      <label class="lab-estrategia__campo"><span>¿A quién quieres hablarle con los ángulos nuevos?</span><select id="lab-ang-producto">
+        <option value="">Cliente Soñado en general</option>
+        ${datos.productosUneq.map(p => `<option value="${esc(p.id)}"${productoElegido[etapaPanel] === p.id ? ' selected' : ''}>En el momento de: ${esc(p.nombre)}</option>`).join('')}
+      </select></label>`);
+const paraQuien = a => (a.productoNombre ? ` <span class="lab-propuesta__angulo">${esc(a.productoNombre)}</span>` : '');
+
 const llamarAngulos = async (accion, extra) => {
   const r = await estrategiaServidor(conFase({ accion, ...(['venta', 'atraccion', 'conexion'].includes(etapaPanel) ? { etapa: etapaPanel } : {}), ...(extra || {}) }));
   angulos = (r.data && r.data.angulos) || [];
@@ -771,7 +779,7 @@ function htmlAngulo(a, editando) {
   return `
     <div class="lab-angulo ${a.aprobado ? 'lab-angulo--ok' : ''}" data-id="${esc(a.id)}">
       <div class="lab-angulo__cab" ${esAC() ? `data-ang-abrir="${esc(a.id)}" title="Tocar para cerrar"` : ''}><span class="lab-angulo__num">Ángulo ${esc(a.numero)}</span>${a.aprobado ? '<span class="lab-angulo__ok">Aprobado ✓</span>' : '<span class="lab-angulo__pend">Por aprobar</span>'}</div>
-      <div class="lab-angulo__titulo">${esc(a.titulo)}</div>
+      <div class="lab-angulo__titulo">${esc(a.titulo)}${paraQuien(a)}</div>
       ${a.descripcion ? `<p class="lab-angulo__desc">${esc(a.descripcion)}</p>` : ''}
       <div class="lab-acciones-pieza">
         <button type="button" class="btn ${a.aprobado ? 'btn--ghost' : 'btn--primary'}" data-ang-act="aprobar">${a.aprobado ? 'Quitar aprobación' : 'Aprobar'}</button>
@@ -797,7 +805,7 @@ function htmlListaAC(editandoId) {
     ? htmlAngulo(a, a.id === editandoId)
     : `<button type="button" class="lab-angrow ${a.aprobado ? 'lab-angrow--ok' : ''}" data-ang-abrir="${esc(a.id)}">
         <span class="lab-angulo__num">Ángulo ${esc(a.numero)}</span>
-        <span class="lab-angrow__t">${esc(a.titulo)}</span>
+        <span class="lab-angrow__t">${esc(a.titulo)}${paraQuien(a)}</span>
         ${a.aprobado ? '<span class="lab-angulo__ok">Aprobado ✓</span>' : '<span class="lab-angulo__pend">Por aprobar</span>'}
         <span class="lab-angrow__f" aria-hidden="true">▾</span>
       </button>`)).join('');
@@ -966,7 +974,7 @@ function htmlOpcionesAC(aprobados) {
   return lista.map(a => {
     const puesto = selAC.sel.includes(a.id);
     return `<button type="button" class="lab-ac__op ${puesto ? 'lab-ac__op--sel' : ''}" data-ac-elegir="${esc(a.id)}" aria-pressed="${puesto}">
-      <span class="lab-ac__op-t"><strong>Ángulo ${esc(a.numero)}:</strong> ${esc(a.titulo)}</span>
+      <span class="lab-ac__op-t"><strong>Ángulo ${esc(a.numero)}:</strong> ${esc(a.titulo)}${paraQuien(a)}</span>
       <span class="lab-ac__op-f">${puesto ? '✓ ' : ''}${esc(fechaAngulo(a))}</span>
     </button>`;
   }).join('');
@@ -1175,7 +1183,7 @@ function pintarOpcionesPagado() {
     ${modoUneq ? '' : recetas.map(([id, r]) => `<label class="lab-estrategia__opcion"><input type="radio" name="lab-receta" value="${esc(id)}" ${id === recetaPrevia ? 'checked' : ''}> <span><strong>${esc(r.nombre)}</strong>${r.descripcion ? ` <span class="text-soft">· ${esc(r.descripcion)}</span>` : ''}</span></label>`).join('') || '<p class="text-soft">No hay opciones activas por ahora.</p>'}
     <h5>¿Con qué ángulos?</h5>
     ${aprobados.length
-      ? aprobados.map(a => `<label class="lab-estrategia__opcion"><input type="checkbox" data-ang-sel value="${esc(a.id)}" ${angulosElegidos.has(a.id) ? 'checked' : ''}> <span><strong>Ángulo ${esc(a.numero)}:</strong> ${esc(a.titulo)}</span></label>`).join('')
+      ? aprobados.map(a => `<label class="lab-estrategia__opcion"><input type="checkbox" data-ang-sel value="${esc(a.id)}" ${angulosElegidos.has(a.id) ? 'checked' : ''}> <span><strong>Ángulo ${esc(a.numero)}:</strong> ${esc(a.titulo)}${paraQuien(a)}</span></label>`).join('')
       : '<p class="text-soft">Aprueba al menos un ángulo para poder elegirlo aquí.</p>'}
     <p class="text-soft lab-pagado__nota">Si eliges más de un ángulo, los contenidos se reparten lo más parejo posible entre ellos.</p>
     <button type="button" class="btn btn--primary" id="lab-pagado-generar" data-generar-pagado ${(modoUneq || recetas.length) && aprobados.length ? '' : 'disabled'}>Generar contenidos</button>`;
@@ -1212,7 +1220,7 @@ function htmlSelectorFormatos(previo, etapaId) {
   const mapa = new Map((previo && previo.length ? previo : porDefecto.map(f => ({ formato: f, cantidad: 2 }))).map(p => [p.formato, p.cantidad]));
   return `
     <h5>¿Qué formatos quieres y cuántos de cada uno?</h5>
-    <div class="luneq-formatos">${Object.keys(datos.formatos).map(f => `
+    <div class="luneq-formatos">${Object.keys(datos.formatos).filter(f => !datos.formatos[f].etapa || datos.formatos[f].etapa === (etapaId || etapaPanel)).map(f => `
       <div class="luneq-formato">
         <label class="luneq-formato__check"><input type="checkbox" data-formato="${esc(f)}" ${mapa.has(f) ? 'checked' : ''}> ${esc((datos.formatos[f] || {}).nombre || f)}</label>
         <label class="luneq-formato__cant">Cantidad <select data-cantidad="${esc(f)}">${[1, 2, 3, 4, 5, 6].map(n => `<option value="${n}" ${n === (mapa.get(f) || 2) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
@@ -1243,17 +1251,6 @@ function abrirFormatosLibres(etapaId) {
   });
 }
 
-// Ficha de UNEQ en solo lectura (para el equipo; la edita la Directora Académica).
-function htmlLecturaFicha(seccion) {
-  const f = datos.fichas[seccion];
-  const items = (f && f.items) || [];
-  return `
-    ${items.length
-      ? items.map(i => `<div class="lab-campo"><label>${esc(i.pregunta)}</label><p class="lab-lectura">${esc(i.respuesta || '—').replace(/\n/g, '<br>')}</p></div>`).join('')
-      : '<p class="lab-aviso">Esta ficha aún no está completa. La completa la Directora Académica.</p>'}
-    <div class="lab-ficha__acciones"><button type="button" class="btn btn--ghost" data-cerrar-ficha="${seccion}">Cerrar</button></div>`;
-}
-
 async function abrirPagado(etapa) {
   etapaPanel = etapa === 'venta' || etapa === 'atraccion' || etapa === 'conexion' ? etapa : 'encuentro';
   angulosElegidos.clear();
@@ -1279,6 +1276,7 @@ async function abrirPagado(etapa) {
           : 'Un ángulo es un enfoque comunicacional para conectar con tu Cliente Soñado. La IA los crea de a 3 con lo que compartiste sobre él, y se numeran seguidos. Revísalos, edítalos o bórralos, y aprueba los que quieras usar.'}</p>
       <div id="lab-angulos-lista"><p class="text-soft"><span class="lab-spinner"></span> Cargando tus ángulos…</p></div>
       <p class="lab-error hidden" id="lab-ang-error"></p>
+      ${htmlSelectorProducto()}
       <div class="lab-acciones-pieza"><button type="button" class="btn btn--primary" id="lab-ang-generar">${esAC() ? 'Crear 3 ángulos nuevos (gasta 1 generación)' : 'Crear 3 ángulos nuevos'}</button>${BOTON_CERRAR_PANEL}</div>
       <div id="lab-pagado-opciones"></div>
     </div>`;
@@ -1294,7 +1292,9 @@ async function abrirPagado(etapa) {
     btn.disabled = true;
     const original = btn.textContent;
     btn.textContent = 'Creando ángulos…';
-    try { await llamarAngulos('angulosGenerar'); pagAng = 1; abiertoAng = null; pintarAngulos(); } catch (ex) { mostrarError(ex, 'No se pudieron crear los ángulos. Intenta de nuevo.'); }
+    const sel = document.getElementById('lab-ang-producto');
+    if (sel) productoElegido[etapaPanel] = sel.value;
+    try { await llamarAngulos('angulosGenerar', sel && sel.value ? { productoId: sel.value } : {}); pagAng = 1; abiertoAng = null; pintarAngulos(); } catch (ex) { mostrarError(ex, 'No se pudieron crear los ángulos. Intenta de nuevo.'); }
     btn.disabled = false;
     btn.textContent = original;
   });
@@ -1766,7 +1766,7 @@ function htmlEditorFicha(seccion, respuestas, vacias) {
     <p class="lab-error hidden" data-error></p>
     <div class="lab-ficha__acciones">
       <button type="button" class="btn btn--primary" data-guardar-ficha="${seccion}">Guardar y aprobar</button>
-      ${modoUneq ? '' : `<button type="button" class="btn btn--ghost" data-rehacer-ficha="${seccion}">Rehacer borrador con IA</button>`}
+      <button type="button" class="btn btn--ghost" data-rehacer-ficha="${seccion}">Rehacer borrador con IA</button>
       <button type="button" class="btn btn--ghost" data-cerrar-ficha="${seccion}">Cerrar</button>
     </div>`;
 }
@@ -1776,21 +1776,12 @@ async function abrirEditorFicha(seccion, forzarBorrador) {
   if (!editor) return;
   editor.classList.remove('hidden');
   const guardada = datos.fichas[seccion];
-  // UNEQ: quien no es la Directora solo puede ver la ficha.
-  if (modoUneq && !datos.puedeEditarFicha) {
-    editor.innerHTML = htmlLecturaFicha(seccion);
-    editor.querySelector('[data-cerrar-ficha]').addEventListener('click', () => { editor.classList.add('hidden'); editor.innerHTML = ''; });
-    return;
-  }
   let respuestas = {};
   let vacias = [];
   if (guardada && guardada.aprobada && !forzarBorrador) {
     (guardada.items || []).forEach(i => { respuestas[i.id] = i.respuesta; });
     // Preguntas nuevas que el Director agregó después de aprobar
     vacias = datos.preguntas[seccion].items.filter(i => !i.opcional && !respuestas[i.id]).map(i => i.id);
-  } else if (modoUneq) {
-    respuestas = {};   // UNEQ no tiene hitos: la Directora escribe la ficha directamente
-    vacias = [];
   } else {
     editor.innerHTML = '<div class="lab-cargando"><span class="lab-spinner"></span> Armando tu borrador con lo que ya compartiste… (puede tardar unos segundos)</div>';
     try {

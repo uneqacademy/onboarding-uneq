@@ -86,8 +86,6 @@ export function normalizar(entrada) {
   return { estrategias, preguntas, checklist, cantidades };
 }
 
-export function tieneInformacion(etapa) { return !!PARTIDA[etapa]; }
-
 // Devuelve { hayCambios() } para que la página avise antes de salir.
 export function montarInformacion(caja, etapa) {
   const ruta = `estrategias/configFunnel/${etapa}`;
@@ -132,7 +130,7 @@ export function montarInformacion(caja, etapa) {
           ${fija ? '' : `<label class="fi-campo"><span>Cómo lo pregunta el asistente (admite {estrategia} y {clase})</span><textarea rows="2" maxlength="400" data-p="${i}" data-campo="frase">${esc(p.frase)}</textarea></label>`}
           <label class="fi-campo"><span>Tipo de respuesta</span><select data-p="${i}" data-campo="tipo"${fija ? ' disabled' : ''}>${Object.entries(TIPOS_RESPUESTA).map(([k, n]) => `<option value="${k}"${p.tipo === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
           <fieldset class="fi-campo"><legend>Se pregunta en</legend><div class="fi-casillas">${datos.estrategias.map((e) => `<label class="fi-casilla"><input type="checkbox" data-p="${i}" data-aplica="${esc(e.id)}"${p.aplica.includes(e.id) ? ' checked' : ''}${fija ? ' disabled' : ''}> ${nombreDe(e)}</label>`).join('')}</div></fieldset>
-          ${p.tipo === 'opcion' ? `<label class="fi-campo"><span>${fija ? 'Opciones (salen de la lista «Estrategias» de arriba)' : 'Opciones (una por línea)'}</span><textarea rows="${Math.max(4, p.opciones.length + 1)}" data-p="${i}" data-campo="opciones"${fija ? ' readonly' : ''}>${esc(p.opciones.join('\n'))}</textarea></label>` : ''}
+          ${p.tipo === 'opcion' ? `<label class="fi-campo"><span>${fija ? 'Opciones (salen de la lista «Estrategias» de arriba)' : p.id === 'producto' ? 'Opciones (si hay productos en la Fase 3, se usan esos)' : 'Opciones (una por línea)'}</span><textarea rows="${Math.max(4, p.opciones.length + 1)}" data-p="${i}" data-campo="opciones"${fija ? ' readonly' : ''}>${esc(p.opciones.join('\n'))}</textarea></label>` : ''}
           <div class="fi-casillas">
             ${casilla('ia', 'El asistente puede dar ideas')}
             ${casilla('porClase', 'Se responde por cada clase')}

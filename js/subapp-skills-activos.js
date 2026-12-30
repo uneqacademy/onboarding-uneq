@@ -47,7 +47,7 @@ export function montarSkillsActivos(panel, etapa) {
     try {
       const pedir = httpsCallable(getFunctions(app), 'laboratorioEstrategia');
       const { config } = (await pedir({ uneq: true, etapa: 'activos', funnel: etapa, accion: 'config' })).data;
-      panel.innerHTML = TIPOS.map(([t, n]) => `<h3 class="fi-seccion">Ángulos y copys · ${n}</h3>${config[t].map((a) => htmlActivo(t, a)).join('')}`).join('');
+      panel.innerHTML = TIPOS.map(([t, n]) => `<h3 class="fi-seccion">Copys · ${n}</h3>${config[t].filter((a) => a.id !== 'angulos').map((a) => htmlActivo(t, a)).join('')}`).join('');
     } catch (err) {
       console.error('No se pudieron cargar las Skills de ángulos y copys:', err);
       panel.innerHTML = '<p class="text-soft">No se pudieron cargar las Skills de ángulos y copys. Revisa tu conexión y vuelve a abrir la etapa.</p>';

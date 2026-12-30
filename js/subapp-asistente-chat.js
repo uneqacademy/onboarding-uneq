@@ -14,6 +14,7 @@ import { ref, get, set, update, push, remove, serverTimestamp } from "https://ww
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-functions.js";
 import { PARTIDA, COPY_TAREAS, gruposDeCopy } from './subapp-funnel-datos.js';
 import { normalizar } from './subapp-funnel-info.js';
+import { leerProductos } from './subapp-productos.js';
 import { mostrarFotoAsistente } from './subapp-asistente.js';
 import { PASOS, sumarDias, hoyChile, fechaCorta } from './tareas-comun.js';
 
@@ -417,6 +418,10 @@ export function conectarAsistente(cont) {
     try {
       const [c, b] = await Promise.all([get(ref(db, 'estrategias/configFunnel/encuentro')), get(ref(db, rutaBorrador()))]);
       config = normalizar(c.exists() ? c.val() : PARTIDA.encuentro);
+      // El producto de la estrategia se elige entre los de la Fase 3 (así la IA sabe su punto A y B).
+      const productos = await leerProductos().catch(() => []);
+      const pregunta = config.preguntas.find((p) => p.id === 'producto');
+      if (pregunta && productos.length) pregunta.opciones = productos.map((p) => p.nombre);
       if (!vivo()) return;
       const guardadas = (b.val() || {}).respuestas;
       if (!guardadas || !Object.keys(guardadas).length) { elegirEtapa(); return; }

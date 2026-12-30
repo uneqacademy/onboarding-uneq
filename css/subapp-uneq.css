@@ -136,7 +136,7 @@ body.tema-staff #sidebar .sidebar-acciones-alumno .btn--ghost { color: #fff; }
 #view-subapp .fi-cuerpo p { margin: 0; font-size: 13px; }
 #view-subapp .fi-campo { display: flex; flex-direction: column; gap: 5px; margin: 0; padding: 0; border: 0; font-size: 13px; font-weight: 600; color: #184696; }
 #view-subapp .fi-campo legend { padding: 0; margin-bottom: 6px; }
-#view-subapp .fi-cuerpo input[type="text"], #view-subapp .fi-cuerpo input[type="number"], #view-subapp .fi-cuerpo select, #view-subapp .fi-cuerpo textarea {
+#view-subapp .fi-cuerpo input[type="text"], #view-subapp .fi-cuerpo input[type="number"], #view-subapp .fi-cuerpo input[type="date"], #view-subapp .fi-cuerpo input[type="time"], #view-subapp .fi-cuerpo input[type="url"], #view-subapp .fi-cuerpo select, #view-subapp .fi-cuerpo textarea {
   box-sizing: border-box; width: 100%; padding: 9px 11px; border: 1px solid #bcd0ea; border-radius: 9px; background: #fff; color: #0f2145; font: inherit; font-size: 13.5px; font-weight: 400;
 }
 #view-subapp .fi-cuerpo textarea { resize: vertical; line-height: 1.5; }
@@ -300,3 +300,26 @@ body.tema-staff #sidebar .sidebar-acciones-alumno .btn--ghost { color: #fff; }
 /* Laboratorio UNEQ: eliminar contenidos anteriores */
 #view-laboratorio-ia .luneq-borrar { float: right; margin-left: 10px; padding: 3px 12px; border-radius: 999px; border: 1px solid rgba(255, 120, 130, 0.45); background: transparent; color: #ff9aa5; font: inherit; font-size: 12.5px; cursor: pointer; }
 #view-laboratorio-ia .luneq-borrar:hover { background: rgba(255, 90, 110, 0.16); color: #fff; }
+
+/* Configuración: las 4 fases de la metodología (mismas cajas que el funnel, con la imagen de cada fase) */
+#view-subapp .sub-fase[data-fase="2"] { --etapa: #2f76ff; }
+#view-subapp .sub-fase[data-fase="3"] { --etapa: #b52ad0; }
+#view-subapp .sub-fase[data-fase="4"] { --etapa: #ff5a3c; }
+#view-subapp .sub-fase__img { width: 100%; max-width: 190px; aspect-ratio: 1; object-fit: contain; align-self: center; }
+#view-subapp .sub-fase .sub-etapa__nombre { font-size: 15px; line-height: 1.3; }
+#view-subapp .sub-fase .sub-etapa__nombre small { display: block; margin-bottom: 3px; font-size: 12px; color: #55678a; text-transform: uppercase; letter-spacing: 0.06em; }
+#view-subapp .sf-ficha { gap: 14px; padding: 18px; margin-bottom: 14px; }
+#view-subapp .sf-cabecera + .fi-campo { margin-top: 0; }
+#view-subapp .sf-ficha input[type="date"], #view-subapp .sf-ficha input[type="time"] { max-width: 220px; }
+#view-subapp .sf-cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+#view-subapp .sf-cabecera h3 { margin: 0; color: #184696; }
+#view-subapp .sf-cabecera p { margin: 4px 0 0; font-size: 13px; }
+#view-subapp .sf-estado { flex: none; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #fff3d6; color: #8a5a00; }
+#view-subapp .sf-estado--ok { background: #dcf5e4; color: #176b35; }
+#view-subapp .sf-pregunta { padding: 12px; margin-bottom: 10px; border: 1px solid #dae4f0; border-radius: 12px; }
+#view-subapp .sf-pregunta__pie { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 12.5px; }
+
+/* Caja de la instrucción general de ángulos y lista de productos (escalera de valor) */
+#view-subapp .sub-angulos { --etapa: #184696; width: 100%; min-height: 0; margin-bottom: 24px; gap: 6px; color: #55678a; font-size: 13px; }
+#view-subapp .sp-asa { cursor: grab; font-size: 18px; color: #55678a; user-select: none; }
+#view-subapp .sp-fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
