@@ -53,6 +53,7 @@ import './enlaces-auto.js';
 import './dashboard-general.js';
 import './tareas.js';
 import './soporte-chat.js';
+import './hitos-nuevo-ciclo.js';
 import { marcarEntradaDelDia } from './puntos-marcas.js';
 import { esEntradaAlumnos, debeIrAlDominioAlumnos, personalizarLogin, redirigirDominioAntiguo, URL_ALUMNOS, DOMINIO_STAFF } from './dominios.js';
 
