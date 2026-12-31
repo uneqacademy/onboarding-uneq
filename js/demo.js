@@ -95,10 +95,10 @@ export function setH4F4Demo(v) {
 
 export const getFaseDemo = () => faseDemoSel;
 
-// Baúl de Historias y Bio: el Alumno Demo y los alumnos de OPEN (lo fija el Laboratorio al saber el programa).
+// Laboratorio completo (Baúl, Bio, Instagram, carruseles, video y Calendario): el Alumno Demo y los alumnos de OPEN (lo fija el Laboratorio al saber el programa).
 let esAlumnoOpen = false;
 export const setAlumnoOpen = (v) => { esAlumnoOpen = v === true; };
-export const tieneBaulYBio = () => esModoDemo() || esAlumnoOpen;
+export const labCompleto = () => esModoDemo() || esAlumnoOpen;
 
 // Programa del Alumno Demo que se está viendo (lo fija la barra del Demo).
 let programaDemoSel = '';

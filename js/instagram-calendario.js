@@ -10,8 +10,8 @@ import { auth, db, storage } from './firebase-config.js';
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { ref as storageRef, getDownloadURL } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-storage.js";
 import { escaparHtml as esc } from './util-html.js';
-import { getCurrentRole, esModoDemo } from './main.js';
-import { tieneBaulYBio } from './demo.js';
+import { getCurrentRole } from './main.js';
+import { labCompleto } from './demo.js';
 import { llamarInstagram } from './instagram-api.js';
 import { montarBaul } from './baul-historias.js';
 import { enCuentaCompartida } from './instagram-carrusel.js';
@@ -40,8 +40,8 @@ const firmaDe = (i) => JSON.stringify([i && i.estado, i && i.para, i && i.captio
 
 const raizPestanas = () => document.getElementById('lab-tabs');
 const raizCalendario = () => document.getElementById('lab-calendario');
-// Pestañas: Alumno Demo y alumnos de OPEN. El Calendario (publicar en Instagram) sigue siendo solo del Demo.
-const puedeVerlo = () => !!auth.currentUser && getCurrentRole() === 'alumno' && tieneBaulYBio() && !enCuentaCompartida();
+// Pestañas: Alumno Demo y alumnos de OPEN.
+const puedeVerlo = () => !!auth.currentUser && getCurrentRole() === 'alumno' && labCompleto() && !enCuentaCompartida();
 
 /* ---------- Pestañas ---------- */
 
@@ -60,7 +60,7 @@ export function montarPestanasLab() {
   pestana = 'crear';
   pintarPestanas();
   mostrarPestana();
-  if (esModoDemo()) escuchar(); else dejarDeEscuchar();
+  escuchar();
 }
 
 function dejarDeEscuchar() { if (escuchando) { escuchando(); escuchando = null; } uidEscuchado = ''; items = []; }
@@ -94,7 +94,7 @@ function pintarPestanas() {
     <div class="lab-tabs" role="tablist">
       <button type="button" class="lab-tab ${pestana === 'crear' ? 'is-activa' : ''}" role="tab" aria-selected="${pestana === 'crear'}" data-pestana="crear">Crear contenidos</button>
       <button type="button" class="lab-tab ${pestana === 'baul' ? 'is-activa' : ''}" role="tab" aria-selected="${pestana === 'baul'}" data-pestana="baul">Baúl de Historias</button>
-      ${!esModoDemo() ? '' : `<button type="button" class="lab-tab ${pestana === 'calendario' ? 'is-activa' : ''}" role="tab" aria-selected="${pestana === 'calendario'}" data-pestana="calendario">Calendario${fallidas ? ` <span class="lab-tab__alerta" title="Publicaciones que no se pudieron publicar">${fallidas}</span>` : ''}</button>`}
+      <button type="button" class="lab-tab ${pestana === 'calendario' ? 'is-activa' : ''}" role="tab" aria-selected="${pestana === 'calendario'}" data-pestana="calendario">Calendario${fallidas ? ` <span class="lab-tab__alerta" title="Publicaciones que no se pudieron publicar">${fallidas}</span>` : ''}</button>
     </div>`;
   t.querySelectorAll('[data-pestana]').forEach(b => b.addEventListener('click', () => {
     pestana = b.dataset.pestana;

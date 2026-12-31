@@ -29,7 +29,7 @@ import { usarCuentaInstagram } from './instagram-carrusel.js';
 import { montarPestanasLab, ocultarPestanasLab } from './instagram-calendario.js';
 import { elegirHistoria } from './baul-historias.js';
 import { baulApi } from './baul-api.js';
-import { getFaseDemo, getH2F4Demo, getH4F4Demo, getProgramaDemo, setAlumnoOpen, tieneBaulYBio } from './demo.js';
+import { getFaseDemo, getH2F4Demo, getH4F4Demo, getProgramaDemo, setAlumnoOpen, labCompleto } from './demo.js';
 import { htmlPiezas, conectarPiezas, fijarContextoVista, fijarWhatsappVenta, fijarImagenesVista, enlazarAcordeon, cerrarOtrasPeticiones, hayEdicionesSinGuardar, descartarEdiciones } from './laboratorio-ia-vista.js';
 
 const functions = getFunctions(app);
@@ -1510,7 +1510,7 @@ function abrirIdeas() {
     const elegida = historias.some(h => h.id === mensajes[i].historiaId) ? mensajes[i].historiaId : '';
     sel.innerHTML = opciones([['', 'No usar mi Baúl'], ...historias.map(h => [h.id, h.titulo])], elegida);
   };
-  if (tieneBaulYBio() && !modoUneq) {
+  if (labCompleto() && !modoUneq) {
     baulApi('listar').then(r => { historias = r.historias || []; mensajes.forEach((m, i) => pintarHistoria(i)); })
       .catch(err => console.error('Baúl:', err));
   }
@@ -1893,7 +1893,7 @@ function llevaHistoria(extra) {
    mientras haya historias en el Baúl y nunca se elige solo. */
 const ID_ANGULO_CERO = 'historia';
 const ANGULO_CERO = { id: ID_ANGULO_CERO, numero: 0, titulo: 'Mi historia', aprobado: true };
-const conAnguloCero = (etapa) => !modoUneq && tieneBaulYBio() && (etapa === 'atraccion' || etapa === 'conexion');
+const conAnguloCero = (etapa) => !modoUneq && labCompleto() && (etapa === 'atraccion' || etapa === 'conexion');
 let hayHistorias = null;   // null = todavía no se sabe
 document.addEventListener('lab:baul', () => { hayHistorias = null; });
 
@@ -1923,7 +1923,7 @@ async function generarEtapa(etapaId, btn, extra) {
     extra = { ...(extra || {}), tipo };
   }
   // Si va a salir un contenido tipo Historia, puede elegir una de su Baúl.
-  if (!modoUneq && tieneBaulYBio() && llevaHistoria(extra)) {
+  if (!modoUneq && labCompleto() && llevaHistoria(extra)) {
     const historiaId = await elegirHistoria();
     if (historiaId === null) return;
     if (historiaId) extra = { ...extra, historiaId };
@@ -2025,14 +2025,17 @@ async function cargarComoAlumno() {
     const r = await abrirLaboratorio(conFase({}));
     if (turno !== turnoCarga) return;
     datos = r.data;
+    // Antes de dibujar: en OPEN se habilita el Laboratorio completo.
+    const abreOpen = !esModoDemo() && datos.programa === 'open';
+    setAlumnoOpen(abreOpen);
     const perfil = datos.perfil || {};
     fijarContextoVista({ nombre: perfil.nombre || datos.primerNombre || '', fotoUrl: perfil.fotoUrl || '', perfil: () => ({ id: alumnoIdActual, fichas: datos && datos.fichas }) });
     fijarWhatsappVenta((datos.estrategiaVenta || {}).whatsapp);
     await cargarImagenesVista();
     if (turno !== turnoCarga) return;
     pintarAlumno();
-    // Ya se sabe el programa: en OPEN aparecen la pestaña del Baúl y la tarjeta de la Bio.
-    if (!esModoDemo() && datos.programa === 'open') { setAlumnoOpen(true); montarPestanasLab(); cargarPanelInstagram(); }
+    // Ya se sabe el programa: en OPEN aparecen las pestañas y la tarjeta de Instagram.
+    if (abreOpen) { montarPestanasLab(); cargarPanelInstagram(); }
   } catch (err) {
     if (turno !== turnoCarga) return;
     el.innerHTML = `<div class="panel"><p class="lab-error">${esc(mensajeError(err, 'No se pudo abrir el Laboratorio. Intenta de nuevo.'))}</p></div>`;
