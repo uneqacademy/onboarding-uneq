@@ -862,7 +862,9 @@ async function generarRapidoAC(etapa, btn) {
       const tipoOpen = g && g.tipo ? g.tipo : 'organico';
       const permitidosOpen = formatosOpen(tipoOpen);
       const formatosOpenElegidos = g && g.formatos.length === 3 ? g.formatos : formatosAleatorios(permitidosOpen);
-      const piezasOpen = planPiezasAC(aprobados, g ? g.sel : [], formatosOpenElegidos, permitidosOpen);
+      const ceroOpen = conAnguloCero(etapa) && !!g && g.sel.includes(ID_ANGULO_CERO);
+      if (ceroOpen) await revisarBaul();
+      const piezasOpen = planPiezasAC(aprobados, g ? g.sel : [], formatosOpenElegidos, permitidosOpen, ceroOpen && hayHistorias ? [ANGULO_CERO] : []);
       if (!piezasOpen.length) {
         datos.angulosAC = { ...(datos.angulosAC || {}), [etapa]: { total: (r.data.angulos || []).length, aprobados: 0 } };
         refrescarTarjetaAC(etapa);
@@ -930,7 +932,7 @@ function leerSeleccionGuardadaAC(etapa) {
 function guardarSeleccionAC(etapa) {
   try { localStorage.setItem(claveSeleccionAC(etapa), JSON.stringify({ sel: selAC.sel, formatos: selAC.formatos, tipo: selAC.tipo || 'organico', cant: selAC.cant })); } catch (e) { /* no pasa nada */ }
 }
-const NOMBRES_FORMATO_OPEN = { reel: 'Reel', carrusel: 'Carrusel', imagen: 'Imagen estática', historia: 'Historia', wsp_grupo: 'WhatsApp a grupos antiguos', wsp_privado: 'WhatsApp privado' };
+const NOMBRES_FORMATO_OPEN = { reel: 'Reel', carrusel: 'Carrusel', imagen: 'Imagen estática', historia: 'Story', wsp_grupo: 'WhatsApp a grupos antiguos', wsp_privado: 'WhatsApp privado' };
 const formatosOpen = tipo => ((datos.formatosEncuentroOpen || {})[tipo === 'pagado' ? 'pagado' : 'organico']) || ['reel'];
 const formatosAleatorios = permitidos => [0, 1, 2].map(() => permitidos[Math.floor(Math.random() * permitidos.length)]);
 // Los 3 contenidos (formato + ángulo) según lo elegido: ninguno = últimos 3 aprobados; uno = 3 de ese; 2 o 3 = 1 por ángulo.
@@ -1882,18 +1884,18 @@ function preguntarTipoUneq() {
 
 const nombreTipoUneq = (t) => (modoUneq ? ({ organico: ' · Orgánico', pagado: ' · Pagado' }[t] || '') : '');
 
-// ¿Lo que se va a crear incluye el formato Historia? (plan de Atracción/Conexión/OPEN o la receta elegida)
+// ¿Se va a contar una historia del Baúl? Solo con el ángulo 0: el formato Story de Instagram no tiene que ver con el Baúl.
 function llevaHistoria(extra) {
   if (!extra) return false;
   const piezas = extra.piezasAC || extra.piezasOpen || (((datos.recetas || {})[extra.receta] || {}).piezas) || [];
-  return Object.values(piezas).some(p => p && (p.formato === 'historia' || p.formatoId === 'historia' || p.angulo === ID_ANGULO_CERO));
+  return Object.values(piezas).some(p => p && p.angulo === ID_ANGULO_CERO);
 }
 
-/* Ángulo 0 «Mi historia» (Atracción y Conexión, solo Alumno Demo): no se guarda con los demás ángulos; existe en pantalla
+/* Ángulo 0 «Mi historia» (Atracción, Conexión y Encuentro de OPEN): no se guarda con los demás ángulos; existe en pantalla
    mientras haya historias en el Baúl y nunca se elige solo. */
 const ID_ANGULO_CERO = 'historia';
 const ANGULO_CERO = { id: ID_ANGULO_CERO, numero: 0, titulo: 'Mi historia', aprobado: true };
-const conAnguloCero = (etapa) => !modoUneq && labCompleto() && (etapa === 'atraccion' || etapa === 'conexion');
+const conAnguloCero = (etapa) => !modoUneq && labCompleto() && (etapa === 'atraccion' || etapa === 'conexion' || (etapa === 'encuentro' && !!datos && datos.programa === 'open'));
 let hayHistorias = null;   // null = todavía no se sabe
 document.addEventListener('lab:baul', () => { hayHistorias = null; });
 
@@ -1922,7 +1924,7 @@ async function generarEtapa(etapaId, btn, extra) {
     if (!tipo) return;
     extra = { ...(extra || {}), tipo };
   }
-  // Si va a salir un contenido tipo Historia, puede elegir una de su Baúl.
+  // Con el ángulo 0 elegido, puede escoger qué historia de su Baúl contar.
   if (!modoUneq && labCompleto() && llevaHistoria(extra)) {
     const historiaId = await elegirHistoria();
     if (historiaId === null) return;
@@ -2028,6 +2030,8 @@ async function cargarComoAlumno() {
     // Antes de dibujar: en OPEN se habilita el Laboratorio completo.
     const abreOpen = !esModoDemo() && datos.programa === 'open';
     setAlumnoOpen(abreOpen);
+    // En OPEN el formato de Instagram Stories se llama «Story», para no confundirlo con las historias del Baúl.
+    if (datos.programa === 'open' && (datos.formatos || {}).historia) datos.formatos.historia = { ...datos.formatos.historia, nombre: 'Story' };
     const perfil = datos.perfil || {};
     fijarContextoVista({ nombre: perfil.nombre || datos.primerNombre || '', fotoUrl: perfil.fotoUrl || '', perfil: () => ({ id: alumnoIdActual, fichas: datos && datos.fichas }) });
     fijarWhatsappVenta((datos.estrategiaVenta || {}).whatsapp);
