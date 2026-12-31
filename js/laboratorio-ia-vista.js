@@ -106,6 +106,8 @@ export function textoACopiar(pieza, tipo, m) {
   if (tipo === 'laminas') return (pieza.laminas || []).join('\n\n');
   if (tipo === 'mensaje') return ((pieza.mensajes || [])[Number(m)] || {}).texto || '';
   if (tipo === 'anuncio') return pieza.anuncio || '';
+  if (tipo === 'tituloAnuncio') return (pieza.titulosAnuncio || [])[Number(m)] || '';
+  if (tipo === 'descripcionAnuncio') return (pieza.descripcionesAnuncio || [])[Number(m)] || '';
   if (tipo === 'imagen') return textoImagen(pieza);
   if (tipo === 'linkwa') return waVenta ? `https://wa.me/${waVenta}?text=${encodeURIComponent((((pieza.mensajes || [])[0]) || {}).texto || '')}` : '';
   if (tipo === 'pantallas') return (pieza.laminas || []).join('\n\n');
@@ -199,6 +201,7 @@ function htmlReel(p, i) {
           <div class="lab-reelcard__guion">${esc(p.guion)}</div>
           ${botonCopiar('guion', i, 'Copiar guion')}
         </div>` : ''}
+        ${htmlTitulosAnuncio(p, i)}
         ${puedePublicarInstagram() && !enCuentaCompartida() ? `<div data-ig-reel data-pieza="${i}"></div>` : ''}
       </div>
     </article>`;
@@ -246,6 +249,17 @@ function htmlEmail(p, i) {
     </article>`;
 }
 
+// Títulos y descripciones para montar el anuncio en Meta: cada uno con su botón de copiar.
+function htmlTitulosAnuncio(p, i) {
+  const bloque = (etiqueta, tipo, lista) => (lista || []).map((t, n) => `
+        <div class="lab-reelcard__bloque">
+          <div class="lab-reelcard__etiqueta">${etiqueta} ${n + 1}</div>
+          <div class="lab-reelcard__guion">${esc(t)}</div>
+          ${botonCopiar(tipo, i, `Copiar ${etiqueta.toLowerCase()} ${n + 1}`, n)}
+        </div>`).join('');
+  return bloque('Título', 'tituloAnuncio', p.titulosAnuncio) + bloque('Descripción del anuncio', 'descripcionAnuncio', p.descripcionesAnuncio);
+}
+
 // Imagen estática de un anuncio: marco 4:5 (1080x1350) con el titular, el apoyo y el botón; a un lado, el texto del anuncio.
 function htmlImagen(p, i) {
   return `
@@ -269,6 +283,7 @@ function htmlImagen(p, i) {
           <div class="lab-ig__caption lab-ig__caption--suelta">${esc(p.anuncio)}</div>
           ${botonCopiar('anuncio', i, 'Copiar texto del anuncio')}
         </div>` : ''}
+        ${htmlTitulosAnuncio(p, i)}
         <div class="lab-reelcard__bloque">
           <div class="lab-reelcard__etiqueta">Texto de la imagen</div>
           <div class="lab-reelcard__guion">${esc(textoImagen(p))}</div>
@@ -443,7 +458,8 @@ function htmlEdicion(p) {
   if (p.tipo === 'reel') {
     campos = campoTexto('Lo que dices en el video', 'guion', p.guion, 8, 3500)
       + campoLinea('Texto en pantalla', 'textoPantalla', p.textoPantalla, 200)
-      + campoTexto('Descripción para publicar', 'descripcion', p.descripcion, 6, 2500);
+      + campoTexto('Descripción para publicar', 'descripcion', p.descripcion, 6, 2500)
+      + camposTitulos(p);
   } else if (p.tipo === 'carrusel') {
     campos = (p.laminas || []).map((t, n) => campoTexto(`Lámina ${n + 1}`, `lamina:${n}`, t, 3, 500)).join('')
       + campoTexto('Descripción para publicar', 'descripcion', p.descripcion, 6, 2500);
@@ -458,7 +474,8 @@ function htmlEdicion(p) {
       + campoLinea(p.etapaId === 'venta' ? 'Producto y promesa' : p.etapaId === 'open' ? 'Invitación a la comunidad' : 'Título de la sesión con fecha y hora', 'sesion', p.sesion, 200)
       + campoLinea('CTA (texto del botón)', 'boton', p.boton, 40)
       + campoTexto('Texto del anuncio', 'anuncio', p.anuncio, 6, 2500)
-      + campoTexto('Idea visual', 'ideaVisual', p.ideaVisual, 3, 500);
+      + campoTexto('Idea visual', 'ideaVisual', p.ideaVisual, 3, 500)
+      + camposTitulos(p);
   } else if (p.tipo === 'idea') {
     campos = campoLinea('Para qué sirve', 'apoyo', p.apoyo, 300)
       + campoTexto((p.medio || p.ideaTipo) === 'encuesta' ? 'Pregunta y opciones (una por línea)' : 'Mensaje para el grupo', 'descripcion', p.descripcion, 6, 1500)
@@ -481,14 +498,22 @@ function htmlEdicion(p) {
 }
 
 // Lee lo que hay escrito en el formulario, con la misma forma que la propuesta.
+// Campos para corregir los títulos y descripciones del anuncio (solo si la propuesta los trae).
+const camposTitulos = (p) => (p.titulosAnuncio || []).map((t, n) => campoLinea(`Título ${n + 1}`, `tituloAnuncio:${n}`, t, 40)).join('')
+  + (p.descripcionesAnuncio || []).map((t, n) => campoLinea(`Descripción del anuncio ${n + 1}`, `descripcionAnuncio:${n}`, t, 40)).join('');
+
 export function leerEdicion(p, form) {
   const val = (k) => ((form.querySelector(`[data-campo="${k}"]`) || {}).value || '').trim();
-  if (p.tipo === 'reel') return { guion: val('guion'), textoPantalla: val('textoPantalla'), descripcion: val('descripcion') };
+  const titulos = {
+    ...(p.titulosAnuncio ? { titulosAnuncio: p.titulosAnuncio.map((_, n) => val(`tituloAnuncio:${n}`)) } : {}),
+    ...(p.descripcionesAnuncio ? { descripcionesAnuncio: p.descripcionesAnuncio.map((_, n) => val(`descripcionAnuncio:${n}`)) } : {})
+  };
+  if (p.tipo === 'reel') return { guion: val('guion'), textoPantalla: val('textoPantalla'), descripcion: val('descripcion'), ...titulos };
   if (p.tipo === 'carrusel') return { laminas: (p.laminas || []).map((_, n) => val(`lamina:${n}`)), descripcion: val('descripcion') };
   if (p.tipo === 'historia') return { laminas: (p.laminas || []).map((_, n) => val(`lamina:${n}`)) };
   if (p.tipo === 'email') return { asunto: val('asunto'), cuerpo: val('cuerpo') };
   if (p.tipo === 'idea') return { apoyo: val('apoyo'), descripcion: val('descripcion'), ...(p.guion !== undefined ? { guion: val('guion') } : {}) };
-  if (p.tipo === 'imagen') return { titular: val('titular'), apoyo: val('apoyo'), sesion: val('sesion'), boton: val('boton'), anuncio: val('anuncio'), ideaVisual: val('ideaVisual') };
+  if (p.tipo === 'imagen') return { titular: val('titular'), apoyo: val('apoyo'), sesion: val('sesion'), boton: val('boton'), anuncio: val('anuncio'), ideaVisual: val('ideaVisual'), ...titulos };
   return { mensajes: (p.mensajes || []).map((m, n) => ({ contexto: form.querySelector(`[data-campo="contexto:${n}"]`) ? val(`contexto:${n}`) : (m.contexto || ''), texto: val(`texto:${n}`) })) };
 }
 
