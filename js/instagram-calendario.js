@@ -10,7 +10,8 @@ import { auth, db, storage } from './firebase-config.js';
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { ref as storageRef, getDownloadURL } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-storage.js";
 import { escaparHtml as esc } from './util-html.js';
-import { getCurrentRole, esModoDemo } from './main.js';
+import { getCurrentRole } from './main.js';
+import { labCompleto } from './demo.js';
 import { llamarInstagram } from './instagram-api.js';
 import { montarBaul } from './baul-historias.js';
 import { enCuentaCompartida } from './instagram-carrusel.js';
@@ -39,7 +40,8 @@ const firmaDe = (i) => JSON.stringify([i && i.estado, i && i.para, i && i.captio
 
 const raizPestanas = () => document.getElementById('lab-tabs');
 const raizCalendario = () => document.getElementById('lab-calendario');
-const puedeVerlo = () => !!auth.currentUser && getCurrentRole() === 'alumno' && esModoDemo() && !enCuentaCompartida();
+// Pestañas: Alumno Demo y alumnos de OPEN.
+const puedeVerlo = () => !!auth.currentUser && getCurrentRole() === 'alumno' && labCompleto() && !enCuentaCompartida();
 
 /* ---------- Pestañas ---------- */
 

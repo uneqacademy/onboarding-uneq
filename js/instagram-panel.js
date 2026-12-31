@@ -10,9 +10,10 @@
 import { auth, db } from './firebase-config.js';
 import { ref, get } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { escaparHtml } from './util-html.js';
-import { getCurrentRole, esModoDemo } from './main.js';
+import { getCurrentRole } from './main.js';
 import { llamarInstagram, urlInicioSesion, direccionDeRetorno, CUENTA_UNEQ } from './instagram-api.js';
 import { montarBio } from './bio-instagram.js';
+import { labCompleto } from './demo.js';
 
 // Dónde se dibuja y de quién es la conexión. Por defecto: el panel del Laboratorio IA y la cuenta propia de la persona.
 let cfg = { raizId: 'lab-instagram', cuenta: '' };
@@ -21,7 +22,7 @@ function raiz() { return document.getElementById(cfg.raizId); }
 const esCompartida = () => cfg.cuenta === CUENTA_UNEQ;
 const claveEstado = () => (esCompartida() ? CUENTA_UNEQ : (auth.currentUser && auth.currentUser.uid));
 const extra = () => (esCompartida() ? { cuenta: CUENTA_UNEQ } : {});
-function puedeVerlo() { const r = getCurrentRole(); return r === 'director' || r === 'coach' || r === 'directorEstrategico' || (r === 'alumno' && esModoDemo()); }
+function puedeVerlo() { const r = getCurrentRole(); return r === 'director' || r === 'coach' || r === 'directorEstrategico' || (r === 'alumno' && labCompleto()); }
 
 /* `opciones.cuenta = 'uneq'` + `opciones.raizId` dibuja el panel de la cuenta compartida (el que llama ya comprobó el acceso). */
 export async function cargarPanelInstagram(opciones) {
@@ -38,7 +39,7 @@ export async function cargarPanelInstagram(opciones) {
     if (v && v.conectado) estado = v;
   } catch (err) { console.error('Instagram: no se pudo leer el estado:', err); }
   pintar(estado);
-  if (estado.conectado && !esCompartida() && esModoDemo()) traerFoto();
+  if (estado.conectado && !esCompartida() && labCompleto()) traerFoto();
 }
 
 // La foto de perfil se pide al servidor cada vez: las direcciones de Meta vencen.
@@ -63,7 +64,7 @@ function pintar(estado, aviso) {
   const nota = aviso ? `<p class="ig-aviso">${escaparHtml(aviso)}</p>` : '';
   const compartida = esCompartida();
   if (estado.conectado) {
-    const conBio = !compartida && esModoDemo();
+    const conBio = !compartida && labCompleto();
     const usuario = String(estado.username || '');
     el.innerHTML = `<div class="ig-panel">
       <div class="ig-cuenta">
@@ -82,7 +83,7 @@ function pintar(estado, aviso) {
       <div class="ig-panel__titulo">${compartida ? 'Instagram de UNEQ (@somosuneq)' : 'Instagram'}</div>
       <p class="ig-panel__texto">${compartida
         ? 'Conecta la cuenta profesional de Instagram de UNEQ para publicar desde aquí. Se conecta una sola vez: después todo el equipo con acceso puede publicar. Al iniciar sesión, elige la cuenta @somosuneq.'
-        : 'Conecta tu cuenta profesional de Instagram para publicar desde aquí lo que crees en el Laboratorio. Fase de prueba: solo el equipo UNEQ.'}</p>
+        : 'Conecta tu cuenta profesional de Instagram para publicar desde aquí lo que crees en el Laboratorio.'}</p>
       <div class="ig-panel__acciones"><button type="button" class="btn btn--primary" id="ig-conectar"${sinRetorno ? ' disabled' : ''}>Conectar Instagram</button></div>
       ${sinRetorno ? '<p class="ig-aviso">Entra por app.somosuneq.com o alumnos.somosuneq.com para conectar.</p>' : ''}${nota}</div>`;
     const b = document.getElementById('ig-conectar');

@@ -10,7 +10,8 @@ import { auth, db, storage } from './firebase-config.js';
 import { ref, get, set } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { ref as storageRef, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-storage.js";
 import { escaparHtml as esc } from './util-html.js';
-import { getCurrentRole, esModoDemo } from './main.js';
+import { getCurrentRole } from './main.js';
+import { labCompleto } from './demo.js';
 import { llamarInstagram } from './instagram-api.js';
 import { aInputLocal, deInputLocal, fechaLarga, partesChile, chileAMs } from './zona-chile.js';
 import { ANCHO, ALTO, PLANTILLAS, FUENTES, MARCA_BASE, normalizarHex, paletaSimple } from './instagram-lamina.js';
@@ -22,11 +23,10 @@ import { LETRAS, htmlInicial, leerFormato, conectarBarra, rangosDePalabras } fro
 
 const MAX_LAMINAS = 10;
 
-// El botón "Diseñar y publicar" sale en las propuestas del Alumno Demo. El equipo, al revisar el Laboratorio de un
-// alumno real (solo lectura), NO lo ve: no debe publicar contenido de un alumno. Cuando se abra a los alumnos, aquí se
-// cambia la condición por (r === 'alumno').
+// El botón "Diseñar y publicar" sale en las propuestas del Alumno Demo y de los alumnos de OPEN. El equipo, al revisar el Laboratorio de un
+// alumno real (solo lectura), NO lo ve: no debe publicar contenido de un alumno.
 export function puedePublicarInstagram() {
-  return !!cuentaCompartida || (getCurrentRole() === 'alumno' && esModoDemo());
+  return !!cuentaCompartida || (getCurrentRole() === 'alumno' && labCompleto());
 }
 
 // Laboratorio UNEQ: todo el equipo publica en la MISMA cuenta (@somosuneq). Esa pantalla activa este modo al abrirse y el
